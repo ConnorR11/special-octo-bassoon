@@ -47,7 +47,8 @@ import OutstandingSolarSurveys from "./pages/OutstandingSolarSurveys"
 import SolarPipeline from "./pages/SolarPipeline"
 import SolarRework from "./pages/SolarRework"
 import Hotkeys from "./pages/Hotkeys"
-import LeadToCall from "./pages/LeadToCall"\nimport SMSInbox from "./pages/SMSInbox"
+import LeadToCall from "./pages/LeadToCall"
+import SMSInbox from "./pages/SMSInbox"
 
 const DEALS_PAGE_SIZE = 50
 const REPORTING_PAGE_SIZE = 1000
@@ -259,7 +260,9 @@ function App() {
   const homeContent=<section><div style={{marginBottom:18}}><h1 style={{margin:0,fontSize:22,color:"#222"}}>{greeting}, {displayName}</h1><p style={{margin:"5px 0 0",fontSize:11,color:"#888"}}>Welcome to the Homeshield Scotland CRM</p></div></section>
 
   let pageContent
-  if (page === "contract-file") {
+  if (page === "sms") {
+    pageContent = <SMSInbox/>
+  } else if (page === "contract-file") {
     pageContent = <ContractFile />
   } else if (page === "ecof-file") {
     pageContent = <ECOFFile />
