@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { supabase } from "../lib/supabase"
-import { Users, Send } from "lucide-react"
+import { Users, Send, MessageSquare } from "lucide-react"
+import SMSInbox from "./SMSInbox"
 
 
 function AudienceTab() {
@@ -93,6 +94,7 @@ export default function MarketingAudiences() {
   const tabs = [
     { id: "audiences", label: "Audiences", icon: Users, description: "Build and review saved customer segments." },
     { id: "campaigns", label: "Campaigns", icon: Send, description: "Plan and manage email and SMS campaigns." },
+    { id: "inbox", label: "Inbox", icon: MessageSquare, description: "View customer SMS conversations and message history." },
   ]
   const current = tabs.find(tab => tab.id === activeTab) || tabs[0]
   const CurrentIcon = current.icon
@@ -109,7 +111,7 @@ export default function MarketingAudiences() {
         </select>
       </label>
     </div>
-    {activeTab === "audiences" ? <AudienceTab/> : <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20, minHeight: 180 }}>
+    {activeTab === "audiences" ? <AudienceTab/> : activeTab === "inbox" ? <SMSInbox embedded/> : <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20, minHeight: 180 }}>
       <h2 style={{ margin: 0, fontSize: 18 }}>Email/SMS campaigns</h2>
       <p style={{ margin: "7px 0 0", color: "#64748b", fontSize: 13 }}>No campaigns have been created yet.</p>
     </section>}
