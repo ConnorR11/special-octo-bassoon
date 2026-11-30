@@ -39,13 +39,16 @@ function DataSpend() {
     setNotice("")
     try {
       // Hotkey returns are not chargeable: automatically set their missing lead cost to £0.
-      const { error: autoCostError } = await supabase.from("leads")
-        .update({ lead_cost: 0 })
-        .eq("hotkey_status", "Return Accepted")
-        .is("lead_cost", null)
-        .gte("received_date_time", "2026-01-01T00:00:00")
-        .lt("received_date_time", "2027-01-01T00:00:00")
-      if (autoCostError) throw autoCostError
+      // Skip this bulk maintenance update on the dedicated Watts / SPF historical tab.
+      if (tabValue !== "watts-spf") {
+        const { error: autoCostError } = await supabase.from("leads")
+          .update({ lead_cost: 0 })
+          .eq("hotkey_status", "Return Accepted")
+          .is("lead_cost", null)
+          .gte("received_date_time", "2026-01-01T00:00:00")
+          .lt("received_date_time", "2027-01-01T00:00:00")
+        if (autoCostError) throw autoCostError
+      }
 
       const startOfCurrentWeek = getStartOfCurrentWeek()
       const startOfToday = new Date()
