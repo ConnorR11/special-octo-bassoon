@@ -53,7 +53,7 @@ function DataSpend() {
         .gte("received_date_time", "2026-01-01T00:00:00")
         .lt("received_date_time", "2027-01-01T00:00:00")
         .lt("received_date_time", startOfCurrentWeek)
-      request = tabValue === "spent" ? request.not("lead_cost", "is", null) : request.is("lead_cost", null)
+      request = tabValue === "spent" ? request.gt("lead_cost", 0) : request.is("lead_cost", null)
       if (hotkeyValue) request = request.eq("hotkey_status", hotkeyValue)
       if (sourceValue) request = request.eq("lead_source", sourceValue)
       request = request.order("received_date_time", { ascending: false, nullsFirst: false })
