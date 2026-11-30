@@ -118,7 +118,8 @@ function App() {
   const effectiveRole = previewUser?.role ?? profile?.role ?? ""
   const effectiveUserEmail = previewUser?.email ?? session?.user?.email ?? ""
   const effectiveUserName = String((previewUser || profile)?.full_name || (previewUser || profile)?.display_name || "").trim().toLowerCase()
-  const canAccessQuotesToWork = Number(effectivePermissionLevel) >= 4
+  const effectiveProfileId = (previewUser || profile)?.id || null
+  const canAccessQuotesToWork = Number(effectivePermissionLevel) >= 4 || effectiveProfileId === "bf28bf29-564a-486c-ac79-6bc1bd395606"
   const effectiveDepartment = String((previewUser || profile)?.department || "").trim().toLowerCase()
   const canSeeInstallationsFolder = ![1, 2].includes(Number(effectivePermissionLevel)) || ["installation", "installations"].includes(effectiveDepartment)
 
@@ -355,7 +356,7 @@ function App() {
   }
 
   return <div className="app">
-    <Sidebar page={page} setPage={handlePageChange} mobile={mobile} userName={(previewUser || profile)?.full_name || (previewUser || profile)?.display_name || ""} setMobile={setMobile} onSignOut={handleSignOut} permissionLevel={effectivePermissionLevel} department={previewUser?.department ?? profile?.department ?? ""}/>
+    <Sidebar page={page} setPage={handlePageChange} mobile={mobile} userId={effectiveProfileId} userName={(previewUser || profile)?.full_name || (previewUser || profile)?.display_name || ""} setMobile={setMobile} onSignOut={handleSignOut} permissionLevel={effectivePermissionLevel} department={previewUser?.department ?? profile?.department ?? ""}/>
     <main>
       <Header page={headerPage} setMobile={setMobile}/>
       {error&&page!=="epvs"&&page!=="epvs-applications"&&<div className="error"><b>Database error</b><span>{error}</span></div>}
