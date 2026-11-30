@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react"
 import { supabase } from "../lib/supabase"
 import { Users, Send, MessageSquare } from "lucide-react"
 import SMSInbox from "./SMSInbox"
+import DigitalPageHeader from "../components/DigitalPageHeader"
 
 
 function AudienceTab() {
@@ -99,6 +100,7 @@ export default function MarketingAudiences() {
   const current = tabs.find(tab => tab.id === activeTab) || tabs[0]
   const CurrentIcon = current.icon
   return <section style={{ minWidth: 0, color: "#0f172a" }}>
+    <DigitalPageHeader title="Email/SMS Campaigns" subtitle="Manage audiences, email and SMS campaigns, and customer conversations."/>
     <nav aria-label="Email and SMS sections" style={{ display: "flex", alignItems: "stretch", gap: 8, marginBottom: 16, padding: 6, background: "#eaf0f7", border: "1px solid #d8e2ee", borderRadius: 12, overflowX: "auto" }}>
       {tabs.map(({ id, label, icon: Icon, description }) => {
         const active = activeTab === id
