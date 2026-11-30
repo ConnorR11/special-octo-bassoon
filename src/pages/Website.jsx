@@ -134,9 +134,9 @@ export default function Website() {
   const tabStyle = active => ({ display: "inline-flex", alignItems: "center", gap: 7, padding: "10px 14px", border: 0, borderBottom: active ? "2px solid #12345a" : "2px solid transparent", background: "transparent", color: active ? "#12345a" : "#64748b", fontWeight: active ? 700 : 600, cursor: "pointer", fontSize: 13, whiteSpace: "nowrap" })
   const info = placeholders[activeTab]
   return <section style={{ maxWidth: 1400, margin: "0 auto" }}>
-    <div role="tablist" aria-label="Website sections" style={{ display: "flex", gap: 5, borderBottom: "1px solid #e2e8f0", marginBottom: 18, overflowX: "auto" }}>
-      {tabs.map(({id,label,icon:Icon}) => <button key={id} type="button" role="tab" aria-selected={activeTab===id} onClick={()=>setActiveTab(id)} style={tabStyle(activeTab===id)}><Icon size={15}/>{label}</button>)}
-    </div>
+    <nav aria-label="Website sections" style={{ display: "flex", alignItems: "stretch", gap: 8, marginBottom: 16, padding: 6, background: "#eaf0f7", border: "1px solid #d8e2ee", borderRadius: 12, overflowX: "auto" }}>
+      {tabs.map(({id,label,icon:Icon}) => { const active = activeTab === id; return <button key={id} type="button" role="tab" aria-selected={active} onClick={()=>setActiveTab(id)} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9, flex: "1 0 150px", minHeight: 44, padding: "10px 16px", border: active ? "1px solid #c6d6e8" : "1px solid transparent", borderRadius: 9, background: active ? "#fff" : "transparent", color: active ? "#173b69" : "#60748d", boxShadow: active ? "0 2px 5px rgba(23,59,105,.09)" : "none", fontSize: 12, fontWeight: active ? 800 : 650, cursor: "pointer", whiteSpace: "nowrap" }}><Icon size={16}/>{label}</button> })}
+    </nav>
     {activeTab === "seo" ? <SEO/> : activeTab === "landing" ? <LandingPagesTab/> : <section style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:12,padding:20}}>
       <h2 style={{fontSize:19,margin:"0 0 7px",color:"#172033"}}>{info[0]}</h2>
       <p style={{fontSize:13,color:"#64748b",lineHeight:1.6,margin:"0 0 16px"}}>{info[1]}</p>
