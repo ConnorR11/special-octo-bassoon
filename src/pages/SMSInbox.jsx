@@ -152,7 +152,6 @@ export default function SMSInbox() {
           <p>Manage customer text conversations and message history.</p>
         </div>
         <div className="sms-hero-actions">
-          <div className="sms-hero-pill"><span/> CUSTOMER MESSAGING</div>
           <button className="sms-hero-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button>
         </div>
       </div>
@@ -177,7 +176,7 @@ export default function SMSInbox() {
               visibleConversations.map(item => {
                 const lead = leads[item.id] || {}
                 const name = displayName(lead)
-                return <button key={item.id} className={`sms-conversation ${activeId === item.id ? "selected" : ""}`} onClick={() => setActiveId(item.id)}>
+                return <button key={item.id} className={`sms-conversation ${item.unread > 0 ? "unread" : ""} ${activeId === item.id ? "selected" : ""}`} onClick={() => setActiveId(item.id)}>
                   <div className="sms-avatar">{initials(name)}</div>
                   <div className="sms-conversation-main"><div className="sms-conversation-name"><strong>{name}</strong><time>{formatTime(item.latest.received_at)}</time></div><div className="sms-conversation-preview">{item.latest.direction === "outbound" && <span className="sms-you">You: </span>}{item.latest.message_body || "Media message"}</div><div className="sms-conversation-meta"><span>{lead.primary_phone_number || item.latest.from_number}</span>{lead.lead_source && <span>· {lead.lead_source}</span>}</div></div>
                   {item.unread > 0 && <span className="sms-unread-count">{item.unread}</span>}
@@ -209,8 +208,8 @@ export default function SMSInbox() {
         </section>
         <aside className={activeId ? "sms-customer-panel" : "sms-customer-panel sms-mobile-hidden"}>
           {activeId ? <>
-            <div className="sms-customer-card-top"><div className="sms-avatar large">{initials(customerName)}</div><strong>{customerName}</strong><span>{activeLead.lead_source || "Lead source not recorded"}</span></div>
-            <div className="sms-customer-details">
+            <div className="sms-customer-card-top"><div className="sms-avatar large">{initials(customerName)}</div><div className="sms-customer-identity"><strong>{customerName}</strong><span>{activeLead.lead_source || "Lead source not recorded"}</span></div></div>
+            <div className="sms-customer-details"><div className="sms-details-heading">CUSTOMER DETAILS</div>
               <div><Phone size={15}/><span><small>Phone</small><strong>{activeLead.primary_phone_number || "Not recorded"}</strong>{activeLead.secondary_phone_number && <strong>{activeLead.secondary_phone_number}</strong>}</span></div>
               <div><Mail size={15}/><span><small>Email</small><strong>{activeLead.email || "Not recorded"}</strong></span></div>
               <div><MapPin size={15}/><span><small>Address</small><strong>{[activeLead.address, activeLead.postcode].filter(Boolean).join(", ") || "Not recorded"}</strong></span></div>
