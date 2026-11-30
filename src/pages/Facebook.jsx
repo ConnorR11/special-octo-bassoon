@@ -187,12 +187,13 @@ function CampaignsTab() {
 
 function FacebookAdsTab() {
   const [facebookTab, setFacebookTab] = useState("plan")
-  const tabStyle = active => ({ padding: "9px 13px", border: 0, borderBottom: active ? "2px solid #1877f2" : "2px solid transparent", background: "transparent", color: active ? "#1554a6" : "#64748b", fontWeight: active ? 700 : 600, cursor: "pointer", fontSize: 12 })
+  const tabStyle = active => ({ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9, flex: "1 0 150px", minHeight: 44, padding: "10px 16px", border: active ? "1px solid #c6d6e8" : "1px solid transparent", borderRadius: 9, background: active ? "#fff" : "transparent", color: active ? "#173b69" : "#60748d", boxShadow: active ? "0 2px 5px rgba(23,59,105,.09)" : "none", fontSize: 12, fontWeight: active ? 800 : 650, cursor: "pointer", whiteSpace: "nowrap" })
+  const navStyle = { display: "flex", alignItems: "stretch", gap: 8, marginBottom: 16, padding: 6, background: "#eaf0f7", border: "1px solid #d8e2ee", borderRadius: 12, overflowX: "auto" }
   return <div style={{ color: "#172033" }}>
-    <div style={{ display: "flex", gap: 8, borderBottom: "1px solid #e2e8f0", marginBottom: 16 }}>
+    <nav aria-label="Facebook Ads sections" style={navStyle}>
       <button type="button" role="tab" aria-selected={facebookTab === "plan"} onClick={() => setFacebookTab("plan")} style={tabStyle(facebookTab === "plan")}>Campaign plan</button>
       <button type="button" role="tab" aria-selected={facebookTab === "audiences"} onClick={() => setFacebookTab("audiences")} style={tabStyle(facebookTab === "audiences")}>Audience setup</button>
-    </div>
+    </nav>
     {facebookTab === "plan" ? <CampaignsTab/> : <AudiencesTab/>}
   </div>
 }
@@ -200,15 +201,16 @@ function FacebookAdsTab() {
 
 function GoogleAdsTab() {
   const [googleTab, setGoogleTab] = useState("plan")
-  const tabStyle = active => ({ padding: "9px 13px", border: 0, borderBottom: active ? "2px solid #4285f4" : "2px solid transparent", background: "transparent", color: active ? "#174ea6" : "#64748b", fontWeight: active ? 700 : 600, cursor: "pointer", fontSize: 12 })
+  const tabStyle = active => ({ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9, flex: "1 0 150px", minHeight: 44, padding: "10px 16px", border: active ? "1px solid #c6d6e8" : "1px solid transparent", borderRadius: 9, background: active ? "#fff" : "transparent", color: active ? "#173b69" : "#60748d", boxShadow: active ? "0 2px 5px rgba(23,59,105,.09)" : "none", fontSize: 12, fontWeight: active ? 800 : 650, cursor: "pointer", whiteSpace: "nowrap" })
+  const navStyle = { display: "flex", alignItems: "stretch", gap: 8, marginBottom: 16, padding: 6, background: "#eaf0f7", border: "1px solid #d8e2ee", borderRadius: 12, overflowX: "auto" }
   const card = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 15 }
   const th = { textAlign: "left", padding: "10px 9px", background: "#f1f5f9", color: "#475569", fontSize: 11 }
   const td = { padding: "11px 9px", borderBottom: "1px solid #edf1f5", fontSize: 12, verticalAlign: "top" }
   return <div style={{ color: "#172033" }}>
-    <div style={{ display: "flex", gap: 8, borderBottom: "1px solid #e2e8f0", marginBottom: 16 }}>
+    <nav aria-label="Google Ads sections" style={navStyle}>
       <button type="button" role="tab" aria-selected={googleTab === "plan"} onClick={() => setGoogleTab("plan")} style={tabStyle(googleTab === "plan")}>Campaign plan</button>
       <button type="button" role="tab" aria-selected={googleTab === "audiences"} onClick={() => setGoogleTab("audiences")} style={tabStyle(googleTab === "audiences")}>Audience setup</button>
-    </div>
+    </nav>
     {googleTab === "plan" ? <>
       <div style={{ ...card, background: "#eff6ff", borderColor: "#bfdbfe" }}>
         <div style={{ color: "#174ea6", fontWeight: 800, fontSize: 14, marginBottom: 5 }}>Recommended weekly budget · £1,000</div>
@@ -346,12 +348,13 @@ function GoogleAdsTab() {
 
 export default function Facebook() {
   const [activeTab, setActiveTab] = useState("facebook")
-  const tabStyle = active => ({ display: "inline-flex", alignItems: "center", gap: 7, padding: "11px 16px", border: 0, borderBottom: active ? "2px solid #1877f2" : "2px solid transparent", background: "transparent", color: active ? "#1554a6" : "#64748b", fontWeight: active ? 700 : 600, cursor: "pointer", fontSize: 13 })
+  const tabStyle = active => ({ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9, flex: "1 0 150px", minHeight: 44, padding: "10px 16px", border: active ? "1px solid #c6d6e8" : "1px solid transparent", borderRadius: 9, background: active ? "#fff" : "transparent", color: active ? "#173b69" : "#60748d", boxShadow: active ? "0 2px 5px rgba(23,59,105,.09)" : "none", fontSize: 12, fontWeight: active ? 800 : 650, cursor: "pointer", whiteSpace: "nowrap" })
+  const navStyle = { display: "flex", alignItems: "stretch", gap: 8, marginBottom: 16, padding: 6, background: "#eaf0f7", border: "1px solid #d8e2ee", borderRadius: 12, overflowX: "auto" }
   return <section style={{ maxWidth: 1400, margin: "0 auto" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 9, borderBottom: "1px solid #e2e8f0", marginBottom: 18 }}>
+    <nav aria-label="Paid advertising platforms" style={navStyle}>
       <button type="button" role="tab" aria-selected={activeTab === "facebook"} onClick={() => setActiveTab("facebook")} style={tabStyle(activeTab === "facebook")}><FacebookIcon size={16}/>Facebook Ads</button>
       <button type="button" role="tab" aria-selected={activeTab === "google"} onClick={() => setActiveTab("google")} style={tabStyle(activeTab === "google")}><BarChart3 size={16}/>Google Ads</button>
-    </div>
+    </nav>
     {activeTab === "facebook" ? <FacebookAdsTab/> : <GoogleAdsTab/>}
   </section>
 }
