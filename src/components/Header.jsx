@@ -22,6 +22,7 @@ function Header({ page, setMobile }) {
 
   const pageTitle = {
     pronto: "Pronto",
+    "email-sms-campaigns": "Email/SMS Campaigns",
     sms: "SMS Inbox",
     facebook: "Facebook",
     hotkeys: "Watts Marketing",
@@ -36,6 +37,7 @@ function Header({ page, setMobile }) {
 
   const pageSubtitle = {
     pronto: "Pronto lead and campaign performance",
+    "email-sms-campaigns": "Manage audiences, email and SMS campaigns, and customer conversations",
     sms: "Customer text conversations and message history",
     facebook: "Meta audience strategy and export plan",
     hotkeys: "Watts Marketing and SPF Solar hotkey leads",
