@@ -118,7 +118,7 @@ function App() {
   const effectiveRole = previewUser?.role ?? profile?.role ?? ""
   const effectiveUserEmail = previewUser?.email ?? session?.user?.email ?? ""
   const effectiveUserName = String((previewUser || profile)?.full_name || (previewUser || profile)?.display_name || "").trim().toLowerCase()
-  const canAccessQuotesToWork = Number(effectivePermissionLevel) >= 4 || effectiveUserName === "kenneth newton"
+  const canAccessQuotesToWork = Number(effectivePermissionLevel) >= 4
   const effectiveDepartment = String((previewUser || profile)?.department || "").trim().toLowerCase()
   const canSeeInstallationsFolder = ![1, 2].includes(Number(effectivePermissionLevel)) || ["installation", "installations"].includes(effectiveDepartment)
 
