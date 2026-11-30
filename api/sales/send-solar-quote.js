@@ -88,7 +88,7 @@ export default async function handler(req, res) {
 
     const { data: template, error: templateError } = await db.from("templates")
       .select("name,description,template_body,active").eq("template_type", "email")
-      .eq("name", "Solar Quote Email").eq("active", true).maybeSingle()
+      .eq("name", body.template_name === "Solar Quote Email - Appointment Result" ? "Solar Quote Email - Appointment Result" : "Solar Quote Email").eq("active", true).maybeSingle()
     if (templateError) throw templateError
     if (!template) return await fail(500, "The active Solar Quote Email template was not found. Open CRM Templates and activate it.")
 
