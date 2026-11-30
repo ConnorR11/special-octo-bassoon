@@ -42,6 +42,7 @@ export default async function handler(req, res) {
     const appointmentRowId = String(body.appointment_row_id || "").trim()
     const customerEmail = String(body.customer_email || "").trim()
     const quoteLink = String(body.quote_link || "").trim()
+    const ecofPdfPath = String(body.ecof_pdf_path || "").trim()
 
     const { data: logRow, error: logError } = await db.from("integration_event_logs").insert({
       provider: "microsoft_graph", integration_name: "Microsoft 365 Solar Quote Email", direction: "outbound",
@@ -78,7 +79,7 @@ export default async function handler(req, res) {
     if (quote.expires_at && new Date(quote.expires_at).getTime() <= Date.now()) return await fail(410, "This secure quote link has expired. Create a new link first.")
     if (["expired", "failed"].includes(String(quote.status || "").toLowerCase())) return await fail(409, "This quote link is not available to send.")
     const { data: appointment, error: appointmentError } = await db.from("appointments")
-      .select("appointment_row_id,name,email_address").eq("appointment_row_id", appointmentRowId).maybeSingle()
+      .select("appointment_row_id,name,email_address,overstay_form_link").eq("appointment_row_id", appointmentRowId).maybeSingle()
     if (appointmentError) throw appointmentError
     if (!appointment) return await fail(404, "Appointment not found.")
     if (String(appointment.email_address || "").trim().toLowerCase() !== customerEmail.toLowerCase()) {
@@ -113,6 +114,36 @@ export default async function handler(req, res) {
       .join("")
     const emailBody = `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f6f5"><div style="max-width:600px;margin:0 auto;padding:28px;background:#ffffff;color:#26332f;font-family:Arial,sans-serif;font-size:15px;line-height:1.65;border-radius:8px">${htmlBody}</div></body></html>`
 
+
+    const attachments = []
+    let combinedAttachmentBytes = 0
+    if (ecofPdfPath) {
+      if (!ecofPdfPath.startsWith(`ecof-pdfs/${appointmentRowId}/`) || ecofPdfPath.includes("..") || ecofPdfPath.split("/").length !== 3) return await fail(400, "The ECOF PDF path is invalid for this appointment.")
+      const { data: ecofFile, error: ecofError } = await db.storage.from("signatures").download(ecofPdfPath)
+      if (ecofError || !ecofFile) return await fail(500, "Unable to retrieve the generated ECOF PDF.")
+      combinedAttachmentBytes += ecofFile.size
+      attachments.push({
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        name: `${String(appointment.name || "Customer").replace(/[^a-zA-Z0-9._-]/g, "-")}-ECOF.pdf`,
+        contentType: "application/pdf",
+        contentBytes: Buffer.from(await ecofFile.arrayBuffer()).toString("base64"),
+      })
+    }
+    if (appointment.overstay_form_link) {
+      const overstayPath = String(appointment.overstay_form_link).trim()
+      if (!overstayPath.startsWith(`${appointmentRowId}/`) || overstayPath.includes("..") || overstayPath.split("/").length !== 2) return await fail(409, "The saved overstay form path is invalid.")
+      const { data: overstayFile, error: overstayError } = await db.storage.from("overstay-forms").download(overstayPath)
+      if (overstayError || !overstayFile) return await fail(500, "Unable to retrieve the generated overstay form.")
+      combinedAttachmentBytes += overstayFile.size
+      attachments.push({
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        name: `${String(appointment.name || "Customer").replace(/[^a-zA-Z0-9._-]/g, "-")}-Overstay-Form.pdf`,
+        contentType: "application/pdf",
+        contentBytes: Buffer.from(await overstayFile.arrayBuffer()).toString("base64"),
+      })
+    }
+    if (combinedAttachmentBytes > 50 * 1024 * 1024) return await fail(413, "The combined ECOF and overstay attachments exceed the 50 MB email attachment limit.")
+
     const tokenResponse = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`, {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, scope: "https://graph.microsoft.com/.default", grant_type: "client_credentials" }),
@@ -128,6 +159,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({ message: {
         subject, body: { contentType: "HTML", content: emailBody },
         toRecipients: [{ emailAddress: { address: customerEmail } }],
+        ...(attachments.length ? { attachments } : {}),
       }, saveToSentItems: true }),
     })
     if (!sendResponse.ok) {
