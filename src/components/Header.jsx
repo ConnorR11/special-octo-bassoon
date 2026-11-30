@@ -3,7 +3,7 @@ import { Menu } from "lucide-react"
 
 function Header({ page, setMobile }) {
   // SMS Inbox renders its own page heading and subtitle within the component.
-  if (["sms", "email-sms-campaigns", "website", "digital-team"].includes(page)) return null
+  if (["sms", "email-sms-campaigns", "website", "digital-team", "paid-ads"].includes(page)) return null
 
   if (page === "dashboard" || page === "pronto") {
     return (
@@ -24,6 +24,7 @@ function Header({ page, setMobile }) {
     pronto: "Pronto",
     "email-sms-campaigns": "Email/SMS Campaigns",
     website: "Website",
+    "paid-ads": "Paid Ads",
     sms: "SMS Inbox",
     facebook: "Facebook",
     hotkeys: "Watts Marketing",
@@ -40,6 +41,7 @@ function Header({ page, setMobile }) {
     pronto: "Pronto lead and campaign performance",
     "email-sms-campaigns": "Manage audiences, email and SMS campaigns, and customer conversations",
     website: "Manage SEO, landing pages, analytics and website conversion tracking",
+    "paid-ads": "Manage paid advertising activity, campaigns and performance",
     sms: "Customer text conversations and message history",
     facebook: "Meta audience strategy and export plan",
     hotkeys: "Watts Marketing and SPF Solar hotkey leads",
