@@ -1,7 +1,6 @@
 import React, { useState } from "react"
-import { Facebook as FacebookIcon, Globe, RefreshCw, FileCheck, Sun, Boxes, Database, UserRound, BriefcaseBusiness } from "lucide-react"
+import { Facebook as FacebookIcon, RefreshCw, FileCheck, Sun, Boxes, Database, UserRound, BriefcaseBusiness } from "lucide-react"
 import Facebook from "./Facebook"
-import Website from "./Website"
 import BulkUpdater from "./BulkUpdater"
 import DataClean from "./DataClean"
 import IWACertificates from "./IWACertificates"
@@ -10,7 +9,6 @@ import UnitAnalysis from "./UnitAnalysis"
 
 const tabs = [
   { id: "facebook", label: "Paid Ads", icon: FacebookIcon },
-  { id: "website", label: "Website", icon: Globe },
   { id: "connor", label: "Connor", icon: UserRound },
 ]
 
@@ -55,7 +53,7 @@ export default function DigitalTeam({ permissionLevel = 1, onOpenAppointment }) 
       {visibleTabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} style={tabStyle(activeTab === id)}><span style={{ width: 36, height: 36, flex: "0 0 36px", display: "grid", placeItems: "center", borderRadius: 9, background: activeTab === id ? "#dbeafe" : "#f1f5f9", color: activeTab === id ? "#1d4ed8" : "#334155" }}><Icon size={18}/></span><span>{label}</span></button>)}
     </div>
     <div className="digital-team-workspace" style={{ minWidth: 0, padding: 16, border: "1px solid #bfdbfe", borderTop: "4px solid #3b82f6", borderRadius: 12, background: "linear-gradient(180deg, #eff6ff 0%, #f8fbff 100%)", boxShadow: "0 3px 12px rgba(37,99,235,.07)" }}>
-      {activeTab === "facebook" ? <Facebook/> : activeTab === "website" ? <Website/> : <div>
+      {activeTab === "facebook" ? <Facebook/> : <div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid #bfdbfe" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
             <span style={{ width: 30, height: 30, display: "grid", placeItems: "center", borderRadius: 8, background: "#dbeafe", color: "#2563eb" }}><UserRound size={16}/></span>
