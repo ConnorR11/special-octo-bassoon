@@ -48,3 +48,18 @@
 .sms-customer-footer span{font-size:9px;color:#8391a3;font-weight:700;letter-spacing:.04em}
 .sms-customer-footer code{font-size:9px;color:#50647c}
 @media(max-width:700px){.sms-hero{padding:18px 16px;min-height:0}.sms-hero-icon{width:46px;height:46px;flex-basis:46px}.sms-hero-copy h1{font-size:26px}.sms-hero-copy p{font-size:11px}.sms-hero-actions{position:static;margin-left:auto}.sms-hero-refresh{padding:8px;font-size:0}.sms-hero-refresh svg{margin:0}}
+
+/* Give the messaging workspace a clearer edge against the page background */
+.sms-workspace{
+  border:1px solid #cbd6e2;
+  border-radius:15px;
+  background:#fff;
+  box-shadow:0 10px 28px rgba(22,46,76,.10),0 2px 6px rgba(22,46,76,.05);
+}
+.sms-conversation-list{background:#fff}
+.sms-thread-panel{background:#edf2f7}
+.sms-thread-header{border-bottom:1px solid #d8e1eb;box-shadow:0 1px 3px rgba(24,48,76,.04)}
+.sms-thread-history{background:linear-gradient(180deg,#edf2f7 0%,#f3f6fa 100%)}
+.sms-composer-disabled{border-top:1px solid #d8e1eb;box-shadow:0 -2px 8px rgba(24,48,76,.035)}
+.sms-customer-panel{border-left:1px solid #d3dde8}
+@media(max-width:800px){.sms-workspace{border-radius:12px;box-shadow:0 6px 18px rgba(22,46,76,.09)}}
