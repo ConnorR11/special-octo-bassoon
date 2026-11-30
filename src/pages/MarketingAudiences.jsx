@@ -90,11 +90,11 @@ function AudienceTab() {
 
 
 export default function MarketingAudiences() {
-  const [activeTab, setActiveTab] = useState("audiences")
+  const [activeTab, setActiveTab] = useState("inbox")
   const tabs = [
+    { id: "inbox", label: "SMS Inbox", icon: MessageSquare, description: "View customer SMS conversations and message history." },
     { id: "audiences", label: "Audiences", icon: Users, description: "Build and review saved customer segments." },
     { id: "campaigns", label: "Campaigns", icon: Send, description: "Plan and manage email and SMS campaigns." },
-    { id: "inbox", label: "Inbox", icon: MessageSquare, description: "View customer SMS conversations and message history." },
   ]
   const current = tabs.find(tab => tab.id === activeTab) || tabs[0]
   const CurrentIcon = current.icon
