@@ -26,8 +26,9 @@ export default function Reviews({ setMobile, embedded = false }) {
     loadReviews()
     const params = new URLSearchParams(window.location.search)
     if (params.get("google_reviews_connected") === "1") {
-      setGoogleSyncMessage("Google Reviews connected. You can now find the Business Profile ID or import the reviews.")
+      setGoogleSyncMessage("Google Reviews reconnected. Importing the latest reviews now...")
       window.history.replaceState({}, "", window.location.pathname)
+      syncGoogleReviews()
     }
     const googleError = params.get("google_reviews_error")
     if (googleError) {
@@ -254,8 +255,11 @@ export default function Reviews({ setMobile, embedded = false }) {
       <div className="reviews-container">
         {!embedded && (
           <div className="reviews-header">
-            <div><h1 className="reviews-title">Reviews</h1><p className="reviews-subtitle">Google and Trustpilot reviews linked to CRM customers.</p></div>
-
+            <div><h1 className="reviews-title">Reviews</h1><p className="reviews-subtitle">Google and Trustpilot reviews linked to CRM customers. Google reviews sync automatically every hour.</p></div>
+            <div className="reviews-actions">
+              <button type="button" className="reviews-button reviews-button-secondary" onClick={connectGoogleReviews}>Reconnect Google</button>
+              <button type="button" className="reviews-button reviews-button-primary" onClick={syncGoogleReviews} disabled={syncingGoogle}>{syncingGoogle ? "Downloading..." : "Download latest Google reviews"}</button>
+            </div>
           </div>
         )}
 
