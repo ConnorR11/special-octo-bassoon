@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase"
 
 const PAGE_SIZE = 100
 const money = value => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(Number(value || 0))
-const date = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
+const dateTime = value => value ? new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : "—"
 const clean = value => String(value ?? "").trim()
 
 // The Data Spend list excludes leads received from Monday 00:00 this week.
@@ -70,7 +70,7 @@ function DataSpend() {
       }
       if (hotkeyValue) request = request.eq("hotkey_status", hotkeyValue)
       if (sourceValue) request = request.eq("lead_source", sourceValue)
-      request = request.order("received_date_time", { ascending: false, nullsFirst: false })
+      request = request.order("received_date_time", { ascending: false, nullsFirst: false }).order("marketing_row_id", { ascending: true })
       const term = clean(searchValue)
       if (term) {
         const escaped = term.replace(/[%_]/g, "\\$&").replace(/,/g, "\\,")
@@ -210,7 +210,7 @@ function DataSpend() {
                 ? enteredCost
                 : storedCost == null ? "" : Number(storedCost).toFixed(2)
               return <tr key={key}>
-                <td style={td}>{date(row.received_date_time)}</td>
+                <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{dateTime(row.received_date_time)}</td>
                 <td style={{ ...td, fontWeight: 650 }}>{[row.first_name, row.last_name].map(clean).filter(Boolean).join(" ") || "—"}</td>
                 <td style={td}>{row.postcode || "—"}</td>
                 <td style={td}>{row.lead_source || "—"}</td>
