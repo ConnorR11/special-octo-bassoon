@@ -393,10 +393,10 @@ export async function GenerateSolarQuote({ appointment, previewOnly = true, pric
   const batteryOf30=row=>numeric30(row,"batteryBenefit","battery")||numeric30(row,"batterySelfConsumptionBenefit")+numeric30(row,"forceChargeBenefit")
   const exportOf30=row=>numeric30(row,"exportBenefit")
   const benefitOf30=row=>solarOf30(row)+batteryOf30(row)+exportOf30(row)
-  // Render the saved EPVS projection values verbatim.
+  // Match the EPVS calculator: net annual benefit is annual benefit plus
+  // the (negative) yearly payment; net position is the running total.
   const paymentOf30=row=>Number(row?.yearlyPayment ?? 0)
-  const netAnnualOf30=row=>Number(row?.netAnnualBenefit ?? 0)
-  const netPositionOf30=row=>Number(row?.cumulativePosition ?? 0)
+  let runningNetPosition30=0
   const fmtNum30=n=>Number(n||0).toLocaleString("en-GB",{maximumFractionDigits:0})
   const fmtMoney30=n=>money(n).replace(".00","")
   if(!projectionRows30.length){
@@ -408,8 +408,9 @@ export async function GenerateSolarQuote({ appointment, previewOnly = true, pric
       const solar=solarOf30(row),battery=batteryOf30(row),exportValue=exportOf30(row)
       const benefit=solar+battery+exportValue
       const payment=paymentOf30(row)
-      const netAnnual=netAnnualOf30(row)
-      const netPosition=netPositionOf30(row)
+      const netAnnual=benefit+payment
+      runningNetPosition30+=netAnnual
+      const netPosition=runningNetPosition30
       const vals=[String(row?.year||""),fmtNum30(row?.generation),fmtMoney30(solar),fmtMoney30(battery),fmtMoney30(exportValue),fmtMoney30(benefit),fmtMoney30(payment),fmtMoney30(netAnnual),fmtMoney30(netPosition),fmtMoney30(row?.billPreInstall),fmtMoney30(row?.billPostInstall)]
       const nums=[0,Number(row?.generation)||0,solar,battery,exportValue,benefit,payment,netAnnual,netPosition,Number(row?.billPreInstall)||0,Number(row?.billPostInstall)||0]
       tx30=tableX30
