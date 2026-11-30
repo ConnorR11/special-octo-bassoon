@@ -38,7 +38,7 @@ function getDepartmentFolder(department) {
   return departmentMap[value] || null
 }
 
-function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel = 1, department = "", userName = "" }) {
+function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel = 1, department = "", userName = "", userId = null }) {
   const numericPermissionLevel = Number(permissionLevel) || 0
   const isAdministrator = numericPermissionLevel >= 4
   const isDepartmentRestricted = numericPermissionLevel === 1 || numericPermissionLevel === 2
@@ -47,7 +47,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
   const canAccessMarketingDashboard = numericPermissionLevel >= 3
   const canAccessCanvasserKPI = numericPermissionLevel >= 3
   const canAccessBalances = numericPermissionLevel >= 4
-  const canAccessQuotesToWork = isAdministrator
+  const canAccessQuotesToWork = isAdministrator || userId === "bf28bf29-564a-486c-ac79-6bc1bd395606"
 
   const [openFolders, setOpenFolders] = React.useState({
     sales: false, marketing: false, installation: false, finance: false,
