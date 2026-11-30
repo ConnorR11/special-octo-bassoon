@@ -75,7 +75,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
       "canvasser-kpi": 3,
       balances: 4,
       mi: 4, seo: 4, reviews: 4, users: 4, tasks: 4, "daily-reports": 4,
-      templates: 4, "integration-logs": 4, global: 4, "data-spend": 4, "map-of-installs": 4, "installations-performance": 4,
+      templates: 4, "integration-logs": 4, global: 4, "data-spend": 4, "map-of-installs": 4, "installations-performance": 4, "digital-team": 4,
     }[route]
     return route === "quotes-to-work" ? canAccessQuotesToWork : (!requiredPermission || numericPermissionLevel >= requiredPermission)
   }
@@ -194,6 +194,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={Presentation} label="Templates" active={isActive("templates")} onClick={() => navigate("templates")}/>
             <NavItem icon={FileText} label="ECOF Template" active={isActive("ecof-template")} onClick={() => navigate("ecof-template")}/>
             <NavItem icon={Sun} label="Solar Pipeline" active={isActive("solar-pipeline")} onClick={() => navigate("solar-pipeline")}/>
+            <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
           </Folder>}
         </nav>
 
