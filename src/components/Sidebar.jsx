@@ -47,7 +47,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
   const canAccessMarketingDashboard = numericPermissionLevel >= 3
   const canAccessCanvasserKPI = numericPermissionLevel >= 3
   const canAccessBalances = numericPermissionLevel >= 4
-  const canAccessQuotesToWork = isAdministrator || String(userName).trim().toLowerCase() === "kenneth newton"
+  const canAccessQuotesToWork = isAdministrator
 
   const [openFolders, setOpenFolders] = React.useState({
     sales: false, marketing: false, installation: false, finance: false,
