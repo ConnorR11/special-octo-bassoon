@@ -154,11 +154,6 @@ export default function SMSInbox() {
           <button className="sms-hero-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button>
         </div>
       </div>
-      <div className="sms-summary">
-        <div><span>Conversations</span><strong>{conversations.length.toLocaleString("en-GB")}</strong></div>
-        <div><span>Unread messages</span><strong>{unreadTotal.toLocaleString("en-GB")}</strong></div>
-        <div><span>Messages loaded</span><strong>{messages.length.toLocaleString("en-GB")}{messages.length === PAGE_SIZE ? "+" : ""}</strong></div>
-      </div>
       {error && <div className="sms-error"><AlertCircle size={16}/>{error}</div>}
       <div className="sms-workspace">
         <aside className={activeId ? "sms-conversation-list sms-mobile-hidden" : "sms-conversation-list"}>
