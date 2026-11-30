@@ -4,7 +4,7 @@ import {
   Wrench, PoundSterling, CreditCard, Headphones, Settings, Target, ClipboardCheck,
   Megaphone, Phone, Handshake, Trophy, AlertTriangle, Receipt, UserRound,
   MessageCircle, UserCog, FileCheck, LogOut, ClipboardList, Lock, KanbanSquare,
-  Presentation, Clipboard, Calculator, ShoppingCart, Building2, Search, Database, Star, Sun, Map, Boxes, Link2, RefreshCw,
+  Presentation, Clipboard, Calculator, ShoppingCart, Building2, Search, Database, Star, Sun, Map, Boxes, Link2, RefreshCw, BriefcaseBusiness,
 } from "lucide-react"
 import CallLog from "../pages/CallLog"
 import PhoneDialer from "./PhoneDialer"
@@ -172,6 +172,8 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           </Folder>
 
           <Folder visible={canSeeFolder("digitalTeam")} title="Digital Team" icon={Search} open={openFolders.digitalTeam} onClick={() => toggleFolder("digitalTeam")}>
+            <NavItem icon={MessageCircle} label="Email/SMS Campaigns" active={isActive("email-sms-campaigns")} onClick={() => navigate("email-sms-campaigns")}/>
+            {isAdministrator && <NavItem icon={BriefcaseBusiness} label="Digital Team Workspace" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>}
           </Folder>
 
           {isAdministrator && <Folder title="Administration" icon={Settings} open={openFolders.admin} onClick={() => toggleFolder("admin")}>
