@@ -12,6 +12,8 @@ import Installations from "./pages/Installations"
 import MarketingTV from "./pages/MarketingTV"
 import MarketingDashboard from "./pages/MarketingDashboard"
 import DigitalTeam from "./pages/DigitalTeam"
+import Facebook from "./pages/Facebook"
+import DigitalPageHeader from "./components/DigitalPageHeader"
 import MarketingAudiences from "./pages/MarketingAudiences"
 import Website from "./pages/Website"
 import Leads from "./pages/Leads"
@@ -323,6 +325,8 @@ function App() {
     pageContent = <MarketingTV onSelectAppointment={handleAppointmentSelect}/>
   } else if (page === "marketing-dashboard") {
     pageContent = <MarketingDashboard permissionLevel={effectivePermissionLevel}/>
+  } else if (page === "paid-ads") {
+    pageContent = <section><DigitalPageHeader title="Paid Ads" subtitle="Manage paid advertising activity, campaigns and performance."/><Facebook/></section>
   } else if (page === "website") {
     pageContent = <Website/>
   } else if (page === "email-sms-campaigns") {
