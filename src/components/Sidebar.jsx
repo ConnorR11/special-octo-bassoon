@@ -171,13 +171,6 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={FileText} label="Documents / Brochures" disabled/>
           </Folder>
 
-          <Folder visible={canSeeFolder("digitalTeam")} title="Digital Team" icon={Search} open={openFolders.digitalTeam} onClick={() => toggleFolder("digitalTeam")}>
-            <NavItem icon={FacebookIcon} label="Paid Ads" active={isActive("paid-ads")} onClick={() => navigate("paid-ads")}/>
-            <NavItem icon={MessageCircle} label="Email/SMS Campaigns" active={isActive("email-sms-campaigns")} onClick={() => navigate("email-sms-campaigns")}/>
-            <NavItem icon={Globe} label="Website" active={isActive("website")} onClick={() => navigate("website")}/>
-            {isAdministrator && <NavItem icon={BriefcaseBusiness} label="Digital Team Workspace" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>}
-          </Folder>
-
           {isAdministrator && <Folder title="Administration" icon={Settings} open={openFolders.admin} onClick={() => toggleFolder("admin")}>
             <NavItem icon={UserCog} label="Users" active={isActive("users")} onClick={() => navigate("users")}/>
             <NavItem icon={Database} label="API & Webhooks" active={isActive("integration-logs")} onClick={() => navigate("integration-logs")}/>
@@ -187,6 +180,12 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           <div className="sidebar-divider" />
 
           {isAdministrator && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
+            <Folder visible={canSeeFolder("digitalTeam")} title="Digital Team" icon={Search} open={openFolders.digitalTeam} onClick={() => toggleFolder("digitalTeam")}>
+              <NavItem icon={FacebookIcon} label="Paid Ads" active={isActive("paid-ads")} onClick={() => navigate("paid-ads")}/>
+              <NavItem icon={MessageCircle} label="Email/SMS Campaigns" active={isActive("email-sms-campaigns")} onClick={() => navigate("email-sms-campaigns")}/>
+              <NavItem icon={Globe} label="Website" active={isActive("website")} onClick={() => navigate("website")}/>
+              </Folder>
+
             {isAdministrator && <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>}
             <NavItem icon={BarChart3} label="Marketing Dashboard" active={isActive("marketing-dashboard")} onClick={() => navigate("marketing-dashboard")} disabled={!canAccessMarketingDashboard} locked={!canAccessMarketingDashboard}/>
             <NavItem icon={BarChart3} label="Sales Performance" active={isActive("sales-performance")} onClick={() => navigate("sales-performance")}/>
