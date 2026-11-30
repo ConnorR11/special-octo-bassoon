@@ -16,3 +16,35 @@
 .sms-hero-refresh:hover{background:rgba(255,255,255,.2)}
 .sms-hero-refresh:disabled{opacity:.6;cursor:default}
 @media(max-width:700px){.sms-hero{min-height:0;padding:22px 18px;gap:14px;align-items:flex-start}.sms-hero-icon{width:48px;height:48px;flex-basis:48px}.sms-hero-copy h1{font-size:27px}.sms-hero-copy p{font-size:12px}.sms-hero-actions{position:absolute;right:14px;top:14px}.sms-hero-pill{display:none}.sms-hero-refresh{padding:8px;font-size:0}.sms-hero-refresh svg{margin:0}}
+
+/* Refined messaging workspace */
+.sms-hero{min-height:112px;padding:20px 28px;margin-bottom:16px;border-radius:14px}
+.sms-hero-icon{width:54px;height:54px;flex-basis:54px;border-radius:13px}
+.sms-hero-copy h1{font-size:31px}
+.sms-hero-copy p{margin-top:5px;font-size:13px}
+.sms-hero-actions{gap:0}
+.sms-hero-refresh{background:rgba(255,255,255,.1);padding:9px 12px}
+.sms-conversation.unread{background:#f2f6fb;box-shadow:inset 3px 0 #285b8d}
+.sms-conversation.unread:hover{background:#eaf1f9}
+.sms-conversation.unread .sms-conversation-name strong{font-weight:800;color:#102b4c}
+.sms-conversation.unread .sms-conversation-preview{font-weight:700;color:#34465d}
+.sms-conversation.unread .sms-conversation-meta{color:#60758e}
+.sms-conversation.unread .sms-avatar{background:#dce8f5;color:#244d76}
+.sms-conversation.unread.selected{background:#e8f0f9;box-shadow:inset 3px 0 #173f69}
+.sms-customer-panel{background:#f8fafc;border-left:1px solid #e3e9f0}
+.sms-customer-card-top{padding:18px 16px;display:flex;flex-direction:row;align-items:center;gap:12px;text-align:left;background:transparent;border-bottom:1px solid #e3e9f0}
+.sms-customer-card-top .sms-avatar.large{width:44px;height:44px;flex:0 0 44px;font-size:13px}
+.sms-customer-identity{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sms-customer-identity strong{font-size:12px;line-height:1.35;color:#172b45;overflow-wrap:anywhere}
+.sms-customer-identity span{font-size:10px;color:#6e7f94;margin:0}
+.sms-customer-details{padding:14px 16px;display:flex;flex-direction:column;gap:0}
+.sms-customer-details .sms-details-heading{font-size:9px;font-weight:800;letter-spacing:.12em;color:#8795a7;padding:0 0 9px;border:0}
+.sms-customer-details>div:not(.sms-details-heading){display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #e7edf3;color:#71849b}
+.sms-customer-details>div:not(.sms-details-heading)>svg{width:28px;height:28px;flex:0 0 28px;padding:7px;border-radius:8px;background:#eaf0f6;color:#55708e}
+.sms-customer-details>div>span{display:flex;flex-direction:column;gap:4px;min-width:0;padding-top:1px}
+.sms-customer-details small{font-size:9px;color:#8997a8}
+.sms-customer-details strong{font-size:10px;color:#2b3d53;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+.sms-customer-footer{margin-top:auto;padding:12px 16px;background:#f1f5f9;border-top:1px solid #e3e9f0}
+.sms-customer-footer span{font-size:9px;color:#8391a3;font-weight:700;letter-spacing:.04em}
+.sms-customer-footer code{font-size:9px;color:#50647c}
+@media(max-width:700px){.sms-hero{padding:18px 16px;min-height:0}.sms-hero-icon{width:46px;height:46px;flex-basis:46px}.sms-hero-copy h1{font-size:26px}.sms-hero-copy p{font-size:11px}.sms-hero-actions{position:static;margin-left:auto}.sms-hero-refresh{padding:8px;font-size:0}.sms-hero-refresh svg{margin:0}}
