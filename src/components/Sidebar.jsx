@@ -1,6 +1,6 @@
 import React from "react"
 import {
-  LayoutDashboard, Users, Download, Tag, FileText, ChevronDown, ChevronRight, BarChart3, CalendarDays,
+  LayoutDashboard, Users, Download, Tag, FileText, ChevronDown, ChevronRight, BarChart3, CalendarDays, Facebook as FacebookIcon,
   Wrench, PoundSterling, CreditCard, Headphones, Settings, Target, ClipboardCheck,
   Megaphone, Phone, Handshake, Trophy, AlertTriangle, Receipt, UserRound,
   MessageCircle, UserCog, FileCheck, LogOut, ClipboardList, Lock, KanbanSquare,
@@ -172,6 +172,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           </Folder>
 
           <Folder visible={canSeeFolder("digitalTeam")} title="Digital Team" icon={Search} open={openFolders.digitalTeam} onClick={() => toggleFolder("digitalTeam")}>
+            <NavItem icon={FacebookIcon} label="Paid Ads" active={isActive("paid-ads")} onClick={() => navigate("paid-ads")}/>
             <NavItem icon={MessageCircle} label="Email/SMS Campaigns" active={isActive("email-sms-campaigns")} onClick={() => navigate("email-sms-campaigns")}/>
             <NavItem icon={Globe} label="Website" active={isActive("website")} onClick={() => navigate("website")}/>
             {isAdministrator && <NavItem icon={BriefcaseBusiness} label="Digital Team Workspace" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>}
