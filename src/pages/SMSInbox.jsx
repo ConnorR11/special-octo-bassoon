@@ -143,7 +143,7 @@ export default function SMSInbox({ embedded = false } = {}) {
   const customerName = displayName(activeLead)
 
   return (
-    <section className="sms-page">
+    <section className={`sms-page ${embedded ? "sms-page-embedded" : ""}`}>
       {!embedded ? <div className="sms-hero">
         <div className="sms-hero-icon"><MessageSquare size={30}/></div>
         <div className="sms-hero-copy">
