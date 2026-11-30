@@ -48,12 +48,23 @@ function DataSpend() {
       if (autoCostError) throw autoCostError
 
       const startOfCurrentWeek = getStartOfCurrentWeek()
+      const startOfToday = new Date()
+      startOfToday.setHours(0, 0, 0, 0)
       let request = supabase.from("leads")
         .select("delete_row_id,marketing_row_id,first_name,last_name,primary_phone_number,email,postcode,lead_source,introducer,pronto_SID,pronto_c3,disposition,hotkey_status,received_date_time,lead_cost", { count: "exact" })
-        .gte("received_date_time", "2026-01-01T00:00:00")
-        .lt("received_date_time", "2027-01-01T00:00:00")
-        .lt("received_date_time", startOfCurrentWeek)
-      request = tabValue === "spent" ? request.gt("lead_cost", 0) : request.is("lead_cost", null)
+      if (tabValue === "watts-spf") {
+        // Dedicated historical queue: only Watts Marketing / SPF Solar leads
+        // with no recorded cost, received before today (yesterday backwards).
+        request = request.is("lead_cost", null)
+          .or("lead_source.ilike.Watts Marketing%,lead_source.ilike.SPF Solar%")
+          .lt("received_date_time", startOfToday.toISOString())
+      } else {
+        request = request
+          .gte("received_date_time", "2026-01-01T00:00:00")
+          .lt("received_date_time", "2027-01-01T00:00:00")
+          .lt("received_date_time", startOfCurrentWeek)
+        request = tabValue === "spent" ? request.gt("lead_cost", 0) : request.is("lead_cost", null)
+      }
       if (hotkeyValue) request = request.eq("hotkey_status", hotkeyValue)
       if (sourceValue) request = request.eq("lead_source", sourceValue)
       request = request.order("received_date_time", { ascending: false, nullsFirst: false })
@@ -126,11 +137,11 @@ function DataSpend() {
         .update({ lead_cost: Number(Number(raw).toFixed(2)), lead_cost_source: "manual" })
         .eq("delete_row_id", row.delete_row_id)
         .eq("marketing_row_id", row.marketing_row_id)
-      if (activeTab === "missing") updateRequest = updateRequest.is("lead_cost", null)
+      if (activeTab !== "spent") updateRequest = updateRequest.is("lead_cost", null)
       const { data, error: updateError } = await updateRequest.select("marketing_row_id")
       if (updateError) throw updateError
       if (!data?.length) throw new Error("This lead was updated elsewhere or could not be saved. Refresh the list and try again.")
-      if (activeTab === "missing") {
+      if (activeTab !== "spent") {
         setRows(current => current.filter(item => !(item.delete_row_id === row.delete_row_id && item.marketing_row_id === row.marketing_row_id)))
         setTotal(current => Math.max(0, current - 1))
       } else {
@@ -154,14 +165,14 @@ function DataSpend() {
       <p style={{ margin: "7px 0 0", fontSize: 12, color: "#c3d4e0" }}>Leads that are missing an acquisition cost</p>
       <div style={{ display: "flex", gap: 12, marginTop: 20, flexWrap: "wrap" }}>
         <div style={{ background: "#fff", color: "#102a43", borderRadius: 10, padding: "13px 17px", minWidth: 175 }}>
-          <div style={{ fontSize: 11, color: "#64748b", fontWeight: 650 }}>{activeTab === "missing" ? "Leads missing cost" : "Leads with spend"}</div>
+          <div style={{ fontSize: 11, color: "#64748b", fontWeight: 650 }}>{activeTab === "spent" ? "Leads with spend" : "Leads missing cost"}</div>
           <div style={{ fontSize: 27, fontWeight: 750, marginTop: 3 }}>{loading ? "—" : total.toLocaleString("en-GB")}</div>
         </div>
       </div>
     </section>
     <section style={{ padding: "16px 22px 28px" }}>
       <div style={{ display: "flex", gap: 6, marginBottom: 14, borderBottom: "1px solid #dbe2ea" }}>
-        {[{ id: "missing", label: "Missing cost" }, { id: "spent", label: "Leads with spend" }].map(tab => <button key={tab.id} type="button" onClick={() => { setActiveTab(tab.id); loadRows(0, search, hotkeyFilter, sourceFilter, tab.id) }} style={{ padding: "10px 15px", border: 0, borderBottom: activeTab === tab.id ? "2px solid #0b3a59" : "2px solid transparent", background: "transparent", color: activeTab === tab.id ? "#0b3a59" : "#64748b", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{tab.label}</button>)}
+        {[{ id: "missing", label: "Missing cost" }, { id: "spent", label: "Leads with spend" }, { id: "watts-spf", label: "Watts / SPF – Missing Cost" }].map(tab => <button key={tab.id} type="button" onClick={() => { setActiveTab(tab.id); loadRows(0, search, hotkeyFilter, sourceFilter, tab.id) }} style={{ padding: "10px 15px", border: 0, borderBottom: activeTab === tab.id ? "2px solid #0b3a59" : "2px solid transparent", background: "transparent", color: activeTab === tab.id ? "#0b3a59" : "#64748b", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{tab.label}</button>)}
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <div style={{ position: "relative", flex: "1 1 320px", maxWidth: 520 }}>
@@ -209,13 +220,13 @@ function DataSpend() {
                 <td style={td}><button type="button" onClick={() => saveCost(row)} disabled={!!saving[key]} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: 0, borderRadius: 6, padding: "7px 10px", background: "#0b3a59", color: "#fff", fontSize: 11, fontWeight: 650, cursor: "pointer", opacity: saving[key] ? .6 : 1 }}><Save size={13}/>{saving[key] ? "Saving…" : "Save"}</button></td>
               </tr>
             })}
-            {!loading && !rows.length && <tr><td colSpan={11} style={{ ...td, textAlign: "center", padding: 30, color: "#64748b" }}>{activeTab === "missing" ? "No leads are missing an acquisition cost." : "No leads with spend found."}</td></tr>}
+            {!loading && !rows.length && <tr><td colSpan={11} style={{ ...td, textAlign: "center", padding: 30, color: "#64748b" }}>{activeTab === "spent" ? "No leads with spend found." : "No leads are missing an acquisition cost."}</td></tr>}
             {loading && <tr><td colSpan={11} style={{ ...td, textAlign: "center", padding: 24, color: "#64748b" }}>Loading leads…</td></tr>}
           </tbody>
         </table>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: 12, flexWrap: "wrap" }}>
-        <span style={{ color: "#64748b", fontSize: 11 }}>Showing {total ? page * PAGE_SIZE + 1 : 0}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total.toLocaleString("en-GB")} {activeTab === "missing" ? "leads missing a cost" : "leads with spend"}</span>
+        <span style={{ color: "#64748b", fontSize: 11 }}>Showing {total ? page * PAGE_SIZE + 1 : 0}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total.toLocaleString("en-GB")} {activeTab === "spent" ? "leads with spend" : "leads missing a cost"}</span>
         <div style={{ display: "flex", gap: 7 }}>
           <button type="button" onClick={() => loadRows(Math.max(0, page - 1), search)} disabled={loading || page === 0} style={{ display: "inline-flex", alignItems: "center", gap: 5, border: "1px solid #d5dee8", borderRadius: 7, padding: "7px 10px", background: "#fff", color: "#334155", cursor: "pointer", opacity: page === 0 ? .5 : 1 }}><ChevronLeft size={14}/>Previous</button>
           <button type="button" onClick={() => loadRows(page + 1, search)} disabled={loading || (page + 1) * PAGE_SIZE >= total} style={{ display: "inline-flex", alignItems: "center", gap: 5, border: "1px solid #d5dee8", borderRadius: 7, padding: "7px 10px", background: "#fff", color: "#334155", cursor: "pointer", opacity: (page + 1) * PAGE_SIZE >= total ? .5 : 1 }}>Next<ChevronRight size={14}/></button>
