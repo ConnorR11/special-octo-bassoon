@@ -144,11 +144,17 @@ export default function SMSInbox() {
 
   return (
     <section className="sms-page">
-      <div className="sms-page-toolbar">
-        <div className="sms-page-heading">
-          <div><h1>SMS Inbox</h1><p>Customer text conversations and message history</p></div>
+      <div className="sms-hero">
+        <div className="sms-hero-icon"><MessageSquare size={30}/></div>
+        <div className="sms-hero-copy">
+          <div className="sms-hero-eyebrow">HOMESHIELD · CUSTOMER COMMUNICATIONS</div>
+          <h1>SMS Inbox</h1>
+          <p>Manage customer text conversations and message history.</p>
         </div>
-        <button className="sms-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button>
+        <div className="sms-hero-actions">
+          <div className="sms-hero-pill"><span/> CUSTOMER MESSAGING</div>
+          <button className="sms-hero-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button>
+        </div>
       </div>
       <div className="sms-summary">
         <div><span>Conversations</span><strong>{conversations.length.toLocaleString("en-GB")}</strong></div>
