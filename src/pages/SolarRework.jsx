@@ -429,11 +429,6 @@ export default function SolarRework({ onSelectAppointment, quotesOnly = false, p
           .not("sent_at", "is", null)
           .order("sent_at", { ascending: false })
         if (activeTab === "quotes-work") {
-          // Kenneth Newton is restricted to solar quotes sent on or before 8 November 2026.
-          // UK local midnight at the start of 9 November is UTC in this period.
-          if (currentAuthUserId === "9ec19caa-84f1-4aea-930f-d60ced77a900") {
-            quoteRequest = quoteRequest.lt("sent_at", "2026-11-09T00:00:00Z")
-          }
           quoteRequest = quoteRequest.or('disposition.is.null,disposition.not.in.("Superseded","Not interested","Accepted quote","Visit booked")')
         }
         if (quoteViewedFilter === "viewed") quoteRequest = quoteRequest.not("last_viewed_at", "is", null)
@@ -457,7 +452,7 @@ export default function SolarRework({ onSelectAppointment, quotesOnly = false, p
         }
         let appointmentById = {}
         if (ids.length) {
-          // Kenneth and other restricted sales users may see the quote but not
+          // Restricted sales users may see the quote but not
           // the linked appointment row under the appointments RLS policy.
           // Fetch only the appointment date through a narrowly scoped RPC that
           // returns dates for appointment IDs which have a solar quote.
