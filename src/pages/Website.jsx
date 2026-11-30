@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { Search, PanelsTopLeft, ChartNoAxesCombined, Activity, FileText } from "lucide-react"
 import SEO from "./SEO"
+import DigitalPageHeader from "../components/DigitalPageHeader"
 
 function LandingPagesTab() {
   const card = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 15 }
@@ -134,6 +135,7 @@ export default function Website() {
   const tabStyle = active => ({ display: "inline-flex", alignItems: "center", gap: 7, padding: "10px 14px", border: 0, borderBottom: active ? "2px solid #12345a" : "2px solid transparent", background: "transparent", color: active ? "#12345a" : "#64748b", fontWeight: active ? 700 : 600, cursor: "pointer", fontSize: 13, whiteSpace: "nowrap" })
   const info = placeholders[activeTab]
   return <section style={{ maxWidth: 1400, margin: "0 auto" }}>
+    <DigitalPageHeader title="Website" subtitle="Manage SEO, landing pages, analytics and website conversion tracking."/>
     <nav aria-label="Website sections" style={{ display: "flex", alignItems: "stretch", gap: 8, marginBottom: 16, padding: 6, background: "#eaf0f7", border: "1px solid #d8e2ee", borderRadius: 12, overflowX: "auto" }}>
       {tabs.map(({id,label,icon:Icon}) => { const active = activeTab === id; return <button key={id} type="button" role="tab" aria-selected={active} onClick={()=>setActiveTab(id)} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9, flex: "1 0 150px", minHeight: 44, padding: "10px 16px", border: active ? "1px solid #c6d6e8" : "1px solid transparent", borderRadius: 9, background: active ? "#fff" : "transparent", color: active ? "#173b69" : "#60748d", boxShadow: active ? "0 2px 5px rgba(23,59,105,.09)" : "none", fontSize: 12, fontWeight: active ? 800 : 650, cursor: "pointer", whiteSpace: "nowrap" }}><Icon size={16}/>{label}</button> })}
     </nav>
