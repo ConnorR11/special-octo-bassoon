@@ -144,7 +144,10 @@ export default function SMSInbox() {
 
   return (
     <section className="sms-page">
-      <div className="sms-page-toolbar" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+      <div className="sms-page-toolbar">
+        <div className="sms-page-heading">
+          <div><h1>SMS Inbox</h1><p>Customer text conversations and message history</p></div>
+        </div>
         <button className="sms-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button>
       </div>
       <div className="sms-summary">
