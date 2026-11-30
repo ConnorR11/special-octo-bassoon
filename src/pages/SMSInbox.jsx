@@ -1,0 +1,218 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { Search, MessageSquare, RefreshCw, UserRound, Phone, Mail, MapPin, Clock3, CheckCheck, Check, AlertCircle, Send, Inbox, ArrowLeft } from "lucide-react"
+import { supabase } from "../lib/supabase"
+import "./SMSInbox.css"
+
+const PAGE_SIZE = 500
+
+function displayName(lead) {
+  const name = [lead?.first_name, lead?.last_name].filter(Boolean).join(" ").trim()
+  return name || "Unknown customer"
+}
+function initials(name) {
+  return String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase()
+}
+function formatTime(value) {
+  if (!value) return ""
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+  const today = new Date()
+  const sameDay = date.toDateString() === today.toDateString()
+  return sameDay ? date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+}
+function formatFullTime(value) {
+  if (!value) return ""
+  return new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+}
+function statusLabel(status) {
+  const labels = { received: "Received", queued: "Queued", sent: "Sent", delivered: "Delivered", failed: "Failed", undelivered: "Undelivered", rejected: "Rejected" }
+  return labels[String(status || "").toLowerCase()] || status || "Pending"
+}
+
+export default function SMSInbox() {
+  const [messages, setMessages] = useState([])
+  const [leads, setLeads] = useState({})
+  const [activeId, setActiveId] = useState(null)
+  const [thread, setThread] = useState([])
+  const [filter, setFilter] = useState("all")
+  const [search, setSearch] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [threadLoading, setThreadLoading] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState("")
+  const [draft, setDraft] = useState("")
+
+  const loadInbox = useCallback(async (quiet = false) => {
+    if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
+    if (quiet) setRefreshing(true); else setLoading(true)
+    setError("")
+    const { data: rows, error: messageError } = await supabase
+      .from("sms_messages")
+      .select("id, marketing_row_id, direction, provider, provider_message_id, from_number, to_number, message_body, status, error_message, sent_at, delivered_at, received_at, read_at, created_by")
+      .order("received_at", { ascending: false })
+      .limit(PAGE_SIZE)
+    if (messageError) {
+      setError(messageError.message)
+      setMessages([])
+      setLeads({})
+      setLoading(false); setRefreshing(false)
+      return
+    }
+    const items = rows || []
+    setMessages(items)
+    const ids = [...new Set(items.map(row => row.marketing_row_id).filter(Boolean))]
+    if (ids.length) {
+      const { data: leadRows, error: leadError } = await supabase
+        .from("leads")
+        .select("marketing_row_id, first_name, last_name, primary_phone_number, secondary_phone_number, email, address, postcode, lead_source, disposition, hotkey_status")
+        .in("marketing_row_id", ids)
+      if (leadError) setError(leadError.message)
+      const lookup = {}
+      ;(leadRows || []).forEach(lead => { lookup[lead.marketing_row_id] = lead })
+      setLeads(lookup)
+    } else setLeads({})
+    setLoading(false); setRefreshing(false)
+  }, [])
+
+  const loadThread = useCallback(async (marketingRowId) => {
+    if (!marketingRowId || !supabase) { setThread([]); return }
+    setThreadLoading(true)
+    const { data, error: threadError } = await supabase
+      .from("sms_messages")
+      .select("id, marketing_row_id, direction, from_number, to_number, message_body, status, error_message, sent_at, delivered_at, received_at, read_at, created_by")
+      .eq("marketing_row_id", marketingRowId)
+      .order("received_at", { ascending: true })
+      .limit(500)
+    if (threadError) setError(threadError.message)
+    else {
+      const history = data || []
+      setThread(history)
+      const unreadIds = history.filter(message => message.direction === "inbound" && !message.read_at).map(message => message.id)
+      if (unreadIds.length) {
+        const readAt = new Date().toISOString()
+        const { error: readError } = await supabase.from("sms_messages").update({ read_at: readAt }).in("id", unreadIds)
+        if (!readError) {
+          setThread(current => current.map(message => unreadIds.includes(message.id) ? { ...message, read_at: readAt } : message))
+          setMessages(current => current.map(message => unreadIds.includes(message.id) ? { ...message, read_at: readAt } : message))
+        }
+      }
+    }
+    setThreadLoading(false)
+  }, [])
+
+  useEffect(() => { loadInbox() }, [loadInbox])
+
+  useEffect(() => {
+    if (!supabase) return
+    const channel = supabase.channel("sms-inbox-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "sms_messages" }, () => {
+        loadInbox(true)
+        if (activeId) loadThread(activeId)
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [activeId, loadInbox, loadThread])
+
+  useEffect(() => { if (activeId) loadThread(activeId); else setThread([]) }, [activeId, loadThread])
+
+  const conversations = useMemo(() => {
+    const grouped = new Map()
+    messages.forEach(message => {
+      const id = message.marketing_row_id
+      if (!id) return
+      const existing = grouped.get(id)
+      if (!existing) grouped.set(id, { id, latest: message, unread: message.direction === "inbound" && !message.read_at ? 1 : 0, count: 1 })
+      else {
+        existing.count += 1
+        if (message.direction === "inbound" && !message.read_at) existing.unread += 1
+        if (new Date(message.received_at || 0) > new Date(existing.latest.received_at || 0)) existing.latest = message
+      }
+    })
+    return [...grouped.values()].sort((a, b) => new Date(b.latest.received_at || 0) - new Date(a.latest.received_at || 0))
+  }, [messages])
+
+  const unreadTotal = conversations.reduce((total, item) => total + item.unread, 0)
+  const visibleConversations = conversations.filter(item => {
+    if (filter === "unread" && !item.unread) return false
+    const lead = leads[item.id] || {}
+    const haystack = [displayName(lead), lead.primary_phone_number, lead.secondary_phone_number, lead.postcode, lead.lead_source, item.latest.message_body].join(" ").toLowerCase()
+    return haystack.includes(search.trim().toLowerCase())
+  })
+  const activeConversation = conversations.find(item => item.id === activeId)
+  const activeLead = activeId ? leads[activeId] || {} : {}
+  const customerName = displayName(activeLead)
+
+  return (
+    <section className="sms-page">
+      <div className="sms-page-heading">
+        <div><div className="sms-eyebrow">CUSTOMER COMMUNICATIONS</div><h1>SMS Inbox</h1><p>Customer text conversations in one place.</p></div>
+        <button className="sms-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button>
+      </div>
+      <div className="sms-summary">
+        <div><span>Conversations</span><strong>{conversations.length.toLocaleString("en-GB")}</strong></div>
+        <div><span>Unread messages</span><strong>{unreadTotal.toLocaleString("en-GB")}</strong></div>
+        <div><span>Messages loaded</span><strong>{messages.length.toLocaleString("en-GB")}{messages.length === PAGE_SIZE ? "+" : ""}</strong></div>
+      </div>
+      {error && <div className="sms-error"><AlertCircle size={16}/>{error}</div>}
+      <div className="sms-workspace">
+        <aside className={activeId ? "sms-conversation-list sms-mobile-hidden" : "sms-conversation-list"}>
+          <div className="sms-list-top">
+            <div className="sms-list-title"><strong>Messages</strong><span>{conversations.length}</span></div>
+            <div className="sms-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, number or message"/></div>
+            <div className="sms-filter-tabs">
+              <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>All</button>
+              <button className={filter === "unread" ? "active" : ""} onClick={() => setFilter("unread")}>Unread {unreadTotal > 0 && <i>{unreadTotal}</i>}</button>
+            </div>
+          </div>
+          <div className="sms-conversation-scroll">
+            {loading ? <div className="sms-list-empty">Loading conversations…</div> : visibleConversations.length === 0 ? <div className="sms-list-empty"><Inbox size={25}/><strong>No conversations yet</strong><span>Incoming and outgoing SMS messages will appear here.</span></div> :
+              visibleConversations.map(item => {
+                const lead = leads[item.id] || {}
+                const name = displayName(lead)
+                return <button key={item.id} className={`sms-conversation ${activeId === item.id ? "selected" : ""}`} onClick={() => setActiveId(item.id)}>
+                  <div className="sms-avatar">{initials(name)}</div>
+                  <div className="sms-conversation-main"><div className="sms-conversation-name"><strong>{name}</strong><time>{formatTime(item.latest.received_at)}</time></div><div className="sms-conversation-preview">{item.latest.direction === "outbound" && <span className="sms-you">You: </span>}{item.latest.message_body || "Media message"}</div><div className="sms-conversation-meta"><span>{lead.primary_phone_number || item.latest.from_number}</span>{lead.lead_source && <span>· {lead.lead_source}</span>}</div></div>
+                  {item.unread > 0 && <span className="sms-unread-count">{item.unread}</span>}
+                </button>
+              })
+            }
+          </div>
+        </aside>
+        <section className={activeId ? "sms-thread-panel" : "sms-thread-panel sms-thread-placeholder"}>
+          {activeId ? <>
+            <div className="sms-thread-header">
+              <button className="sms-back-mobile" onClick={() => setActiveId(null)} aria-label="Back to conversations"><ArrowLeft size={18}/></button>
+              <div className="sms-avatar">{initials(customerName)}</div>
+              <div className="sms-thread-heading"><strong>{customerName}</strong><span>{activeLead.primary_phone_number || activeLead.secondary_phone_number || "No phone number on lead"}</span></div>
+              <div className="sms-thread-count">{activeConversation?.count || thread.length} messages</div>
+            </div>
+            <div className="sms-thread-history">
+              {threadLoading ? <div className="sms-list-empty">Loading message history…</div> : thread.length === 0 ? <div className="sms-list-empty">No messages in this conversation.</div> :
+                thread.map(message => <div key={message.id} className={`sms-message-row ${message.direction === "outbound" ? "outbound" : "inbound"}`}>
+                  <div className="sms-message-bubble"><div className="sms-message-text">{message.message_body}</div><div className="sms-message-footer"><time title={formatFullTime(message.received_at)}>{formatFullTime(message.received_at)}</time>{message.direction === "outbound" && <span className={`sms-delivery sms-${String(message.status || "").toLowerCase()}`}>{message.status === "delivered" ? <CheckCheck size={13}/> : message.status === "failed" || message.status === "undelivered" ? <AlertCircle size={13}/> : <Check size={13}/>} {statusLabel(message.status)}</span>}</div>{message.error_message && <div className="sms-message-error">{message.error_message}</div>}</div>
+                </div>)
+              }
+            </div>
+            <div className="sms-composer-disabled">
+              <div><MessageSquare size={17}/><span><strong>Replies not connected yet</strong><small>Connect a reply-enabled ClickSend number to send and receive SMS here.</small></span></div>
+              <div className="sms-composer-row"><input value={draft} onChange={event => setDraft(event.target.value)} disabled placeholder="Type a message…"/><button disabled title="ClickSend connection required"><Send size={16}/></button></div>
+            </div>
+          </> : <div className="sms-no-selection"><MessageSquare size={36}/><strong>Select a conversation</strong><span>Choose a customer on the left to view their message history.</span></div>}
+        </section>
+        <aside className={activeId ? "sms-customer-panel" : "sms-customer-panel sms-mobile-hidden"}>
+          {activeId ? <>
+            <div className="sms-customer-card-top"><div className="sms-avatar large">{initials(customerName)}</div><strong>{customerName}</strong><span>{activeLead.lead_source || "Lead source not recorded"}</span></div>
+            <div className="sms-customer-details">
+              <div><Phone size={15}/><span><small>Phone</small><strong>{activeLead.primary_phone_number || "Not recorded"}</strong>{activeLead.secondary_phone_number && <strong>{activeLead.secondary_phone_number}</strong>}</span></div>
+              <div><Mail size={15}/><span><small>Email</small><strong>{activeLead.email || "Not recorded"}</strong></span></div>
+              <div><MapPin size={15}/><span><small>Address</small><strong>{[activeLead.address, activeLead.postcode].filter(Boolean).join(", ") || "Not recorded"}</strong></span></div>
+              <div><UserRound size={15}/><span><small>Disposition</small><strong>{activeLead.disposition || "Not recorded"}</strong></span></div>
+              <div><Clock3 size={15}/><span><small>Hotkey status</small><strong>{activeLead.hotkey_status || "Not recorded"}</strong></span></div>
+            </div>
+            <div className="sms-customer-footer"><span>Lead reference</span><code>{activeId}</code></div>
+          </> : <div className="sms-customer-empty">Customer details appear here.</div>}
+        </aside>
+      </div>
+    </section>
+  )
+}
