@@ -1,6 +1,5 @@
 import React, { useState } from "react"
-import { Facebook as FacebookIcon, RefreshCw, FileCheck, Sun, Boxes, Database, UserRound, BriefcaseBusiness } from "lucide-react"
-import Facebook from "./Facebook"
+import { RefreshCw, FileCheck, Sun, Boxes, Database, UserRound, BriefcaseBusiness } from "lucide-react"
 import BulkUpdater from "./BulkUpdater"
 import DataClean from "./DataClean"
 import IWACertificates from "./IWACertificates"
@@ -8,7 +7,6 @@ import SolarBackend from "./SolarBackend"
 import UnitAnalysis from "./UnitAnalysis"
 
 const tabs = [
-  { id: "facebook", label: "Paid Ads", icon: FacebookIcon },
   { id: "connor", label: "Connor", icon: UserRound },
 ]
 
@@ -21,7 +19,7 @@ const connorTabs = [
 ]
 
 export default function DigitalTeam({ permissionLevel = 1, onOpenAppointment }) {
-  const [activeTab, setActiveTab] = useState("facebook")
+  const [activeTab, setActiveTab] = useState("connor")
   const [activeConnorTab, setActiveConnorTab] = useState("bulk-updater")
   const visibleTabs = Number(permissionLevel) >= 4 ? tabs : tabs.filter(tab => tab.id !== "connor")
   const tabStyle = (active) => ({
@@ -58,7 +56,7 @@ export default function DigitalTeam({ permissionLevel = 1, onOpenAppointment }) 
       {visibleTabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} style={tabStyle(activeTab === id)}><span style={{ width: 36, height: 36, flex: "0 0 36px", display: "grid", placeItems: "center", borderRadius: 9, background: activeTab === id ? "#dbeafe" : "#f1f5f9", color: activeTab === id ? "#1d4ed8" : "#334155" }}><Icon size={18}/></span><span>{label}</span></button>)}
     </div>
     <div className="digital-team-workspace" style={{ minWidth: 0, padding: 16, border: "1px solid #bfdbfe", borderTop: "4px solid #3b82f6", borderRadius: 12, background: "linear-gradient(180deg, #eff6ff 0%, #f8fbff 100%)", boxShadow: "0 3px 12px rgba(37,99,235,.07)" }}>
-      {activeTab === "facebook" ? <Facebook/> : <div>
+      <div>
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
           <label style={{ display: "flex", alignItems: "center", gap: 10, color: "#173b69", fontSize: 12, fontWeight: 750 }}>
             Page
@@ -68,7 +66,7 @@ export default function DigitalTeam({ permissionLevel = 1, onOpenAppointment }) 
           </label>
         </div>
         {activeConnorTab === "bulk-updater" ? <BulkUpdater/> : activeConnorTab === "data-clean" ? <DataClean onOpenAppointment={onOpenAppointment}/> : activeConnorTab === "iwa-certificates" ? <IWACertificates/> : activeConnorTab === "solar-backend" ? <SolarBackend onSelectAppointment={onOpenAppointment}/> : <UnitAnalysis/>}
-      </div>}
+      </div>
     </div>
     <style>{'@media(max-width:700px){.digital-team-workspace{padding:10px!important}.digital-team-workspace select{min-width:0!important;max-width:55vw!important}}'}</style>
   </section>
