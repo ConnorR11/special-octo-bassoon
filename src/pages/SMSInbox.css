@@ -63,3 +63,11 @@
 .sms-composer-disabled{border-top:1px solid #d8e1eb;box-shadow:0 -2px 8px rgba(24,48,76,.035)}
 .sms-customer-panel{border-left:1px solid #d3dde8}
 @media(max-width:800px){.sms-workspace{border-radius:12px;box-shadow:0 6px 18px rgba(22,46,76,.09)}}
+
+/* Embedded inbox layout inside the Email/SMS Campaigns workspace */
+.sms-page-embedded .sms-embedded-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:0 2px}
+.sms-page-embedded .sms-embedded-toolbar>div{display:flex;flex-direction:column;gap:3px}
+.sms-page-embedded .sms-embedded-toolbar strong{font-size:13px;color:#173b69}
+.sms-page-embedded .sms-embedded-toolbar span{font-size:10px;color:#647b98}
+.sms-page-embedded .sms-workspace{height: min(760px, calc(100vh - 420px));min-height:440px;max-height:none}
+@media(max-width:800px){.sms-page-embedded .sms-workspace{height:calc(100vh - 300px);min-height:420px}}
