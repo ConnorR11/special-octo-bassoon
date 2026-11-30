@@ -68,7 +68,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
   const canAccessRoute = (route) => {
     const requiredPermission = {
-      "sales-performance": 4,
+      sms: 4,\n      "sales-performance": 4,
       "quotes-to-work": 4,
       "marketing-dashboard": 3,
       "canvasser-kpi": 3,
@@ -175,7 +175,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
           {isAdministrator && <Folder title="Administration" icon={Settings} open={openFolders.admin} onClick={() => toggleFolder("admin")}>
             <NavItem icon={UserCog} label="Users" active={isActive("users")} onClick={() => navigate("users")}/>
-            <NavItem icon={Database} label="API & Webhooks" active={isActive("integration-logs")} onClick={() => navigate("integration-logs")}/>
+            <NavItem icon={Database} label="API & Webhooks" active={isActive("integration-logs")} onClick={() => navigate("integration-logs")}/>\n            <NavItem icon={MessageCircle} label="SMS Inbox" active={isActive("sms")} onClick={() => navigate("sms")}/>
             <NavItem icon={Settings} label="Settings" disabled/>
           </Folder>}
 
