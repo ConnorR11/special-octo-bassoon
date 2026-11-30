@@ -11,7 +11,6 @@ import InstallationsPerformance from "./pages/InstallationsPerformance"
 import Installations from "./pages/Installations"
 import MarketingTV from "./pages/MarketingTV"
 import MarketingDashboard from "./pages/MarketingDashboard"
-import DigitalTeam from "./pages/DigitalTeam"
 import Facebook from "./pages/Facebook"
 import DigitalPageHeader from "./components/DigitalPageHeader"
 import MarketingAudiences from "./pages/MarketingAudiences"
@@ -331,8 +330,6 @@ function App() {
     pageContent = <Website/>
   } else if (page === "email-sms-campaigns") {
     pageContent = <MarketingAudiences/>
-  } else if (page === "digital-team") {
-    pageContent = <DigitalTeam permissionLevel={effectivePermissionLevel} onOpenAppointment={handleAppointmentSelect}/>
   } else if (page === "leads") {
     pageContent = <Leads/>
   } else if (page === "rts-list") {
