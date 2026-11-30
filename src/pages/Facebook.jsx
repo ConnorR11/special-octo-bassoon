@@ -36,11 +36,6 @@ function AudiencesTab() {
   ]
 
   return <main style={{ maxWidth: 1180, margin: "0 auto", color: "#172033", paddingBottom: 32 }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
-      <div style={{ width: 48, height: 48, borderRadius: 13, background: "#eaf2ff", color: "#1877f2", display: "grid", placeItems: "center" }}><FacebookIcon size={25}/></div>
-      <div><h1 style={{ margin: 0, fontSize: 25 }}>Facebook</h1><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>Proposed CRM-to-Meta audience strategy and implementation plan</p></div>
-    </div>
-
     <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 12, padding: 18, marginBottom: 18 }}>
       <strong style={{ display: "block", color: "#1e40af", marginBottom: 5 }}>Purpose</strong>
       <p style={{ margin: 0, lineHeight: 1.6, color: "#1e3a8a", fontSize: 13 }}>Use Homeshield's CRM data to create accurate Facebook and Instagram Custom Audiences for retargeting, exclusions and lookalike prospecting. This is a proposal only: no Meta connection, audience upload or advertising campaign is being created by this page.</p>
