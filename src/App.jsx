@@ -13,6 +13,7 @@ import MarketingTV from "./pages/MarketingTV"
 import MarketingDashboard from "./pages/MarketingDashboard"
 import DigitalTeam from "./pages/DigitalTeam"
 import MarketingAudiences from "./pages/MarketingAudiences"
+import Website from "./pages/Website"
 import Leads from "./pages/Leads"
 import Contracts from "./pages/Contracts"
 import Balances from "./pages/Balances"
@@ -322,6 +323,8 @@ function App() {
     pageContent = <MarketingTV onSelectAppointment={handleAppointmentSelect}/>
   } else if (page === "marketing-dashboard") {
     pageContent = <MarketingDashboard permissionLevel={effectivePermissionLevel}/>
+  } else if (page === "website") {
+    pageContent = <Website/>
   } else if (page === "email-sms-campaigns") {
     pageContent = <MarketingAudiences/>
   } else if (page === "digital-team") {
