@@ -3,7 +3,7 @@ import { Menu } from "lucide-react"
 
 function Header({ page, setMobile }) {
   // SMS Inbox renders its own page heading and subtitle within the component.
-  if (page === "sms") return null
+  if (["sms", "email-sms-campaigns", "website", "digital-team"].includes(page)) return null
 
   if (page === "dashboard" || page === "pronto") {
     return (
