@@ -128,10 +128,16 @@ export async function getAccessToken(refreshToken) {
     body,
     signal: AbortSignal.timeout(15000),
   })
-  const data = await response.json()
+  const responseText = await response.text()
+  let data = {}
+  try { data = responseText ? JSON.parse(responseText) : {} } catch { data = {} }
 
   if (!response.ok || !data.access_token) {
-    throw new Error(data.error_description || data.error || "Unable to refresh Google access token")
+    const reason = data.error_description || data.error || response.statusText || "Unknown Google OAuth error"
+    const error = new Error(`Google token refresh failed (${response.status}): ${reason}`)
+    error.status = response.status
+    error.code = data.error || "GOOGLE_TOKEN_REFRESH_FAILED"
+    throw error
   }
 
   return data.access_token
