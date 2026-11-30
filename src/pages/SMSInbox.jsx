@@ -29,7 +29,7 @@ function statusLabel(status) {
   return labels[String(status || "").toLowerCase()] || status || "Pending"
 }
 
-export default function SMSInbox() {
+export default function SMSInbox({ embedded = false } = {}) {
   const [messages, setMessages] = useState([])
   const [leads, setLeads] = useState({})
   const [activeId, setActiveId] = useState(null)
@@ -144,7 +144,7 @@ export default function SMSInbox() {
 
   return (
     <section className="sms-page">
-      <div className="sms-hero">
+      {!embedded ? <div className="sms-hero">
         <div className="sms-hero-icon"><MessageSquare size={30}/></div>
         <div className="sms-hero-copy">
           <h1>SMS Inbox</h1>
@@ -153,7 +153,7 @@ export default function SMSInbox() {
         <div className="sms-hero-actions">
           <button className="sms-hero-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button>
         </div>
-      </div>
+      </div> : <div className="sms-embedded-toolbar"><div><strong>Customer conversations</strong><span>SMS message history and replies</span></div><button className="sms-hero-refresh" onClick={() => loadInbox(true)} disabled={loading || refreshing}><RefreshCw size={15} className={refreshing ? "sms-spin" : ""}/>{refreshing ? "Refreshing" : "Refresh"}</button></div>}
       {error && <div className="sms-error"><AlertCircle size={16}/>{error}</div>}
       <div className="sms-workspace">
         <aside className={activeId ? "sms-conversation-list sms-mobile-hidden" : "sms-conversation-list"}>
