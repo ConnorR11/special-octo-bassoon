@@ -322,6 +322,8 @@ function App() {
     pageContent = <MarketingTV onSelectAppointment={handleAppointmentSelect}/>
   } else if (page === "marketing-dashboard") {
     pageContent = <MarketingDashboard permissionLevel={effectivePermissionLevel}/>
+  } else if (page === "email-sms-campaigns") {
+    pageContent = <MarketingAudiences/>
   } else if (page === "digital-team") {
     pageContent = <DigitalTeam permissionLevel={effectivePermissionLevel} onOpenAppointment={handleAppointmentSelect}/>
   } else if (page === "leads") {
