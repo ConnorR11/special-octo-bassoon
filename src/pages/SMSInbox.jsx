@@ -147,7 +147,6 @@ export default function SMSInbox() {
       <div className="sms-hero">
         <div className="sms-hero-icon"><MessageSquare size={30}/></div>
         <div className="sms-hero-copy">
-          <div className="sms-hero-eyebrow">HOMESHIELD · CUSTOMER COMMUNICATIONS</div>
           <h1>SMS Inbox</h1>
           <p>Manage customer text conversations and message history.</p>
         </div>
