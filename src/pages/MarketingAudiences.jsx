@@ -66,11 +66,19 @@ function AudienceTab() {
         candidates.push(...(data||[]))
         if(!data || data.length<1000) break
       }
+      const receivedCutoff = new Date()
+      receivedCutoff.setFullYear(receivedCutoff.getFullYear() - 2)
       const inactive = candidates.filter(l => {
         const lastCall = l.last_called_at || l.last_time_called
         const callTime = lastCall ? new Date(lastCall).getTime() : 0
         const smsTime = l.last_sms_sent_at ? new Date(l.last_sms_sent_at).getTime() : 0
-        return (!callTime || callTime < Date.parse(cutoff)) && (!smsTime || smsTime < Date.parse(cutoff))
+        const received = l.received_date_time ? new Date(l.received_date_time).getTime() : 0
+        const hasMobile = isValidUkMobile(l.primary_phone_number) || isValidUkMobile(l.secondary_phone_number)
+        return (!callTime || callTime < Date.parse(cutoff)) &&
+          (!smsTime || smsTime < Date.parse(cutoff)) &&
+          l.sms_marketing_opt_out !== true &&
+          received >= receivedCutoff.getTime() &&
+          hasMobile
       })
       const ids = [...new Set(inactive.map(l=>l.marketing_row_id).filter(Boolean))]
       const booked = new Set()
@@ -79,18 +87,17 @@ function AudienceTab() {
         if(error) throw error
         ;(data||[]).forEach(a=>booked.add(a.marketing_row_id))
       }
-      const eligible = inactive.filter(l => {
-        if(l.marketing_row_id && booked.has(l.marketing_row_id)) return false
-        return l.sms_marketing_opt_out !== true
-      }).sort((a,b)=>receivedTime(b)-receivedTime(a))
+      const eligible = inactive.filter(l => !(l.marketing_row_id && booked.has(l.marketing_row_id)))
+        .sort((a,b)=>receivedTime(b)-receivedTime(a))
 
-      // Imported lead data can contain multiple rows for the same customer.
-      // Keep the newest received eligible record for each name + postcode + phone.
+      // Match the campaign preview exactly: newest eligible record per
+      // customer name + postcode + valid mobile number.
       const uniqueLeads = new Map()
       eligible.forEach(lead => {
         const name = [lead.first_name, lead.last_name].filter(Boolean).join(" ").trim().toLowerCase()
         const postcode = String(lead.postcode || "").replace(/\\s+/g, "").toLowerCase()
-        const phone = normalisePhone(lead.primary_phone_number) || normalisePhone(lead.secondary_phone_number)
+        const phoneValue = isValidUkMobile(lead.primary_phone_number) ? lead.primary_phone_number : lead.secondary_phone_number
+        const phone = normalisePhone(phoneValue)
         const key = name && phone ? [name, postcode, phone].join("|") : lead.marketing_row_id
         if (!uniqueLeads.has(key)) uniqueLeads.set(key, lead)
       })
@@ -127,7 +134,7 @@ function AudienceTab() {
       </div>
       <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap",margin:"16px 0"}}>
         <div style={{background:"#f0fdfa",padding:"10px 14px",borderRadius:9}}><div style={{fontSize:11,color:"#64748b"}}>Eligible leads</div><strong style={{fontSize:23,color:"#134e4a"}}>{leadsLoading?"…":audienceLeads.length.toLocaleString("en-GB")}</strong></div>
-        <div style={{fontSize:11,color:"#64748b"}}>Excludes recent calls, recent SMS, booked appointments, SMS opt-outs and Return Accepted / Return Open.</div>
+        <div style={{fontSize:11,color:"#64748b"}}>Excludes leads received more than 2 years ago, records without a valid UK mobile, recent calls or SMS, booked appointments, opt-outs and Return Accepted / Return Open.</div>
       </div>
       <div style={{position:"relative",maxWidth:420,marginBottom:12}}><Search size={15} style={{position:"absolute",left:10,top:11,color:"#94a3b8"}}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Search name, postcode, phone or source" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 32px",border:"1px solid #cbd5e1",borderRadius:8,fontSize:12}}/></div>
       {leadError&&<div style={{padding:12,background:"#fef2f2",color:"#991b1b",borderRadius:8}}>{leadError}</div>}
