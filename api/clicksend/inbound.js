@@ -47,7 +47,10 @@ export default async function handler(req, res) {
       lead = leads?.length === 1 ? leads[0] : null
     }
     if (stop) {
-      const optOutUpdate = await db("/rest/v1/leads?or=(" + encodeURIComponent("primary_phone_number.eq." + from + ",secondary_phone_number.eq." + from) + ")", {
+      const optOutPath = lead?.marketing_row_id
+        ? "/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(lead.marketing_row_id)
+        : "/rest/v1/leads?or=(" + encodeURIComponent("primary_phone_number.eq." + from + ",secondary_phone_number.eq." + from) + ")"
+      const optOutUpdate = await db(optOutPath, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ sms_marketing_opt_out: true, sms_opted_out_at: new Date().toISOString(), sms_opt_out_reason: body.toUpperCase() }),
