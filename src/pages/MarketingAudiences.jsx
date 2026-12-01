@@ -205,7 +205,7 @@ function CampaignPerformanceTable() {
     try {
       const start = new Date(fromDate+"T00:00:00").toISOString()
       const end = new Date(new Date(toDate+"T00:00:00").getTime()+86400000).toISOString()
-      const fetchAll = async (query) => {
+      const fetchAll = async query => {
         const all=[]
         for(let offset=0;;offset+=1000) {
           const {data,error}=await query.range(offset,offset+999)
@@ -220,12 +220,16 @@ function CampaignPerformanceTable() {
       const groups = new Map()
       const ensure = (id,name) => {
         const key=id||("legacy:"+name)
-        if(!groups.has(key)) groups.set(key,{id:key,name:name||"Unassigned / historical",sent:0,cost:0,optOuts:0,replies:0})
+        if(!groups.has(key)) groups.set(key,{id:key,name:name||"Unassigned / historical",sent:0,cost:0,recipients:new Set(),optOutLeads:new Set(),replyLeads:new Set()})
         return groups.get(key)
       }
       outbound.forEach(m=>{
         const g=ensure(m.campaign_id,m.campaign_name)
-        if(m.status==="sent") { g.sent+=Number(m.message_parts||1); g.cost+=Number(m.message_cost||0) }
+        if(m.status==="sent") {
+          g.sent+=Number(m.message_parts||1)
+          g.cost+=Number(m.message_cost||0)
+          if(m.marketing_row_id) g.recipients.add(m.marketing_row_id)
+        }
       })
       const sentByLead = new Map()
       outbound.filter(m=>m.status==="sent" && m.marketing_row_id).forEach(m=>{
@@ -239,18 +243,26 @@ function CampaignPerformanceTable() {
         const latest=prior[prior.length-1]
         if(!latest) return
         const g=ensure(latest.campaign_id,latest.campaign_name)
-        if(stopPattern.test(String(reply.message_body||"").trim())) g.optOuts+=1
-        else g.replies+=1
+        if(stopPattern.test(String(reply.message_body||"").trim())) g.optOutLeads.add(reply.marketing_row_id)
+        else g.replyLeads.add(reply.marketing_row_id)
       })
-      setRows([...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)))
+      setRows([...groups.values()].map(g=>({
+        ...g,
+        recipients:g.recipients.size,
+        optOuts:g.optOutLeads.size,
+        replies:[...g.replyLeads].filter(id=>!g.optOutLeads.has(id)).length
+      })).sort((a,b)=>a.name.localeCompare(b.name)))
     } catch(e) { setError(e.message||"Unable to load campaign performance.") }
     finally { setLoading(false) }
   }
   useEffect(()=>{load()},[])
   const money=n=>"£"+Number(n||0).toFixed(2)
+  const pct=(n,d)=>d?((n/d)*100).toFixed(1)+"%":"—"
+  const total=rows.reduce((s,r)=>({sent:s.sent+r.sent,cost:s.cost+r.cost,recipients:s.recipients+r.recipients,optOuts:s.optOuts+r.optOuts,replies:s.replies+r.replies}),{sent:0,cost:0,recipients:0,optOuts:0,replies:0})
+  const cell={padding:10,borderBottom:"1px solid #f1f5f9"}
   return <div style={{marginTop:22,borderTop:"1px solid #e2e8f0",paddingTop:18}}>
     <h3 style={{margin:"0 0 6px"}}>Campaign performance</h3>
-    <p style={{fontSize:12,color:"#64748b",margin:"0 0 12px"}}>SMS activity, ClickSend spend, opt-outs and replies attributed to the most recent campaign message sent to each customer.</p>
+    <p style={{fontSize:12,color:"#64748b",margin:"0 0 12px"}}>SMS activity, ClickSend spend, opt-outs and replies attributed to the most recent campaign message sent to each customer. Response percentages use unique recipients as the denominator.</p>
     <div style={{display:"flex",gap:10,alignItems:"end",flexWrap:"wrap",marginBottom:14}}>
       <label style={{display:"grid",gap:4,fontSize:12,fontWeight:700}}>From<input type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)}/></label>
       <label style={{display:"grid",gap:4,fontSize:12,fontWeight:700}}>To<input type="date" value={toDate} onChange={e=>setToDate(e.target.value)}/></label>
@@ -258,10 +270,10 @@ function CampaignPerformanceTable() {
     </div>
     {error&&<div style={{padding:10,background:"#fef2f2",color:"#991b1b",borderRadius:8,marginBottom:10}}>{error}</div>}
     <div style={{overflowX:"auto"}}>
-      <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:680}}>
-        <thead><tr>{["Campaign","Texts sent","Spend","Opt-outs","Replies (excluding opt-outs)"].map(h=><th key={h} style={{textAlign:"left",padding:10,borderBottom:"1px solid #e2e8f0",color:"#64748b"}}>{h}</th>)}</tr></thead>
-        <tbody>{loading?<tr><td colSpan={5} style={{padding:14}}>Loading campaign performance…</td></tr>:rows.length===0?<tr><td colSpan={5} style={{padding:14,color:"#64748b"}}>No campaign activity in this date range.</td></tr>:rows.map(r=><tr key={r.id}><td style={{padding:10,borderBottom:"1px solid #f1f5f9",fontWeight:650}}>{r.name}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{r.sent.toLocaleString("en-GB")}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{money(r.cost)}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{r.optOuts.toLocaleString("en-GB")}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{r.replies.toLocaleString("en-GB")}</td></tr>)}</tbody>
-        {rows.length>0&&<tfoot><tr><td style={{padding:10,fontWeight:800}}>Total</td><td style={{padding:10,fontWeight:800}}>{rows.reduce((s,r)=>s+r.sent,0).toLocaleString("en-GB")}</td><td style={{padding:10,fontWeight:800}}>{money(rows.reduce((s,r)=>s+r.cost,0))}</td><td style={{padding:10,fontWeight:800}}>{rows.reduce((s,r)=>s+r.optOuts,0).toLocaleString("en-GB")}</td><td style={{padding:10,fontWeight:800}}>{rows.reduce((s,r)=>s+r.replies,0).toLocaleString("en-GB")}</td></tr></tfoot>}
+      <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:950}}>
+        <thead><tr>{["Campaign","Texts sent","Spend","Opt-outs","Opt-out %","Replies (not opted out)","Reply %"].map(h=><th key={h} style={{textAlign:"left",padding:10,borderBottom:"1px solid #e2e8f0",color:"#64748b"}}>{h}</th>)}</tr></thead>
+        <tbody>{loading?<tr><td colSpan={7} style={{padding:14}}>Loading campaign performance…</td></tr>:rows.length===0?<tr><td colSpan={7} style={{padding:14,color:"#64748b"}}>No campaign activity in this date range.</td></tr>:rows.map(r=><tr key={r.id}><td style={{...cell,fontWeight:650}}>{r.name}</td><td style={cell}>{r.sent.toLocaleString("en-GB")}</td><td style={cell}>{money(r.cost)}</td><td style={cell}>{r.optOuts.toLocaleString("en-GB")}</td><td style={cell}>{pct(r.optOuts,r.recipients)}</td><td style={cell}>{r.replies.toLocaleString("en-GB")}</td><td style={cell}>{pct(r.replies,r.recipients)}</td></tr>)}</tbody>
+        {rows.length>0&&<tfoot><tr><td style={{padding:10,fontWeight:800}}>Total</td><td style={{padding:10,fontWeight:800}}>{total.sent.toLocaleString("en-GB")}</td><td style={{padding:10,fontWeight:800}}>{money(total.cost)}</td><td style={{padding:10,fontWeight:800}}>{total.optOuts.toLocaleString("en-GB")}</td><td style={{padding:10,fontWeight:800}}>{pct(total.optOuts,total.recipients)}</td><td style={{padding:10,fontWeight:800}}>{total.replies.toLocaleString("en-GB")}</td><td style={{padding:10,fontWeight:800}}>{pct(total.replies,total.recipients)}</td></tr></tfoot>}
       </table>
     </div>
   </div>
