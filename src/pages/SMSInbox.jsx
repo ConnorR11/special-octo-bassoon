@@ -78,7 +78,7 @@ export default function SMSInbox({ embedded = false } = {}) {
     if (ids.length) {
       const { data: leadRows, error: leadError } = await supabase
         .from("leads")
-        .select("marketing_row_id, first_name, last_name, primary_phone_number, secondary_phone_number, email, address, postcode, lead_source, disposition, hotkey_status")
+        .select("marketing_row_id, first_name, last_name, primary_phone_number, secondary_phone_number, email, address, postcode, lead_source, disposition, hotkey_status, sms_marketing_opt_out")
         .in("marketing_row_id", ids)
       if (leadError) setError(leadError.message)
       const lookup = {}
@@ -233,9 +233,12 @@ export default function SMSInbox({ embedded = false } = {}) {
 
   const unreadTotal = conversations.reduce((total, item) => total + item.unread, 0)
   const unmatchedMessages = messages.filter(message => message.direction === "inbound" && !message.marketing_row_id)
+  const repliedConversationIds = new Set(messages.filter(message => message.direction === "inbound" && message.marketing_row_id).map(message => message.marketing_row_id))
+  const repliedNotOptedOutCount = conversations.filter(item => repliedConversationIds.has(item.id) && leads[item.id]?.sms_marketing_opt_out !== true).length
   const visibleConversations = conversations.filter(item => {
-    if (filter === "unread" && !item.unread) return false
     const lead = leads[item.id] || {}
+    if (filter === "unread" && !item.unread) return false
+    if (filter === "replied" && (!repliedConversationIds.has(item.id) || lead.sms_marketing_opt_out === true)) return false
     const haystack = [displayName(lead), lead.primary_phone_number, lead.secondary_phone_number, lead.postcode, lead.lead_source, item.latest.message_body].join(" ").toLowerCase()
     return haystack.includes(search.trim().toLowerCase())
   })
@@ -264,6 +267,7 @@ export default function SMSInbox({ embedded = false } = {}) {
             <div className="sms-filter-tabs">
               <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>All</button>
               <button className={filter === "unread" ? "active" : ""} onClick={() => setFilter("unread")}>Unread {unreadTotal > 0 && <i>{unreadTotal}</i>}</button>
+              <button className={filter === "replied" ? "active" : ""} onClick={() => setFilter("replied")}>Replied, not opted out {repliedNotOptedOutCount > 0 && <i>{repliedNotOptedOutCount}</i>}</button>
             </div>
           </div>
           {unmatchedMessages.length > 0 && <div className="sms-unmatched-section">
