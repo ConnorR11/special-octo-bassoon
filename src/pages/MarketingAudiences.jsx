@@ -67,7 +67,7 @@ function AudienceTab() {
         if(!data || data.length<1000) break
       }
       const receivedCutoff = new Date()
-      receivedCutoff.setFullYear(receivedCutoff.getFullYear() - 2)
+      receivedCutoff.setFullYear(receivedCutoff.getFullYear() - 1)
       const inactive = candidates.filter(l => {
         const lastCall = l.last_called_at || l.last_time_called
         const callTime = lastCall ? new Date(lastCall).getTime() : 0
@@ -134,7 +134,7 @@ function AudienceTab() {
       </div>
       <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap",margin:"16px 0"}}>
         <div style={{background:"#f0fdfa",padding:"10px 14px",borderRadius:9}}><div style={{fontSize:11,color:"#64748b"}}>Eligible leads</div><strong style={{fontSize:23,color:"#134e4a"}}>{leadsLoading?"…":audienceLeads.length.toLocaleString("en-GB")}</strong></div>
-        <div style={{fontSize:11,color:"#64748b"}}>Excludes leads received more than 2 years ago, records without a valid UK mobile, recent calls or SMS, booked appointments, opt-outs and Return Accepted / Return Open.</div>
+        <div style={{fontSize:11,color:"#64748b"}}>Excludes leads received more than 1 year ago, records without a valid UK mobile, recent calls or SMS, booked appointments, opt-outs and Return Accepted / Return Open.</div>
       </div>
       <div style={{position:"relative",maxWidth:420,marginBottom:12}}><Search size={15} style={{position:"absolute",left:10,top:11,color:"#94a3b8"}}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Search name, postcode, phone or source" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 32px",border:"1px solid #cbd5e1",borderRadius:8,fontSize:12}}/></div>
       {leadError&&<div style={{padding:12,background:"#fef2f2",color:"#991b1b",borderRadius:8}}>{leadError}</div>}
@@ -248,7 +248,7 @@ function CampaignsTab() {
         <label style={{display:"grid",gap:6,fontSize:12,fontWeight:700}}>Number of recipients<input type="number" min="1" max="500" value={quantity} onChange={e=>setQuantity(e.target.value)}/><small>Maximum 500 per batch.</small></label>
       </div>
       {campaign&&<div style={{marginTop:14,padding:13,background:"#f8fafc",borderRadius:9}}><strong>Message preview</strong><p style={{whiteSpace:"pre-wrap",fontSize:13}}>{campaign.message_template}</p><small>{campaign.message_template.length} characters · {parts(campaign.message_template)} SMS part(s) per recipient</small></div>}
-      <div style={{display:"flex",gap:14,flexWrap:"wrap",margin:"14px 0"}}><div><small>Eligible recipients</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":leads.length}</div></div><div><small>Selected batch</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":count}</div></div><small>Excludes leads received more than 2 years ago, records without a valid UK mobile, opt-outs, booked appointments, leads called or texted in the last 28 days, and Return Accepted / Return Open. Successfully sent leads are removed automatically.</small></div>
+      <div style={{display:"flex",gap:14,flexWrap:"wrap",margin:"14px 0"}}><div><small>Eligible recipients</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":leads.length}</div></div><div><small>Selected batch</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":count}</div></div><small>Excludes leads received more than 1 year ago, records without a valid UK mobile, opt-outs, booked appointments, leads called or texted in the last 28 days, and Return Accepted / Return Open. Successfully sent leads are removed automatically.</small></div>
       {progress&&<p>Sending: {progress.done} of {progress.total}</p>}
       {result&&<div style={{padding:12,background:"#f0fdf4",borderRadius:8}}><strong>Batch complete</strong><p>Sent: {result.sent} · Failed: {result.failed}</p>{result.failures.length>0&&<details><summary>Failed messages</summary><ul>{result.failures.map((x,i)=><li key={i}>{x}</li>)}</ul></details>}</div>}
       {!confirm?<button disabled={sending||previewLoading||!campaign||!count||!campaign.message_template?.trim()} onClick={()=>setConfirm(true)}>Send {count} SMS</button>:<div style={{padding:14,background:"#fffbeb",borderRadius:9}}><strong>Confirm sending {count} messages?</strong><p>Campaign: {campaign?.name}. Audience: {audience?.name}. Real SMS messages will be sent and ClickSend charges will apply.</p><button disabled={sending} onClick={send}>Confirm and send</button> <button onClick={()=>setConfirm(false)} disabled={sending}>Cancel</button></div>}
