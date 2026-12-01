@@ -47,7 +47,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
   const canAccessMarketingDashboard = numericPermissionLevel >= 3
   const canAccessCanvasserKPI = numericPermissionLevel >= 3
   const canAccessBalances = numericPermissionLevel >= 4
-  const canAccessQuotesToWork = isAdministrator || userId === "bf28bf29-564a-486c-ac79-6bc1bd395606"
+  const canAccessQuotesToWork = isAdministrator || ["bf28bf29-564a-486c-ac79-6bc1bd395606", "7fbf98be-2d2d-404a-831d-dcecff74355a"].includes(userId)
 
   const [openFolders, setOpenFolders] = React.useState({
     sales: false, marketing: false, installation: false, finance: false,
