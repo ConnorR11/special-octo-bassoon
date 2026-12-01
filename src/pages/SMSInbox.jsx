@@ -31,6 +31,7 @@ function statusLabel(status) {
 
 export default function SMSInbox({ embedded = false } = {}) {
   const [messages, setMessages] = useState([])
+  const [conversationCount, setConversationCount] = useState(0)
   const [unmatchedSelected, setUnmatchedSelected] = useState(null)
   const [matching, setMatching] = useState(false)
   const [leads, setLeads] = useState({})
@@ -71,6 +72,8 @@ export default function SMSInbox({ embedded = false } = {}) {
     }
     const items = rows || []
     setMessages(items)
+    const { data: totalConversations, error: countError } = await supabase.rpc("get_sms_conversation_count")
+    if (!countError && totalConversations !== null && totalConversations !== undefined) setConversationCount(Number(totalConversations))
     const ids = [...new Set(items.map(row => row.marketing_row_id).filter(Boolean))]
     if (ids.length) {
       const { data: leadRows, error: leadError } = await supabase
@@ -256,7 +259,7 @@ export default function SMSInbox({ embedded = false } = {}) {
       <div className="sms-workspace">
         <aside className={activeId ? "sms-conversation-list sms-mobile-hidden" : "sms-conversation-list"}>
           <div className="sms-list-top">
-            <div className="sms-list-title"><strong>Messages</strong><span>{conversations.length}</span><button type="button" className="sms-new-conversation" onClick={() => setNewConversationOpen(true)}><Plus size={14}/> New</button></div>
+            <div className="sms-list-title"><strong>Messages</strong><span>{conversationCount}</span><button type="button" className="sms-new-conversation" onClick={() => setNewConversationOpen(true)}><Plus size={14}/> New</button></div>
             <div className="sms-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, number or message"/></div>
             <div className="sms-filter-tabs">
               <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>All</button>
