@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, MessageSquare, RefreshCw, UserRound, Phone, Mail, MapPin, Clock3, CheckCheck, Check, AlertCircle, Send, Inbox, ArrowLeft, ExternalLink, X } from "lucide-react"
+import { Search, MessageSquare, RefreshCw, UserRound, Phone, Mail, MapPin, Clock3, CheckCheck, Check, AlertCircle, Send, Inbox, ArrowLeft, ExternalLink, X, Plus } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import "./SMSInbox.css"
 
@@ -45,6 +45,11 @@ export default function SMSInbox({ embedded = false } = {}) {
   const [leadDetail, setLeadDetail] = useState(null)
   const [leadDetailLoading, setLeadDetailLoading] = useState(false)
   const [leadDetailError, setLeadDetailError] = useState("")
+  const [newConversationOpen, setNewConversationOpen] = useState(false)
+  const [leadSearch, setLeadSearch] = useState("")
+  const [leadSearchResults, setLeadSearchResults] = useState([])
+  const [leadSearchLoading, setLeadSearchLoading] = useState(false)
+  const [leadSearchError, setLeadSearchError] = useState("")
 
   const loadInbox = useCallback(async (quiet = false) => {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
@@ -118,6 +123,37 @@ export default function SMSInbox({ embedded = false } = {}) {
   }, [activeId, loadInbox, loadThread])
 
   useEffect(() => { if (activeId) loadThread(activeId); else setThread([]) }, [activeId, loadThread])
+
+  async function searchLeads(value) {
+    setLeadSearch(value)
+    setLeadSearchError("")
+    if (value.trim().length < 2) { setLeadSearchResults([]); return }
+    setLeadSearchLoading(true)
+    try {
+      const term = value.trim().replace(/[,%()]/g, " ")
+      const { data, error: searchError } = await supabase.from("leads")
+        .select("marketing_row_id, first_name, last_name, primary_phone_number, secondary_phone_number, email, postcode, lead_source, disposition, hotkey_status")
+        .or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,primary_phone_number.ilike.%${term}%,secondary_phone_number.ilike.%${term}%,postcode.ilike.%${term}%`)
+        .not("marketing_row_id", "is", null)
+        .limit(30)
+      if (searchError) throw searchError
+      setLeadSearchResults(data || [])
+    } catch (err) {
+      setLeadSearchError(err?.message || "Unable to search leads.")
+      setLeadSearchResults([])
+    } finally { setLeadSearchLoading(false) }
+  }
+
+  function startConversation(lead) {
+    setLeads(current => ({ ...current, [lead.marketing_row_id]: lead }))
+    setActiveId(lead.marketing_row_id)
+    setThread([])
+    setDraft("")
+    setNewConversationOpen(false)
+    setLeadSearch("")
+    setLeadSearchResults([])
+    setLeadSearchError("")
+  }
 
   async function openLeadDetail() {
     if (!activeId || leadDetailLoading) return
@@ -200,7 +236,7 @@ export default function SMSInbox({ embedded = false } = {}) {
       <div className="sms-workspace">
         <aside className={activeId ? "sms-conversation-list sms-mobile-hidden" : "sms-conversation-list"}>
           <div className="sms-list-top">
-            <div className="sms-list-title"><strong>Messages</strong><span>{conversations.length}</span></div>
+            <div className="sms-list-title"><strong>Messages</strong><span>{conversations.length}</span><button type="button" className="sms-new-conversation" onClick={() => setNewConversationOpen(true)}><Plus size={14}/> New</button></div>
             <div className="sms-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, number or message"/></div>
             <div className="sms-filter-tabs">
               <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>All</button>
@@ -259,6 +295,19 @@ export default function SMSInbox({ embedded = false } = {}) {
         </aside>
       </div>
       {leadDetailError && <div className="sms-error"><AlertCircle size={16}/>{leadDetailError}</div>}
+      {newConversationOpen && <div className="sms-lead-modal-backdrop" role="presentation" onClick={() => setNewConversationOpen(false)}>
+        <section className="sms-new-conversation-modal" role="dialog" aria-modal="true" aria-label="Start a new SMS conversation" onClick={event => event.stopPropagation()}>
+          <header><div><span>CLICKSend SMS</span><h2>New conversation</h2><p>Find a lead to start a new customer text conversation.</p></div><button type="button" onClick={() => setNewConversationOpen(false)} aria-label="Close"><X size={19}/></button></header>
+          <div className="sms-new-conversation-search"><Search size={17}/><input autoFocus value={leadSearch} onChange={event => searchLeads(event.target.value)} placeholder="Search name, phone number or postcode…"/></div>
+          <div className="sms-new-conversation-results">
+            {leadSearchLoading ? <div className="sms-list-empty">Searching leads…</div> : leadSearchError ? <div className="sms-new-error">{leadSearchError}</div> : leadSearch.trim().length < 2 ? <div className="sms-list-empty">Enter at least 2 characters to search for a lead.</div> : leadSearchResults.length === 0 ? <div className="sms-list-empty">No matching leads found.</div> :
+              leadSearchResults.map(lead => <button type="button" key={lead.marketing_row_id} onClick={() => startConversation(lead)}>
+                <span className="sms-avatar">{initials(displayName(lead))}</span><span className="sms-new-result-main"><strong>{displayName(lead)}</strong><small>{[lead.primary_phone_number || lead.secondary_phone_number, lead.postcode, lead.lead_source].filter(Boolean).join(" · ")}</small></span><span className="sms-new-result-action">Select</span>
+              </button>)}
+          </div>
+          <footer><span>Selecting a lead opens a message thread. No SMS is sent until you press Send.</span></footer>
+        </section>
+      </div>}
       {leadDetail && <div className="sms-lead-modal-backdrop" role="presentation" onClick={() => setLeadDetail(null)}>
         <section className="sms-lead-modal" role="dialog" aria-modal="true" aria-label="Lead details" onClick={event => event.stopPropagation()}>
           <header className="sms-lead-modal-header">
