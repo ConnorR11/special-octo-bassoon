@@ -58,11 +58,18 @@ export default function SMSInbox({ embedded = false } = {}) {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
     if (quiet) setRefreshing(true); else setLoading(true)
     setError("")
-    const { data: rows, error: messageError } = await supabase
-      .from("sms_messages")
-      .select("id, marketing_row_id, direction, provider, provider_message_id, from_number, to_number, message_body, status, error_message, sent_at, delivered_at, received_at, read_at, created_by")
-      .order("received_at", { ascending: false })
-      .limit(PAGE_SIZE)
+    const items = []
+    let messageError = null
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data: page, error: pageError } = await supabase
+        .from("sms_messages")
+        .select("id, marketing_row_id, direction, provider, provider_message_id, from_number, to_number, message_body, status, error_message, sent_at, delivered_at, received_at, read_at, created_by")
+        .order("received_at", { ascending: false })
+        .range(offset, offset + PAGE_SIZE - 1)
+      if (pageError) { messageError = pageError; break }
+      items.push(...(page || []))
+      if (!page || page.length < PAGE_SIZE) break
+    }
     if (messageError) {
       setError(messageError.message)
       setMessages([])
@@ -70,21 +77,20 @@ export default function SMSInbox({ embedded = false } = {}) {
       setLoading(false); setRefreshing(false)
       return
     }
-    const items = rows || []
     setMessages(items)
     const { data: totalConversations, error: countError } = await supabase.rpc("get_sms_conversation_count")
     if (!countError && totalConversations !== null && totalConversations !== undefined) setConversationCount(Number(totalConversations))
     const ids = [...new Set(items.map(row => row.marketing_row_id).filter(Boolean))]
-    if (ids.length) {
+    const lookup = {}
+    for (let offset = 0; offset < ids.length; offset += 200) {
       const { data: leadRows, error: leadError } = await supabase
         .from("leads")
         .select("marketing_row_id, first_name, last_name, primary_phone_number, secondary_phone_number, email, address, postcode, lead_source, disposition, hotkey_status, sms_marketing_opt_out")
-        .in("marketing_row_id", ids)
-      if (leadError) setError(leadError.message)
-      const lookup = {}
+        .in("marketing_row_id", ids.slice(offset, offset + 200))
+      if (leadError) { setError(leadError.message); break }
       ;(leadRows || []).forEach(lead => { lookup[lead.marketing_row_id] = lead })
-      setLeads(lookup)
-    } else setLeads({})
+    }
+    setLeads(lookup)
     setLoading(false); setRefreshing(false)
   }, [])
 
