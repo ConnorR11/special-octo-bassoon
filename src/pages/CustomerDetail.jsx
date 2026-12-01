@@ -728,7 +728,25 @@ function CustomerDetail({
               removeFingerprintOnSuccess: true,
               headers: { authorization: "Bearer " + accessToken, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
               metadata: { bucketName: "deal-documents", objectName: path, contentType: file.type || "application/octet-stream", cacheControl: "3600" },
-              onError: error => reject(error),
+              onError: error => {
+                const response = error?.originalResponse
+                const status = response?.getStatus?.()
+                const body = response?.getBody?.()
+                const detail = [
+                  error?.message || "Resumable upload failed",
+                  status ? `HTTP ${status}` : "",
+                  body ? String(body).slice(0, 1200) : "",
+                ].filter(Boolean).join(" — ")
+                console.error("Survey video TUS upload failed", {
+                  message: error?.message,
+                  status,
+                  body,
+                  fileName: file.name,
+                  fileSize: file.size,
+                  uploadedBytes: upload?.offset,
+                })
+                reject(new Error(detail))
+              },
               onProgress: (bytesUploaded, bytesTotal) => {
                 const percent = bytesTotal ? Math.min(100, Math.round((bytesUploaded / bytesTotal) * 100)) : 0
                 setVideoUploadProgress(percent)
