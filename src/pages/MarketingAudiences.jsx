@@ -78,7 +78,18 @@ function AudienceTab() {
         if(l.marketing_row_id && booked.has(l.marketing_row_id)) return false
         return l.sms_marketing_opt_out !== true
       }).sort((a,b)=>receivedTime(b)-receivedTime(a))
-      setAudienceLeads(eligible)
+
+      // Imported lead data can contain multiple rows for the same customer.
+      // Keep the newest received eligible record for each name + postcode + phone.
+      const uniqueLeads = new Map()
+      eligible.forEach(lead => {
+        const name = [lead.first_name, lead.last_name].filter(Boolean).join(" ").trim().toLowerCase()
+        const postcode = String(lead.postcode || "").replace(/\\s+/g, "").toLowerCase()
+        const phone = normalisePhone(lead.primary_phone_number) || normalisePhone(lead.secondary_phone_number)
+        const key = name && phone ? [name, postcode, phone].join("|") : lead.marketing_row_id
+        if (!uniqueLeads.has(key)) uniqueLeads.set(key, lead)
+      })
+      setAudienceLeads([...uniqueLeads.values()])
     } catch(e) {
       console.error("Unable to load audience leads:",e)
       setLeadError(e?.message || "Unable to load audience leads.")
