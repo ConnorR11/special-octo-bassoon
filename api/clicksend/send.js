@@ -9,16 +9,14 @@ export default async function handler(req, res) {
     const body = String(message || "").trim()
     if (!marketingRowId || !body) return json(res, 400, { error: "Choose a customer and enter a message." })
     if (body.length > 1600) return json(res, 400, { error: "Message is too long (maximum 1,600 characters)." })
-    const leadResponse = await db("/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(marketingRowId) + "&select=marketing_row_id,primary_phone_number,secondary_phone_number,sms_contact_count&limit=1")
+    const leadResponse = await db("/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(marketingRowId) + "&select=marketing_row_id,primary_phone_number,secondary_phone_number,sms_contact_count,sms_marketing_opt_out&limit=1")
     if (!leadResponse.ok) throw new Error("Unable to load the selected lead.")
     const lead = (await leadResponse.json())?.[0]
     if (!lead) return json(res, 404, { error: "Lead not found." })
     const to = normalisePhone(lead.primary_phone_number) || normalisePhone(lead.secondary_phone_number)
     const from = normalisePhone(process.env.CLICKSEND_SENDER_ID)
     if (!to || !from) return json(res, 400, { error: "A valid UK customer number and CLICKSEND_SENDER_ID are required." })
-    const suppression = await db("/rest/v1/sms_marketing_suppressions?phone_number=eq." + encodeURIComponent(to) + "&select=id&limit=1")
-    if (!suppression.ok) throw new Error("Unable to check SMS suppression status.")
-    if ((await suppression.json()).length) return json(res, 409, { error: "This number has opted out of SMS marketing. Do not message it." })
+    if (lead.sms_marketing_opt_out) return json(res, 409, { error: "This customer has opted out of SMS marketing. Do not message them." })
     const username = process.env.CLICKSEND_USERNAME
     const apiKey = process.env.CLICKSEND_API_KEY
     if (!username || !apiKey) return json(res, 503, { error: "ClickSend credentials are not configured." })
