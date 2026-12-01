@@ -5,7 +5,7 @@ export default async function handler(req, res) {
   try {
     const user = await requireAdmin(req)
     if (!user) return json(res, 401, { error: "Administrator sign-in required." })
-    const { marketingRowId, message } = req.body || {}
+    const { marketingRowId, message, campaignId, audienceId } = req.body || {}
     const body = String(message || "").trim()
     if (!marketingRowId || !body) return json(res, 400, { error: "Choose a customer and enter a message." })
     if (body.length > 1600) return json(res, 400, { error: "Message is too long (maximum 1,600 characters)." })
@@ -13,17 +13,39 @@ export default async function handler(req, res) {
     if (!leadResponse.ok) throw new Error("Unable to load the selected lead.")
     const lead = (await leadResponse.json())?.[0]
     if (!lead) return json(res, 404, { error: "Lead not found." })
+    const isCampaignSend = Boolean(campaignId || audienceId)
+    let campaignMetadata = {}
+    if (isCampaignSend) {
+      if (!campaignId || !audienceId) return json(res, 400, { error: "Campaign and audience are both required for campaign sends." })
+      const [campaignResponse, audienceResponse] = await Promise.all([
+        db("/rest/v1/sms_campaigns?id=eq." + encodeURIComponent(campaignId) + "&select=id,name&limit=1"),
+        db("/rest/v1/marketing_audiences?id=eq." + encodeURIComponent(audienceId) + "&select=id,name&limit=1"),
+      ])
+      if (!campaignResponse.ok || !audienceResponse.ok) throw new Error("Unable to verify campaign and audience.")
+      const campaignRecord = (await campaignResponse.json())?.[0]
+      const audienceRecord = (await audienceResponse.json())?.[0]
+      if (!campaignRecord || !audienceRecord) return json(res, 400, { error: "Selected campaign or audience could not be found." })
+      campaignMetadata = {
+        campaign_id: campaignRecord.id,
+        campaign_name: campaignRecord.name,
+        audience_id: audienceRecord.id,
+        audience_name: audienceRecord.name,
+      }
+    }
     const isUkMobile = value => {
       const digits = String(value || "").replace(/[^0-9]/g, "")
       const national = digits.startsWith("0044") ? "0" + digits.slice(4) : digits.startsWith("44") ? "0" + digits.slice(2) : digits
-      return /^07\d{9}$/.test(national)
+      return /^07\\d{9}$/.test(national)
     }
-    const receivedAt = lead.received_date_time ? new Date(lead.received_date_time).getTime() : 0
-    const oneYearAgo = new Date()
-    twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 1)
-    if (!receivedAt || receivedAt < twoYearsAgo.getTime()) return json(res, 409, { error: "SMS campaigns are restricted to leads received within the last year." })
-    const selectedPhone = isUkMobile(lead.primary_phone_number) ? lead.primary_phone_number : isUkMobile(lead.secondary_phone_number) ? lead.secondary_phone_number : null
-    if (!selectedPhone) return json(res, 409, { error: "SMS campaigns require a valid UK mobile number." })
+    let selectedPhone = lead.primary_phone_number || lead.secondary_phone_number
+    if (isCampaignSend) {
+      const receivedAt = lead.received_date_time ? new Date(lead.received_date_time).getTime() : 0
+      const oneYearAgo = new Date()
+      oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1)
+      if (!receivedAt || receivedAt < oneYearAgo.getTime()) return json(res, 409, { error: "SMS campaigns are restricted to leads received within the last year." })
+      selectedPhone = isUkMobile(lead.primary_phone_number) ? lead.primary_phone_number : isUkMobile(lead.secondary_phone_number) ? lead.secondary_phone_number : null
+      if (!selectedPhone) return json(res, 409, { error: "SMS campaigns require a valid UK mobile number." })
+    }
     const to = normalisePhone(selectedPhone)
     const from = normalisePhone(process.env.CLICKSEND_SENDER_ID)
     if (!to || !from) return json(res, 400, { error: "A valid UK customer number and CLICKSEND_SENDER_ID are required." })
@@ -41,11 +63,11 @@ export default async function handler(req, res) {
     const sent = result?.data?.messages?.[0]
     if (!response.ok || !sent || sent.status !== "SUCCESS") {
       const reason = sent?.status || result?.response_msg || "ClickSend rejected the message."
-      await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", from_number: from, to_number: to, message_body: body, status: "failed", error_message: String(reason), created_by: user.id, provider_payload: result }) })
+      await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", from_number: from, to_number: to, message_body: body, status: "failed", error_message: String(reason), created_by: user.id, provider_payload: result, ...campaignMetadata }) })
       return json(res, 502, { error: String(reason) })
     }
     const sentAt = new Date().toISOString()
-    const inserted = await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", provider_message_id: sent.message_id, from_number: from, to_number: to, message_body: body, status: "sent", sent_at: sentAt, message_cost: Number.isFinite(Number(sent.message_price)) ? Number(sent.message_price) : (Number.isFinite(Number(result?.data?.total_price)) ? Number(result.data.total_price) : null), message_parts: Number.isFinite(Number(sent.message_parts)) ? Number(sent.message_parts) : null, created_by: user.id, provider_payload: result }) })
+    const inserted = await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", provider_message_id: sent.message_id, from_number: from, to_number: to, message_body: body, status: "sent", sent_at: sentAt, message_cost: Number.isFinite(Number(sent.message_price)) ? Number(sent.message_price) : (Number.isFinite(Number(result?.data?.total_price)) ? Number(result.data.total_price) : null), message_parts: Number.isFinite(Number(sent.message_parts)) ? Number(sent.message_parts) : null, created_by: user.id, provider_payload: result, ...campaignMetadata }) })
     if (!inserted.ok) throw new Error("SMS was accepted by ClickSend but could not be saved to the CRM.")
     const contactUpdate = await db("/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(marketingRowId), {
       method: "PATCH",
