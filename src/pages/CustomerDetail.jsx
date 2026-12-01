@@ -652,6 +652,10 @@ function CustomerDetail({
 
   useEffect(() => {
     if (!deal?.id || !surveyAnswersLoaded) return
+    // Do not run the checklist autosave while a large survey video is
+    // uploading. The autosave updates the survey UI and can compete with the
+    // upload on mobile browsers; the pending save will run when upload ends.
+    if (uploadingCategory === "survey_video") return
     const timer = setTimeout(async () => {
       setSurveySaving(true)
       setDocumentError("")
@@ -664,7 +668,7 @@ function CustomerDetail({
           updated_at: new Date().toISOString(),
         }, { onConflict: "deal_id" })
         if (error) throw error
-        setDocumentNotice("Checklist answers saved automatically.")
+        if (uploadingCategory !== "survey_video") setDocumentNotice("Checklist answers saved automatically.")
       } catch (error) {
         setDocumentError(error?.message || "Unable to save checklist answers.")
       } finally {
@@ -672,7 +676,7 @@ function CustomerDetail({
       }
     }, 700)
     return () => clearTimeout(timer)
-  }, [surveyAnswers, surveyAnswersLoaded, deal?.id])
+  }, [surveyAnswers, surveyAnswersLoaded, deal?.id, uploadingCategory])
 
   async function uploadDocuments(category, fileList) {
     const files = Array.from(fileList || [])
