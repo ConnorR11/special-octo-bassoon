@@ -9,7 +9,7 @@ export default async function handler(req, res) {
     const body = String(message || "").trim()
     if (!marketingRowId || !body) return json(res, 400, { error: "Choose a customer and enter a message." })
     if (body.length > 1600) return json(res, 400, { error: "Message is too long (maximum 1,600 characters)." })
-    const leadResponse = await db("/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(marketingRowId) + "&select=marketing_row_id,primary_phone_number,secondary_phone_number&limit=1")
+    const leadResponse = await db("/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(marketingRowId) + "&select=marketing_row_id,primary_phone_number,secondary_phone_number,sms_contact_count&limit=1")
     if (!leadResponse.ok) throw new Error("Unable to load the selected lead.")
     const lead = (await leadResponse.json())?.[0]
     if (!lead) return json(res, 404, { error: "Lead not found." })
@@ -35,9 +35,23 @@ export default async function handler(req, res) {
       await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", from_number: from, to_number: to, message_body: body, status: "failed", error_message: String(reason), created_by: user.id, provider_payload: result }) })
       return json(res, 502, { error: String(reason) })
     }
-    const inserted = await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", provider_message_id: sent.message_id, from_number: from, to_number: to, message_body: body, status: "sent", sent_at: new Date().toISOString(), created_by: user.id, provider_payload: result }) })
+    const sentAt = new Date().toISOString()
+    const inserted = await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", provider_message_id: sent.message_id, from_number: from, to_number: to, message_body: body, status: "sent", sent_at: sentAt, created_by: user.id, provider_payload: result }) })
     if (!inserted.ok) throw new Error("SMS was accepted by ClickSend but could not be saved to the CRM.")
-    return json(res, 200, { success: true, message: (await inserted.json())?.[0] || null })
+    const contactUpdate = await db("/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(marketingRowId), {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        sms_contacted: true,
+        last_sms_sent_at: sentAt,
+        sms_contact_count: Number(lead.sms_contact_count || 0) + 1,
+      }),
+    })
+    if (!contactUpdate.ok) {
+      console.error("SMS sent and logged, but lead contact tracking could not be updated:", await contactUpdate.text().catch(() => "Unknown database error"))
+      return json(res, 200, { success: true, trackingUpdated: false, warning: "SMS sent, but the lead's SMS contact fields could not be updated. Check that the SMS tracking columns exist on leads." , message: (await inserted.json())?.[0] || null })
+    }
+    return json(res, 200, { success: true, trackingUpdated: true, message: (await inserted.json())?.[0] || null })
   } catch (error) {
     console.error("ClickSend send error:", error)
     return json(res, 500, { error: error.message || "Unable to send SMS." })
