@@ -19,9 +19,9 @@ export default async function handler(req, res) {
       return /^07\d{9}$/.test(national)
     }
     const receivedAt = lead.received_date_time ? new Date(lead.received_date_time).getTime() : 0
-    const twoYearsAgo = new Date()
-    twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2)
-    if (!receivedAt || receivedAt < twoYearsAgo.getTime()) return json(res, 409, { error: "SMS campaigns are restricted to leads received within the last 2 years." })
+    const oneYearAgo = new Date()
+    twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 1)
+    if (!receivedAt || receivedAt < twoYearsAgo.getTime()) return json(res, 409, { error: "SMS campaigns are restricted to leads received within the last year." })
     const selectedPhone = isUkMobile(lead.primary_phone_number) ? lead.primary_phone_number : isUkMobile(lead.secondary_phone_number) ? lead.secondary_phone_number : null
     if (!selectedPhone) return json(res, 409, { error: "SMS campaigns require a valid UK mobile number." })
     const to = normalisePhone(selectedPhone)
