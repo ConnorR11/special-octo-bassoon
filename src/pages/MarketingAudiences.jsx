@@ -219,6 +219,10 @@ function CampaignsTab() {
       setResult({sent,failed,failures})
       await supabase.from("sms_campaigns").update({status:"sent",recipient_count:count,sent_count:sent,failed_count:failed,sent_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",campaign.id)
       await load()
+      // Recalculate the live audience after the send. The send endpoint stamps
+      // last_sms_sent_at for each successful message, so those leads drop out
+      // of the rolling 28-day audience immediately; failed sends remain eligible.
+      await preview(audience)
     }catch(e){setError(e.message||"Unable to send campaign.")}finally{setSending(false);setProgress(null)}
   }
   async function save(c){const {error}=await supabase.from("sms_campaigns").update({message_template:draft.trim(),updated_at:new Date().toISOString()}).eq("id",c.id);if(error)setError(error.message);else{setEditing(null);await load()}}
@@ -232,7 +236,7 @@ function CampaignsTab() {
         <label style={{display:"grid",gap:6,fontSize:12,fontWeight:700}}>Number of recipients<input type="number" min="1" max="500" value={quantity} onChange={e=>setQuantity(e.target.value)}/><small>Maximum 500 per batch.</small></label>
       </div>
       {campaign&&<div style={{marginTop:14,padding:13,background:"#f8fafc",borderRadius:9}}><strong>Message preview</strong><p style={{whiteSpace:"pre-wrap",fontSize:13}}>{campaign.message_template}</p><small>{campaign.message_template.length} characters · {parts(campaign.message_template)} SMS part(s) per recipient</small></div>}
-      <div style={{display:"flex",gap:14,flexWrap:"wrap",margin:"14px 0"}}><div><small>Eligible recipients</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":leads.length}</div></div><div><small>Selected batch</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":count}</div></div><small>Excludes opt-outs, booked appointments, recent calls/SMS, Return Accepted / Return Open and leads without a valid phone number.</small></div>
+      <div style={{display:"flex",gap:14,flexWrap:"wrap",margin:"14px 0"}}><div><small>Eligible recipients</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":leads.length}</div></div><div><small>Selected batch</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":count}</div></div><small>Excludes opt-outs, booked appointments, leads called or texted in the last 28 days, Return Accepted / Return Open and leads without a valid phone number. Successfully sent leads are removed from this audience automatically.</small></div>
       {progress&&<p>Sending: {progress.done} of {progress.total}</p>}
       {result&&<div style={{padding:12,background:"#f0fdf4",borderRadius:8}}><strong>Batch complete</strong><p>Sent: {result.sent} · Failed: {result.failed}</p>{result.failures.length>0&&<details><summary>Failed messages</summary><ul>{result.failures.map((x,i)=><li key={i}>{x}</li>)}</ul></details>}</div>}
       {!confirm?<button disabled={sending||previewLoading||!campaign||!count||!campaign.message_template?.trim()} onClick={()=>setConfirm(true)}>Send {count} SMS</button>:<div style={{padding:14,background:"#fffbeb",borderRadius:9}}><strong>Confirm sending {count} messages?</strong><p>Campaign: {campaign?.name}. Audience: {audience?.name}. Real SMS messages will be sent and ClickSend charges will apply.</p><button disabled={sending} onClick={send}>Confirm and send</button> <button onClick={()=>setConfirm(false)} disabled={sending}>Cancel</button></div>}
