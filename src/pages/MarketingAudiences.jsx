@@ -171,62 +171,75 @@ function AudienceTab() {
 
 
 function CampaignsTab() {
-  const [campaigns,setCampaigns]=useState([])
-  const [audiences,setAudiences]=useState([])
-  const [loading,setLoading]=useState(true)
-  const [saving,setSaving]=useState(false)
-  const [error,setError]=useState("")
-  const [editing,setEditing]=useState(null)
-  const [draft,setDraft]=useState("")
+  const [campaigns,setCampaigns]=useState([]),[audiences,setAudiences]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("")
+  const [campaignId,setCampaignId]=useState(""),[audienceId,setAudienceId]=useState(""),[quantity,setQuantity]=useState("50"),[leads,setLeads]=useState([]),[previewLoading,setPreviewLoading]=useState(false),[sending,setSending]=useState(false),[confirm,setConfirm]=useState(false),[progress,setProgress]=useState(null),[result,setResult]=useState(null)
+  const [editing,setEditing]=useState(null),[draft,setDraft]=useState("")
   async function load(){
     setLoading(true);setError("")
-    const [campaignResult,audienceResult]=await Promise.all([
-      supabase.from("sms_campaigns").select("*").order("created_at",{ascending:false}),
-      supabase.from("marketing_audiences").select("id,name")
-    ])
-    if(campaignResult.error) setError(campaignResult.error.message)
-    else setCampaigns(campaignResult.data||[])
-    if(audienceResult.error) setError(audienceResult.error.message)
-    else setAudiences(audienceResult.data||[])
+    const [c,a]=await Promise.all([supabase.from("sms_campaigns").select("*").order("created_at",{ascending:false}),supabase.from("marketing_audiences").select("id,name,filters")])
+    if(c.error)setError(c.error.message);else{setCampaigns(c.data||[]);setCampaignId(v=>v||c.data?.[0]?.id||"")}
+    if(a.error)setError(a.error.message);else{setAudiences(a.data||[]);setAudienceId(v=>v||a.data?.find(x=>x.filters?.audienceType==="solar_no_contact_28_day_reengagement")?.id||"")}
     setLoading(false)
   }
   useEffect(()=>{load()},[])
-  async function save(){
-    if(!editing || !draft.trim() || saving)return
-    setSaving(true);setError("")
-    const {error}=await supabase.from("sms_campaigns").update({message_template:draft.trim(),updated_at:new Date().toISOString()}).eq("id",editing.id)
-    if(error)setError(error.message)
-    else {setEditing(null);await load()}
-    setSaving(false)
+  async function preview(audience){
+    setLeads([]);setResult(null);setConfirm(false)
+    if(!audience)return
+    if(audience.filters?.audienceType!=="solar_no_contact_28_day_reengagement"){setError("Live sending is currently supported for the Solar 28-day re-engagement audience only.");return}
+    setPreviewLoading(true);setError("")
+    try{
+      const cutoff=Date.now()-28*86400000,rows=[]
+      for(let from=0;;from+=1000){
+        const {data,error}=await supabase.from("leads").select("marketing_row_id,first_name,last_name,postcode,primary_phone_number,secondary_phone_number,received_date_time,last_called_at,last_time_called,last_sms_sent_at,sms_marketing_opt_out,hotkey_status,lead_type,disposition").eq("lead_type","Solar").eq("disposition","No Contact").or('hotkey_status.is.null,hotkey_status.not.in.("Return Accepted","Return Open")').range(from,from+999)
+        if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break
+      }
+      const inactive=rows.filter(l=>{const c=l.last_called_at||l.last_time_called,ct=c?new Date(c).getTime():0,st=l.last_sms_sent_at?new Date(l.last_sms_sent_at).getTime():0;return (!ct||ct<cutoff)&&(!st||st<cutoff)&&l.sms_marketing_opt_out!==true})
+      const ids=[...new Set(inactive.map(l=>l.marketing_row_id).filter(Boolean))],booked=new Set()
+      for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("appointments").select("marketing_row_id").in("marketing_row_id",ids.slice(i,i+500)).not("appointment_date","is",null);if(error)throw error;(data||[]).forEach(x=>booked.add(x.marketing_row_id))}
+      const unique=new Map()
+      inactive.forEach(l=>{if(l.marketing_row_id&&booked.has(l.marketing_row_id))return;const phone=normalisePhone(l.primary_phone_number)||normalisePhone(l.secondary_phone_number);if(!phone)return;const n=[l.first_name,l.last_name].filter(Boolean).join(" ").toLowerCase(),p=String(l.postcode||"").replace(/\s+/g,"").toLowerCase(),key=n?[n,p,phone].join("|"):l.marketing_row_id;if(!unique.has(key))unique.set(key,l)})
+      setLeads([...unique.values()].sort((x,y)=>receivedTime(y)-receivedTime(x)))
+    }catch(e){setError(e.message||"Unable to load recipients.")}finally{setPreviewLoading(false)}
   }
-  const campaignAudience = id => audiences.find(a=>a.id===id)?.name || "Audience not found"
-  const smsParts = text => {
-    const gsm = /^[\x00-\x7F]*$/.test(text)
-    const limit = gsm ? 160 : 70
-    const concatLimit = gsm ? 153 : 67
-    return text.length <= limit ? 1 : Math.ceil(text.length/concatLimit)
+  useEffect(()=>{if(audienceId)preview(audiences.find(x=>x.id===audienceId))},[audienceId,audiences])
+  const campaign=campaigns.find(x=>x.id===campaignId),audience=audiences.find(x=>x.id===audienceId),count=Math.min(500,Math.max(0,Number.parseInt(quantity,10)||0),leads.length)
+  const parts=t=>{const g=/^[\x00-\x7F]*$/.test(t),one=g?160:70,m=g?153:67;return t.length<=one?1:Math.ceil(t.length/m)}
+  async function send(){
+    if(!campaign||!count||sending)return
+    setSending(true);setConfirm(false);setError("");setResult(null)
+    try{
+      const {data,error}=await supabase.auth.getSession(),token=data?.session?.access_token
+      if(error||!token)throw Error("Please sign in again before sending.")
+      let sent=0,failed=0;const failures=[];setProgress({done:0,total:count})
+      for(const lead of leads.slice(0,count)){
+        try{const r=await fetch("/api/clicksend/send",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({marketingRowId:lead.marketing_row_id,message:campaign.message_template})}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Send failed");sent++}
+        catch(e){failed++;failures.push(([lead.first_name,lead.last_name].filter(Boolean).join(" ")||lead.marketing_row_id)+": "+e.message)}
+        setProgress({done:sent+failed,total:count})
+      }
+      setResult({sent,failed,failures})
+      await supabase.from("sms_campaigns").update({status:"sent",recipient_count:count,sent_count:sent,failed_count:failed,sent_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",campaign.id)
+      await load()
+    }catch(e){setError(e.message||"Unable to send campaign.")}finally{setSending(false);setProgress(null)}
   }
+  async function save(c){const {error}=await supabase.from("sms_campaigns").update({message_template:draft.trim(),updated_at:new Date().toISOString()}).eq("id",c.id);if(error)setError(error.message);else{setEditing(null);await load()}}
   return <section style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:12,padding:20}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:16}}>
-      <div><h2 style={{margin:0,fontSize:20}}>SMS campaigns</h2><p style={{margin:"6px 0 0",fontSize:13,color:"#64748b"}}>Saved campaign drafts and their linked audiences.</p></div>
-      <button onClick={load} disabled={loading} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"9px 12px",background:"#fff",fontWeight:700,cursor:"pointer"}}><RefreshCw size={14} style={{verticalAlign:"middle",marginRight:6}}/>Refresh</button>
-    </div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:16}}><div><h2 style={{margin:0,fontSize:20}}>SMS campaigns</h2><p style={{margin:"6px 0 0",fontSize:13,color:"#64748b"}}>Choose a campaign, audience and batch size before sending.</p></div><button onClick={load} disabled={loading||sending}>Refresh</button></div>
     {error&&<div style={{padding:12,background:"#fef2f2",color:"#991b1b",borderRadius:8,marginBottom:12}}>{error}</div>}
-    {loading?<p style={{color:"#64748b"}}>Loading campaigns…</p>:campaigns.length===0?<p style={{color:"#64748b"}}>No SMS campaigns have been created yet.</p>:campaigns.map(c=><article key={c.id} style={{border:"1px solid #dbe3ed",borderRadius:12,padding:16,marginBottom:12}}>
-      <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"start"}}>
-        <div><div style={{fontSize:17,fontWeight:800}}>{c.name}</div><div style={{fontSize:12,color:"#64748b",marginTop:4}}>Audience: {campaignAudience(c.audience_id)}</div></div>
-        <span style={{fontSize:11,fontWeight:800,textTransform:"uppercase",background:"#f1f5f9",borderRadius:20,padding:"6px 10px",color:"#334155"}}>{c.status}</span>
+    {loading?<p>Loading campaigns…</p>:<>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12}}>
+        <label style={{display:"grid",gap:6,fontSize:12,fontWeight:700}}>Campaign<select value={campaignId} onChange={e=>setCampaignId(e.target.value)}><option value="">Choose campaign</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label style={{display:"grid",gap:6,fontSize:12,fontWeight:700}}>Audience<select value={audienceId} onChange={e=>setAudienceId(e.target.value)}><option value="">Choose audience</option>{audiences.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        <label style={{display:"grid",gap:6,fontSize:12,fontWeight:700}}>Number of recipients<input type="number" min="1" max="500" value={quantity} onChange={e=>setQuantity(e.target.value)}/><small>Maximum 500 per batch.</small></label>
       </div>
-      <div style={{marginTop:14,background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:9,padding:13,fontSize:13,lineHeight:1.6,whiteSpace:"pre-wrap"}}>{c.message_template}</div>
-      <div style={{display:"flex",gap:18,flexWrap:"wrap",fontSize:11,color:"#64748b",marginTop:10}}><span>{c.message_template.length} characters</span><span>Estimated SMS parts: {smsParts(c.message_template)}</span><span>Created: {new Date(c.created_at).toLocaleDateString("en-GB")}</span></div>
-      {editing?.id===c.id?<div style={{marginTop:12}}>
-        <textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={5} maxLength={1600} style={{width:"100%",boxSizing:"border-box",border:"1px solid #cbd5e1",borderRadius:8,padding:11,font:"inherit",fontSize:13}}/>
-        <div style={{display:"flex",gap:8,marginTop:9}}><button onClick={save} disabled={saving||!draft.trim()} style={{border:0,borderRadius:8,padding:"9px 13px",background:"#12345a",color:"#fff",fontWeight:700}}>{saving?"Saving…":"Save template"}</button><button onClick={()=>setEditing(null)} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"9px 13px",background:"#fff"}}>Cancel</button></div>
-      </div>:<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginTop:12}}><button onClick={()=>{setEditing(c);setDraft(c.message_template)}} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"8px 12px",background:"#fff",fontWeight:700}}>Edit message</button><span style={{fontSize:11,color:"#64748b"}}>Draft only · No messages have been sent</span></div>}
-    </article>)}
+      {campaign&&<div style={{marginTop:14,padding:13,background:"#f8fafc",borderRadius:9}}><strong>Message preview</strong><p style={{whiteSpace:"pre-wrap",fontSize:13}}>{campaign.message_template}</p><small>{campaign.message_template.length} characters · {parts(campaign.message_template)} SMS part(s) per recipient</small></div>}
+      <div style={{display:"flex",gap:14,flexWrap:"wrap",margin:"14px 0"}}><div><small>Eligible recipients</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":leads.length}</div></div><div><small>Selected batch</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":count}</div></div><small>Excludes opt-outs, booked appointments, recent calls/SMS, Return Accepted / Return Open and leads without a valid phone number.</small></div>
+      {progress&&<p>Sending: {progress.done} of {progress.total}</p>}
+      {result&&<div style={{padding:12,background:"#f0fdf4",borderRadius:8}}><strong>Batch complete</strong><p>Sent: {result.sent} · Failed: {result.failed}</p>{result.failures.length>0&&<details><summary>Failed messages</summary><ul>{result.failures.map((x,i)=><li key={i}>{x}</li>)}</ul></details>}</div>}
+      {!confirm?<button disabled={sending||previewLoading||!campaign||!count||!campaign.message_template?.trim()} onClick={()=>setConfirm(true)}>Send {count} SMS</button>:<div style={{padding:14,background:"#fffbeb",borderRadius:9}}><strong>Confirm sending {count} messages?</strong><p>Campaign: {campaign?.name}. Audience: {audience?.name}. Real SMS messages will be sent and ClickSend charges will apply.</p><button disabled={sending} onClick={send}>Confirm and send</button> <button onClick={()=>setConfirm(false)} disabled={sending}>Cancel</button></div>}
+    </>}
+    <div style={{borderTop:"1px solid #e2e8f0",marginTop:22,paddingTop:18}}><h3>Saved campaign templates</h3>{campaigns.map(c=><article key={c.id} style={{border:"1px solid #dbe3ed",borderRadius:10,padding:14,marginBottom:10}}><strong>{c.name}</strong><div style={{fontSize:11,color:"#64748b"}}>Linked audience: {audiences.find(x=>x.id===c.audience_id)?.name||"Not found"} · Status: {c.status}</div>{editing?.id===c.id?<><textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={4}/><button onClick={()=>save(c)} disabled={!draft.trim()}>Save template</button><button onClick={()=>setEditing(null)}>Cancel</button></>:<button onClick={()=>{setEditing(c);setDraft(c.message_template)}}>Edit message</button>}</article>)}</div>
   </section>
 }
-
 export default function MarketingAudiences() {
   const [activeTab, setActiveTab] = useState("inbox")
   const tabs = [
