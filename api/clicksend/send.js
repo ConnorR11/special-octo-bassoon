@@ -32,6 +32,20 @@ export default async function handler(req, res) {
         audience_name: audienceRecord.name,
       }
     }
+    const isCampaignSend = Boolean(campaignId || audienceId)
+    let campaignMetadata = {}
+    if (isCampaignSend) {
+      if (!campaignId || !audienceId) return json(res, 400, { error: "Campaign and audience are both required for campaign sends." })
+      const [campaignResponse, audienceResponse] = await Promise.all([
+        db("/rest/v1/sms_campaigns?id=eq." + encodeURIComponent(campaignId) + "&select=id,name&limit=1"),
+        db("/rest/v1/marketing_audiences?id=eq." + encodeURIComponent(audienceId) + "&select=id,name&limit=1"),
+      ])
+      if (!campaignResponse.ok || !audienceResponse.ok) throw new Error("Unable to verify campaign and audience.")
+      const campaignRecord = (await campaignResponse.json())?.[0]
+      const audienceRecord = (await audienceResponse.json())?.[0]
+      if (!campaignRecord || !audienceRecord) return json(res, 400, { error: "Selected campaign or audience could not be found." })
+      campaignMetadata = { campaign_id: campaignRecord.id, campaign_name: campaignRecord.name, audience_id: audienceRecord.id, audience_name: audienceRecord.name }
+    }
     const isUkMobile = value => {
       const digits = String(value || "").replace(/[^0-9]/g, "")
       const national = digits.startsWith("0044") ? "0" + digits.slice(4) : digits.startsWith("44") ? "0" + digits.slice(2) : digits
