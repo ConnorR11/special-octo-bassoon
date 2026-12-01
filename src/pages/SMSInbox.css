@@ -71,3 +71,33 @@
 .sms-page-embedded .sms-embedded-toolbar span{font-size:10px;color:#647b98}
 .sms-page-embedded .sms-workspace{height: min(760px, calc(100vh - 420px));min-height:440px;max-height:none}
 @media(max-width:800px){.sms-page-embedded .sms-workspace{height:calc(100vh - 300px);min-height:420px}}
+
+
+/* Open the complete CRM lead record directly from an SMS conversation */
+.sms-open-lead,.sms-customer-open-lead{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #cbd8e6;background:#f4f8fc;color:#234c75;border-radius:8px;padding:8px 10px;font-size:10px;font-weight:750;cursor:pointer;white-space:nowrap}
+.sms-open-lead{margin-left:8px}
+.sms-open-lead:hover,.sms-customer-open-lead:hover{background:#e7f0fa;border-color:#9eb5ce}
+.sms-open-lead:disabled,.sms-customer-open-lead:disabled{opacity:.55;cursor:wait}
+.sms-customer-open-lead{margin:8px 14px 10px;width:calc(100% - 28px);padding:10px}
+.sms-lead-modal-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(12,25,42,.58);display:flex;align-items:center;justify-content:center;padding:22px}
+.sms-lead-modal{width:min(920px,100%);max-height:min(88vh,900px);background:#fff;border-radius:15px;box-shadow:0 24px 80px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden;color:#172033}
+.sms-lead-modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 24px;border-bottom:1px solid #e5ebf2;background:#f8fafc}
+.sms-lead-modal-header>div>span{font-size:9px;font-weight:850;letter-spacing:.13em;color:#71849b}
+.sms-lead-modal-header h2{font-size:21px;margin:5px 0;color:#173b69}
+.sms-lead-modal-header small{font-size:11px;color:#718096}
+.sms-lead-modal-header>button{border:0;background:#e9eff5;color:#52677e;border-radius:8px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer}
+.sms-lead-modal-body{padding:20px 24px;overflow:auto}
+.sms-lead-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:22px}
+.sms-lead-summary>div{display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid #e4eaf1;border-radius:9px;background:#fbfcfe;color:#58718d;min-width:0}
+.sms-lead-summary span{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sms-lead-summary small{font-size:9px;color:#8291a3}
+.sms-lead-summary strong{font-size:11px;color:#2c4057;overflow-wrap:anywhere}
+.sms-lead-modal-body h3{font-size:13px;margin:0 0 10px;color:#294765}
+.sms-lead-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sms-lead-field{min-width:0;padding:10px 11px;border:1px solid #e8edf3;border-radius:8px;background:#fff}
+.sms-lead-field>span{display:block;text-transform:capitalize;font-size:9px;font-weight:750;color:#8190a2;margin-bottom:5px}
+.sms-lead-field pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.45 inherit;color:#34465d;max-height:150px;overflow:auto}
+.sms-lead-modal-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 24px;border-top:1px solid #e5ebf2;background:#f8fafc}
+.sms-lead-modal-footer span{font-size:9px;color:#8291a3;overflow-wrap:anywhere}
+.sms-lead-modal-footer button{border:0;border-radius:8px;background:#173b69;color:#fff;padding:10px 13px;font-size:10px;font-weight:750;cursor:pointer}
+@media(max-width:700px){.sms-open-lead{font-size:0;padding:8px}.sms-open-lead svg{width:16px;height:16px}.sms-lead-modal-backdrop{padding:8px}.sms-lead-modal{max-height:94vh}.sms-lead-modal-header,.sms-lead-modal-body{padding:16px}.sms-lead-summary{grid-template-columns:1fr}.sms-lead-fields{grid-template-columns:1fr}.sms-lead-modal-footer{padding:12px 16px;align-items:flex-start;flex-direction:column}}
