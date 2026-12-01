@@ -50,11 +50,15 @@ function AudienceTab() {
   async function openAudience(audience) {
     setSelectedAudience(audience);setPage(0);setSearch("");setAudienceLeads([]);setLeadError("");setLeadsLoading(true)
     try {
-      if (audience.filters?.audienceType !== "solar_no_contact_28_day_reengagement") {
-        setLeadError("Lead-list view is currently available for the Solar 28-day re-engagement audience.")
+      const supportedTypes = ["solar_no_contact_28_day_reengagement", "solar_no_contact_7_day_call_reengagement"]
+      if (!supportedTypes.includes(audience.filters?.audienceType)) {
+        setLeadError("Lead-list view is not available for this audience yet.")
         return
       }
-      const cutoff = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000).toISOString()
+      const callInactivityDays = Number(audience.filters?.callInactivityDays || 28)
+      const smsInactivityDays = Number(audience.filters?.smsInactivityDays || 28)
+      const callCutoff = new Date(Date.now() - callInactivityDays * 24 * 60 * 60 * 1000).getTime()
+      const smsCutoff = new Date(Date.now() - smsInactivityDays * 24 * 60 * 60 * 1000).getTime()
       const candidates = []
       for (let from=0; ; from+=1000) {
         const {data,error} = await supabase.from("leads")
@@ -74,8 +78,8 @@ function AudienceTab() {
         const smsTime = l.last_sms_sent_at ? new Date(l.last_sms_sent_at).getTime() : 0
         const received = l.received_date_time ? new Date(l.received_date_time).getTime() : 0
         const hasMobile = isValidUkMobile(l.primary_phone_number) || isValidUkMobile(l.secondary_phone_number)
-        return (!callTime || callTime < Date.parse(cutoff)) &&
-          (!smsTime || smsTime < Date.parse(cutoff)) &&
+        return (!callTime || callTime < callCutoff) &&
+          (!smsTime || smsTime < smsCutoff) &&
           l.sms_marketing_opt_out !== true &&
           received >= receivedCutoff.getTime() &&
           hasMobile
@@ -117,7 +121,8 @@ function AudienceTab() {
   const pageLeads=visibleLeads.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
   const noContactAudiences = audiences.filter(a => a.filters?.audienceType === "no_contact_age_band")
   const reengagementAudience = audiences.find(a=>a.filters?.audienceType==="solar_no_contact_28_day_reengagement")
-  const otherAudiences = audiences.filter(a => a.filters?.audienceType !== "no_contact_age_band" && a.filters?.audienceType !== "solar_no_contact_28_day_reengagement")
+  const sevenDayAudience = audiences.find(a=>a.filters?.audienceType==="solar_no_contact_7_day_call_reengagement")
+  const otherAudiences = audiences.filter(a => a.filters?.audienceType !== "no_contact_age_band" && a.filters?.audienceType !== "solar_no_contact_28_day_reengagement" && a.filters?.audienceType !== "solar_no_contact_7_day_call_reengagement")
   const ageBandLabel = band => band === "0_6" ? "0 to 6 months" : band === "6_12" ? "6 to 12 months" : "12 to 24 months"
 
   return <section style={{maxWidth:1400,margin:"0 auto",color:"#0f172a"}}>
@@ -129,7 +134,7 @@ function AudienceTab() {
     {selectedAudience ? <div style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:12,padding:17}}>
       <button onClick={()=>setSelectedAudience(null)} style={{display:"inline-flex",alignItems:"center",gap:7,border:0,background:"transparent",color:"#174477",fontWeight:700,cursor:"pointer",padding:"4px 0 14px"}}><ArrowLeft size={16}/> Back to audiences</button>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"start",gap:12,flexWrap:"wrap"}}>
-        <div><h2 style={{fontSize:20,margin:"0 0 5px"}}>{selectedAudience.name}</h2><p style={{fontSize:12,color:"#64748b",margin:0}}>Rolling 28-day inactivity · Sorted by newest lead received first</p></div>
+        <div><h2 style={{fontSize:20,margin:"0 0 5px"}}>{selectedAudience.name}</h2><p style={{fontSize:12,color:"#64748b",margin:0}}>No call in {selectedAudience.filters?.callInactivityDays || 28} days · No SMS in {selectedAudience.filters?.smsInactivityDays || 28} days · Sorted by newest lead received first</p></div>
         <button onClick={()=>openAudience(selectedAudience)} disabled={leadsLoading} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"8px 12px",background:"#fff",fontWeight:700,cursor:"pointer"}}><RefreshCw size={13} style={{verticalAlign:"middle",marginRight:6}}/>Refresh leads</button>
       </div>
       <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap",margin:"16px 0"}}>
@@ -164,6 +169,10 @@ function AudienceTab() {
           {reengagementAudience&&<button onClick={()=>openAudience(reengagementAudience)} style={{display:"block",textAlign:"left",width:"100%",margin:"12px 0",padding:0,border:"1px solid #99c6bb",borderRadius:14,overflow:"hidden",background:"#fff",cursor:"pointer",boxShadow:"0 3px 10px rgba(15,35,65,0.07)"}}>
             <div style={{background:"#12345a",padding:"13px 15px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><div><strong style={{fontSize:15,color:"#fff",display:"block"}}>{reengagementAudience.name}</strong><span style={{fontSize:10,color:"#d7e3f1"}}>Dynamic audience · rolling 28 days</span></div><span style={{fontSize:11,color:"#fff",fontWeight:700}}>View leads →</span></div>
             <div style={{padding:13,display:"flex",gap:18,flexWrap:"wrap",alignItems:"center"}}><div><div style={{fontSize:10,color:"#64748b"}}>Rules</div><strong style={{fontSize:12}}>Solar · No Contact · No call in 28 days · No SMS in 28 days</strong></div><div><div style={{fontSize:10,color:"#64748b"}}>Exclusions</div><strong style={{fontSize:12}}>Booked · Opted out · Return Accepted / Open</strong></div></div>
+          </button>}
+          {sevenDayAudience&&<button onClick={()=>openAudience(sevenDayAudience)} style={{display:"block",textAlign:"left",width:"100%",margin:"12px 0",padding:0,border:"1px solid #99c6bb",borderRadius:14,overflow:"hidden",background:"#fff",cursor:"pointer",boxShadow:"0 3px 10px rgba(15,35,65,0.07)"}}>
+            <div style={{background:"#245789",padding:"13px 15px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><div><strong style={{fontSize:15,color:"#fff",display:"block"}}>{sevenDayAudience.name}</strong><span style={{fontSize:10,color:"#d7e3f1"}}>Dynamic audience · 7-day call inactivity</span></div><span style={{fontSize:11,color:"#fff",fontWeight:700}}>View leads →</span></div>
+            <div style={{padding:13,display:"flex",gap:18,flexWrap:"wrap",alignItems:"center"}}><div><div style={{fontSize:10,color:"#64748b"}}>Rules</div><strong style={{fontSize:12}}>Solar · No Contact · No call in 7 days · No SMS in 28 days</strong></div><div><div style={{fontSize:10,color:"#64748b"}}>Exclusions</div><strong style={{fontSize:12}}>Booked · Opted out · Return Accepted / Open</strong></div></div>
           </button>}
           {noContactAudiences.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:14,alignItems:"start",margin:"14px 0"}}>
             {noContactAudiences.sort((a,b) => (["0_6","6_12","12_24"].indexOf(a.filters?.ageBand)-["0_6","6_12","12_24"].indexOf(b.filters?.ageBand))).map(a=><div key={a.id} style={{minWidth:0,border:"1px solid #cbd5e1",borderRadius:14,overflow:"hidden",background:"#fff",boxShadow:"0 3px 10px rgba(15,35,65,0.07)"}}>
