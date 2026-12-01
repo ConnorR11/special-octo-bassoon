@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     const isUkMobile = value => {
       const digits = String(value || "").replace(/[^0-9]/g, "")
       const national = digits.startsWith("0044") ? "0" + digits.slice(4) : digits.startsWith("44") ? "0" + digits.slice(2) : digits
-      return /^07\\d{9}$/.test(national)
+      return /^07\d{9}$/.test(national)
     }
     let selectedPhone = lead.primary_phone_number || lead.secondary_phone_number
     if (isCampaignSend) {
