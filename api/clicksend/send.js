@@ -34,7 +34,7 @@ export default async function handler(req, res) {
       return json(res, 502, { error: String(reason) })
     }
     const sentAt = new Date().toISOString()
-    const inserted = await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", provider_message_id: sent.message_id, from_number: from, to_number: to, message_body: body, status: "sent", sent_at: sentAt, created_by: user.id, provider_payload: result }) })
+    const inserted = await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ marketing_row_id: marketingRowId, direction: "outbound", provider: "clicksend", provider_message_id: sent.message_id, from_number: from, to_number: to, message_body: body, status: "sent", sent_at: sentAt, message_cost: Number.isFinite(Number(sent.price)) ? Number(sent.price) : null, message_parts: Number.isFinite(Number(sent.message_parts)) ? Number(sent.message_parts) : null, created_by: user.id, provider_payload: result }) })
     if (!inserted.ok) throw new Error("SMS was accepted by ClickSend but could not be saved to the CRM.")
     const contactUpdate = await db("/rest/v1/leads?marketing_row_id=eq." + encodeURIComponent(marketingRowId), {
       method: "PATCH",
