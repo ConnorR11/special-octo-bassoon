@@ -31,6 +31,8 @@ function statusLabel(status) {
 
 export default function SMSInbox({ embedded = false } = {}) {
   const [messages, setMessages] = useState([])
+  const [unmatchedSelected, setUnmatchedSelected] = useState(null)
+  const [matching, setMatching] = useState(false)
   const [leads, setLeads] = useState({})
   const [activeId, setActiveId] = useState(null)
   const [thread, setThread] = useState([])
@@ -155,6 +157,23 @@ export default function SMSInbox({ embedded = false } = {}) {
     setLeadSearchError("")
   }
 
+  async function manuallyMatchReply(lead) {
+    if (!unmatchedSelected || !lead?.marketing_row_id || matching) return
+    setMatching(true)
+    setError("")
+    try {
+      const { error: matchError } = await supabase.from("sms_messages").update({ marketing_row_id: lead.marketing_row_id }).eq("id", unmatchedSelected.id).is("marketing_row_id", null)
+      if (matchError) throw matchError
+      setUnmatchedSelected(null)
+      setLeadSearch("")
+      setLeadSearchResults([])
+      await loadInbox(true)
+      setActiveId(lead.marketing_row_id)
+    } catch (err) {
+      setError(err?.message || "Unable to match this reply.")
+    } finally { setMatching(false) }
+  }
+
   async function openLeadDetail() {
     if (!activeId || leadDetailLoading) return
     setLeadDetailLoading(true)
@@ -210,6 +229,7 @@ export default function SMSInbox({ embedded = false } = {}) {
   }, [messages])
 
   const unreadTotal = conversations.reduce((total, item) => total + item.unread, 0)
+  const unmatchedMessages = messages.filter(message => message.direction === "inbound" && !message.marketing_row_id)
   const visibleConversations = conversations.filter(item => {
     if (filter === "unread" && !item.unread) return false
     const lead = leads[item.id] || {}
@@ -243,6 +263,12 @@ export default function SMSInbox({ embedded = false } = {}) {
               <button className={filter === "unread" ? "active" : ""} onClick={() => setFilter("unread")}>Unread {unreadTotal > 0 && <i>{unreadTotal}</i>}</button>
             </div>
           </div>
+          {unmatchedMessages.length > 0 && <div className="sms-unmatched-section">
+            <div className="sms-unmatched-heading"><strong>Unmatched replies</strong><span>{unmatchedMessages.length}</span></div>
+            {unmatchedMessages.map(message => <button type="button" className="sms-unmatched-item" key={message.id} onClick={() => { setUnmatchedSelected(message); setLeadSearch(""); setLeadSearchResults([]); setLeadSearchError("") }}>
+              <span><strong>{message.from_number || "Unknown number"}</strong><small>{message.message_body || "Media message"}</small></span><em>Match lead</em>
+            </button>)}
+          </div>}
           <div className="sms-conversation-scroll">
             {loading ? <div className="sms-list-empty">Loading conversations…</div> : visibleConversations.length === 0 ? <div className="sms-list-empty"><Inbox size={25}/><strong>No conversations yet</strong><span>Incoming and outgoing SMS messages will appear here.</span></div> :
               visibleConversations.map(item => {
@@ -295,6 +321,20 @@ export default function SMSInbox({ embedded = false } = {}) {
         </aside>
       </div>
       {leadDetailError && <div className="sms-error"><AlertCircle size={16}/>{leadDetailError}</div>}
+      {unmatchedSelected && <div className="sms-lead-modal-backdrop" role="presentation" onClick={() => setUnmatchedSelected(null)}>
+        <section className="sms-new-conversation-modal" role="dialog" aria-modal="true" aria-label="Match unmatched SMS reply" onClick={event => event.stopPropagation()}>
+          <header><div><span>UNMATCHED INBOUND SMS</span><h2>Match reply to a lead</h2><p>From {unmatchedSelected.from_number} · {formatFullTime(unmatchedSelected.received_at)}</p></div><button type="button" onClick={() => setUnmatchedSelected(null)} aria-label="Close"><X size={19}/></button></header>
+          <div className="sms-unmatched-message">{unmatchedSelected.message_body}</div>
+          <div className="sms-new-conversation-search"><Search size={17}/><input autoFocus value={leadSearch} onChange={event => searchLeads(event.target.value)} placeholder="Search lead name, phone number or postcode…"/></div>
+          <div className="sms-new-conversation-results">
+            {leadSearchLoading ? <div className="sms-list-empty">Searching leads…</div> : leadSearchError ? <div className="sms-new-error">{leadSearchError}</div> : leadSearch.trim().length < 2 ? <div className="sms-list-empty">Enter at least 2 characters to find the correct lead.</div> : leadSearchResults.length === 0 ? <div className="sms-list-empty">No matching leads found.</div> :
+              leadSearchResults.map(lead => <button type="button" key={lead.marketing_row_id} onClick={() => manuallyMatchReply(lead)} disabled={matching}>
+                <span className="sms-avatar">{initials(displayName(lead))}</span><span className="sms-new-result-main"><strong>{displayName(lead)}</strong><small>{[lead.primary_phone_number || lead.secondary_phone_number, lead.postcode, lead.lead_source].filter(Boolean).join(" · ")}</small></span><span className="sms-new-result-action">{matching ? "Matching…" : "Match"}</span>
+              </button>)}
+          </div>
+          <footer><span>The reply will be added to the selected lead’s SMS conversation.</span></footer>
+        </section>
+      </div>}
       {newConversationOpen && <div className="sms-lead-modal-backdrop" role="presentation" onClick={() => setNewConversationOpen(false)}>
         <section className="sms-new-conversation-modal" role="dialog" aria-modal="true" aria-label="Start a new SMS conversation" onClick={event => event.stopPropagation()}>
           <header><div><span>CLICKSend SMS</span><h2>New conversation</h2><p>Find a lead to start a new customer text conversation.</p></div><button type="button" onClick={() => setNewConversationOpen(false)} aria-label="Close"><X size={19}/></button></header>
