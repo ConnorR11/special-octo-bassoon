@@ -69,6 +69,9 @@ function CustomerDetail({
   const [videoUploadStatus, setVideoUploadStatus] = useState("")
   const documentFileInputs = useRef({})
   const documentUploadPromiseRef = useRef(null)
+  const videoUploadActiveRef = useRef(false)
+  const checklistAutosaveTimerRef = useRef(null)
+  const checklistSavePromiseRef = useRef(null)
   const [documentError, setDocumentError] = useState("")
   const [documentNotice, setDocumentNotice] = useState("")
   const [openingDocument, setOpeningDocument] = useState("")
@@ -651,15 +654,14 @@ function CustomerDetail({
   }, [deal?.id, deal?.appointment_row_id])
 
   useEffect(() => {
-    if (!deal?.id || !surveyAnswersLoaded) return
-    // Do not run the checklist autosave while a large survey video is
-    // uploading. The autosave updates the survey UI and can compete with the
-    // upload on mobile browsers; the pending save will run when upload ends.
-    if (uploadingCategory === "survey_video") return
-    const timer = setTimeout(async () => {
+    if (!deal?.id || !surveyAnswersLoaded || videoUploadActiveRef.current || uploadingCategory === "survey_video") return
+    if (checklistAutosaveTimerRef.current) clearTimeout(checklistAutosaveTimerRef.current)
+    checklistAutosaveTimerRef.current = setTimeout(async () => {
+      checklistAutosaveTimerRef.current = null
+      if (videoUploadActiveRef.current) return
       setSurveySaving(true)
       setDocumentError("")
-      try {
+      const savePromise = (async () => {
         const { data: userData } = await supabase.auth.getUser()
         const { error } = await supabase.from("deal_survey_answers").upsert({
           deal_id: deal.id,
@@ -668,24 +670,44 @@ function CustomerDetail({
           updated_at: new Date().toISOString(),
         }, { onConflict: "deal_id" })
         if (error) throw error
-        if (uploadingCategory !== "survey_video") setDocumentNotice("Checklist answers saved automatically.")
+      })()
+      checklistSavePromiseRef.current = savePromise
+      try {
+        await savePromise
+        if (!videoUploadActiveRef.current) setDocumentNotice("Checklist answers saved automatically.")
       } catch (error) {
-        setDocumentError(error?.message || "Unable to save checklist answers.")
+        if (!videoUploadActiveRef.current) setDocumentError(error?.message || "Unable to save checklist answers.")
       } finally {
+        if (checklistSavePromiseRef.current === savePromise) checklistSavePromiseRef.current = null
         setSurveySaving(false)
       }
     }, 700)
-    return () => clearTimeout(timer)
+    return () => {
+      if (checklistAutosaveTimerRef.current) clearTimeout(checklistAutosaveTimerRef.current)
+      checklistAutosaveTimerRef.current = null
+    }
   }, [surveyAnswers, surveyAnswersLoaded, deal?.id, uploadingCategory])
 
   async function uploadDocuments(category, fileList) {
     const files = Array.from(fileList || [])
     if (!files.length || !deal?.id) return
+    // Lock autosaving synchronously before React can schedule another
+    // checklist write. Finish any write already in flight before starting
+    // the video transfer, so the two operations never compete on mobile.
+    if (category === "survey_video") {
+      videoUploadActiveRef.current = true
+      if (checklistAutosaveTimerRef.current) clearTimeout(checklistAutosaveTimerRef.current)
+      checklistAutosaveTimerRef.current = null
+    }
     setUploadingCategory(category)
     setDocumentError("")
     setDocumentNotice("")
     let uploadedCount = 0
     try {
+      if (category === "survey_video" && checklistSavePromiseRef.current) {
+        setVideoUploadStatus("Finishing checklist save before video upload…")
+        await checklistSavePromiseRef.current
+      }
       for (const file of files) {
         if (file.size > (category === "survey_video" ? 500 : 250) * 1024 * 1024) throw new Error(`"${file.name}" exceeds the ${category === "survey_video" ? "500 MB" : "250 MB"} upload limit.`)
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-140) || "upload"
@@ -754,7 +776,12 @@ function CustomerDetail({
       console.error("Unable to upload deal documents:", err)
       setDocumentError(err?.message || "Unable to upload file. Please try again.")
       await loadDocuments()
-    } finally { setUploadingCategory(""); setVideoUploadProgress(0); setVideoUploadStatus("") }
+    } finally {
+      if (category === "survey_video") videoUploadActiveRef.current = false
+      setUploadingCategory("")
+      setVideoUploadProgress(0)
+      setVideoUploadStatus("")
+    }
   }
 
   async function uploadSurveyPhotos(files, section) {
