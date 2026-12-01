@@ -41,6 +41,7 @@ export default function SMSInbox({ embedded = false } = {}) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
   const [draft, setDraft] = useState("")
+  const [sending, setSending] = useState(false)
 
   const loadInbox = useCallback(async (quiet = false) => {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
@@ -114,6 +115,22 @@ export default function SMSInbox({ embedded = false } = {}) {
   }, [activeId, loadInbox, loadThread])
 
   useEffect(() => { if (activeId) loadThread(activeId); else setThread([]) }, [activeId, loadThread])
+
+  async function sendMessage(event) {
+    event?.preventDefault()
+    const message = draft.trim()
+    if (!activeId || !message || sending) return
+    setSending(true); setError("")
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError || !sessionData?.session?.access_token) throw new Error("Please sign in again before sending.")
+      const response = await fetch("/api/clicksend/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionData.session.access_token }, body: JSON.stringify({ marketingRowId: activeId, message }) })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || "Unable to send SMS.")
+      setDraft(""); await loadInbox(true); await loadThread(activeId)
+    } catch (err) { setError(err.message || "Unable to send SMS.") }
+    finally { setSending(false) }
+  }
 
   const conversations = useMemo(() => {
     const grouped = new Map()
@@ -195,8 +212,8 @@ export default function SMSInbox({ embedded = false } = {}) {
               }
             </div>
             <div className="sms-composer-disabled">
-              <div><MessageSquare size={17}/><span><strong>Replies not connected yet</strong><small>Connect a reply-enabled ClickSend number to send and receive SMS here.</small></span></div>
-              <div className="sms-composer-row"><input value={draft} onChange={event => setDraft(event.target.value)} disabled placeholder="Type a message…"/><button disabled title="ClickSend connection required"><Send size={16}/></button></div>
+              <div><MessageSquare size={17}/><span><strong>Send SMS via ClickSend</strong><small>Messages are sent from the Homeshield dedicated number. STOP replies suppress future marketing messages.</small></span></div>
+              <form className="sms-composer-row" onSubmit={sendMessage}><input value={draft} onChange={event => setDraft(event.target.value)} disabled={sending} maxLength={1600} placeholder="Type a message…" aria-label="SMS message"/><button type="submit" disabled={sending || !draft.trim()} title="Send SMS"><Send size={16}/></button></form>
             </div>
           </> : <div className="sms-no-selection"><MessageSquare size={36}/><strong>Select a conversation</strong><span>Choose a customer on the left to view their message history.</span></div>}
         </section>
