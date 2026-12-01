@@ -215,7 +215,7 @@ function CampaignPerformanceTable() {
         }
         return all
       }
-      const outbound = await fetchAll(supabase.from("sms_messages").select("id,marketing_row_id,campaign_id,campaign_name,direction,status,sent_at,message_cost").eq("direction","outbound").gte("sent_at",start).lt("sent_at",end).order("sent_at",{ascending:true}))
+      const outbound = await fetchAll(supabase.from("sms_messages").select("id,marketing_row_id,campaign_id,campaign_name,direction,status,sent_at,message_cost,message_parts").eq("direction","outbound").gte("sent_at",start).lt("sent_at",end).order("sent_at",{ascending:true}))
       const inbound = await fetchAll(supabase.from("sms_messages").select("marketing_row_id,direction,status,received_at,message_body").eq("direction","inbound").gte("received_at",start).lt("received_at",end).order("received_at",{ascending:true}))
       const groups = new Map()
       const ensure = (id,name) => {
