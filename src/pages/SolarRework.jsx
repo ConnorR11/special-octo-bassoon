@@ -167,7 +167,7 @@ export default function SolarRework({ onSelectAppointment, quotesOnly = false, p
     // During administrator preview, enforce the permission level of the
     // impersonated user. Otherwise use the signed-in user's own profile.
     if (previewUser) {
-      setStandalonePermissionLevel(previewUser.id === "bf28bf29-564a-486c-ac79-6bc1bd395606" ? 4 : (Number(previewUser.permission_level) || 0))
+      setStandalonePermissionLevel(["bf28bf29-564a-486c-ac79-6bc1bd395606", "7fbf98be-2d2d-404a-831d-dcecff74355a"].includes(previewUser.id) ? 4 : (Number(previewUser.permission_level) || 0))
       return () => { cancelled = true }
     }
     if (!supabase) {
@@ -187,7 +187,7 @@ export default function SolarRework({ onSelectAppointment, quotesOnly = false, p
         if (!cancelled) setStandalonePermissionLevel(0)
         return
       }
-      if (!cancelled) setStandalonePermissionLevel(profile?.id === "bf28bf29-564a-486c-ac79-6bc1bd395606" ? 4 : (Number(profile?.permission_level) || 0))
+      if (!cancelled) setStandalonePermissionLevel(["bf28bf29-564a-486c-ac79-6bc1bd395606", "7fbf98be-2d2d-404a-831d-dcecff74355a"].includes(profile?.id) ? 4 : (Number(profile?.permission_level) || 0))
     })()
     return () => { cancelled = true }
   }, [quotesOnly, previewUser?.id, previewUser?.permission_level])
