@@ -169,6 +169,64 @@ function AudienceTab() {
   </section>
 }
 
+
+function CampaignsTab() {
+  const [campaigns,setCampaigns]=useState([])
+  const [audiences,setAudiences]=useState([])
+  const [loading,setLoading]=useState(true)
+  const [saving,setSaving]=useState(false)
+  const [error,setError]=useState("")
+  const [editing,setEditing]=useState(null)
+  const [draft,setDraft]=useState("")
+  async function load(){
+    setLoading(true);setError("")
+    const [campaignResult,audienceResult]=await Promise.all([
+      supabase.from("sms_campaigns").select("*").order("created_at",{ascending:false}),
+      supabase.from("marketing_audiences").select("id,name")
+    ])
+    if(campaignResult.error) setError(campaignResult.error.message)
+    else setCampaigns(campaignResult.data||[])
+    if(audienceResult.error) setError(audienceResult.error.message)
+    else setAudiences(audienceResult.data||[])
+    setLoading(false)
+  }
+  useEffect(()=>{load()},[])
+  async function save(){
+    if(!editing || !draft.trim() || saving)return
+    setSaving(true);setError("")
+    const {error}=await supabase.from("sms_campaigns").update({message_template:draft.trim(),updated_at:new Date().toISOString()}).eq("id",editing.id)
+    if(error)setError(error.message)
+    else {setEditing(null);await load()}
+    setSaving(false)
+  }
+  const campaignAudience = id => audiences.find(a=>a.id===id)?.name || "Audience not found"
+  const smsParts = text => {
+    const gsm = /^[\x00-\x7F]*$/.test(text)
+    const limit = gsm ? 160 : 70
+    const concatLimit = gsm ? 153 : 67
+    return text.length <= limit ? 1 : Math.ceil(text.length/concatLimit)
+  }
+  return <section style={{background:"#fff",border:"1px solid #e2e8f0",borderRadius:12,padding:20}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:16}}>
+      <div><h2 style={{margin:0,fontSize:20}}>SMS campaigns</h2><p style={{margin:"6px 0 0",fontSize:13,color:"#64748b"}}>Saved campaign drafts and their linked audiences.</p></div>
+      <button onClick={load} disabled={loading} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"9px 12px",background:"#fff",fontWeight:700,cursor:"pointer"}}><RefreshCw size={14} style={{verticalAlign:"middle",marginRight:6}}/>Refresh</button>
+    </div>
+    {error&&<div style={{padding:12,background:"#fef2f2",color:"#991b1b",borderRadius:8,marginBottom:12}}>{error}</div>}
+    {loading?<p style={{color:"#64748b"}}>Loading campaigns…</p>:campaigns.length===0?<p style={{color:"#64748b"}}>No SMS campaigns have been created yet.</p>:campaigns.map(c=><article key={c.id} style={{border:"1px solid #dbe3ed",borderRadius:12,padding:16,marginBottom:12}}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"start"}}>
+        <div><div style={{fontSize:17,fontWeight:800}}>{c.name}</div><div style={{fontSize:12,color:"#64748b",marginTop:4}}>Audience: {campaignAudience(c.audience_id)}</div></div>
+        <span style={{fontSize:11,fontWeight:800,textTransform:"uppercase",background:"#f1f5f9",borderRadius:20,padding:"6px 10px",color:"#334155"}}>{c.status}</span>
+      </div>
+      <div style={{marginTop:14,background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:9,padding:13,fontSize:13,lineHeight:1.6,whiteSpace:"pre-wrap"}}>{c.message_template}</div>
+      <div style={{display:"flex",gap:18,flexWrap:"wrap",fontSize:11,color:"#64748b",marginTop:10}}><span>{c.message_template.length} characters</span><span>Estimated SMS parts: {smsParts(c.message_template)}</span><span>Created: {new Date(c.created_at).toLocaleDateString("en-GB")}</span></div>
+      {editing?.id===c.id?<div style={{marginTop:12}}>
+        <textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={5} maxLength={1600} style={{width:"100%",boxSizing:"border-box",border:"1px solid #cbd5e1",borderRadius:8,padding:11,font:"inherit",fontSize:13}}/>
+        <div style={{display:"flex",gap:8,marginTop:9}}><button onClick={save} disabled={saving||!draft.trim()} style={{border:0,borderRadius:8,padding:"9px 13px",background:"#12345a",color:"#fff",fontWeight:700}}>{saving?"Saving…":"Save template"}</button><button onClick={()=>setEditing(null)} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"9px 13px",background:"#fff"}}>Cancel</button></div>
+      </div>:<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginTop:12}}><button onClick={()=>{setEditing(c);setDraft(c.message_template)}} style={{border:"1px solid #cbd5e1",borderRadius:8,padding:"8px 12px",background:"#fff",fontWeight:700}}>Edit message</button><span style={{fontSize:11,color:"#64748b"}}>Draft only · No messages have been sent</span></div>}
+    </article>)}
+  </section>
+}
+
 export default function MarketingAudiences() {
   const [activeTab, setActiveTab] = useState("inbox")
   const tabs = [
@@ -184,7 +242,7 @@ export default function MarketingAudiences() {
         return <button key={id} type="button" role="tab" aria-selected={active} onClick={() => setActiveTab(id)} title={description} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9, flex: "1 0 150px", minHeight: 44, padding: "10px 16px", border: active ? "1px solid #c6d6e8" : "1px solid transparent", borderRadius: 9, background: active ? "#fff" : "transparent", color: active ? "#173b69" : "#60748d", boxShadow: active ? "0 2px 5px rgba(23,59,105,.09)" : "none", fontSize: 12, fontWeight: active ? 800 : 650, cursor: "pointer", whiteSpace: "nowrap" }}><Icon size={16}/>{label}</button>
       })}
     </nav>
-    {activeTab === "audiences" ? <AudienceTab/> : activeTab === "inbox" ? <SMSInbox embedded/> : <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20, minHeight: 180 }}><h2 style={{ margin: 0, fontSize: 18 }}>SMS campaigns</h2><p style={{ margin: "7px 0 0", color: "#64748b", fontSize: 13 }}>No campaigns have been created yet.</p></section>}
+    {activeTab === "audiences" ? <AudienceTab/> : activeTab === "inbox" ? <SMSInbox embedded/> : <CampaignsTab/>}
     <style>{'@media(max-width:700px){.email-campaigns-workspace select{min-width:0!important;max-width:55vw!important}}'}</style>
   </section>
 }
