@@ -191,6 +191,82 @@ function AudienceTab() {
 }
 
 
+function CampaignPerformanceTable() {
+  const today = new Date()
+  const toIsoDate = d => d.toISOString().slice(0,10)
+  const [fromDate,setFromDate] = useState(toIsoDate(new Date(today.getTime()-29*86400000)))
+  const [toDate,setToDate] = useState(toIsoDate(today))
+  const [rows,setRows] = useState([])
+  const [loading,setLoading] = useState(false)
+  const [error,setError] = useState("")
+  async function load() {
+    if (!fromDate || !toDate || fromDate > toDate) { setError("Choose a valid date range."); return }
+    setLoading(true); setError("")
+    try {
+      const start = new Date(fromDate+"T00:00:00").toISOString()
+      const end = new Date(new Date(toDate+"T00:00:00").getTime()+86400000).toISOString()
+      const fetchAll = async (query) => {
+        const all=[]
+        for(let offset=0;;offset+=1000) {
+          const {data,error}=await query.range(offset,offset+999)
+          if(error) throw error
+          all.push(...(data||[]))
+          if(!data || data.length<1000) break
+        }
+        return all
+      }
+      const outbound = await fetchAll(supabase.from("sms_messages").select("id,marketing_row_id,campaign_id,campaign_name,direction,status,sent_at,message_cost").eq("direction","outbound").gte("sent_at",start).lt("sent_at",end).order("sent_at",{ascending:true}))
+      const inbound = await fetchAll(supabase.from("sms_messages").select("marketing_row_id,direction,status,received_at,message_body").eq("direction","inbound").gte("received_at",start).lt("received_at",end).order("received_at",{ascending:true}))
+      const groups = new Map()
+      const ensure = (id,name) => {
+        const key=id||("legacy:"+name)
+        if(!groups.has(key)) groups.set(key,{id:key,name:name||"Unassigned / historical",sent:0,cost:0,optOuts:0,replies:0})
+        return groups.get(key)
+      }
+      outbound.forEach(m=>{
+        const g=ensure(m.campaign_id,m.campaign_name)
+        if(m.status==="sent") { g.sent+=Number(m.message_parts||1); g.cost+=Number(m.message_cost||0) }
+      })
+      const sentByLead = new Map()
+      outbound.filter(m=>m.status==="sent" && m.marketing_row_id).forEach(m=>{
+        const list=sentByLead.get(m.marketing_row_id)||[]
+        list.push(m); sentByLead.set(m.marketing_row_id,list)
+      })
+      const stopPattern=/^(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT)$/i
+      inbound.forEach(reply=>{
+        if(!reply.marketing_row_id) return
+        const prior=(sentByLead.get(reply.marketing_row_id)||[]).filter(m=>new Date(m.sent_at).getTime()<=new Date(reply.received_at).getTime())
+        const latest=prior[prior.length-1]
+        if(!latest) return
+        const g=ensure(latest.campaign_id,latest.campaign_name)
+        if(stopPattern.test(String(reply.message_body||"").trim())) g.optOuts+=1
+        else g.replies+=1
+      })
+      setRows([...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)))
+    } catch(e) { setError(e.message||"Unable to load campaign performance.") }
+    finally { setLoading(false) }
+  }
+  useEffect(()=>{load()},[])
+  const money=n=>"£"+Number(n||0).toFixed(2)
+  return <div style={{marginTop:22,borderTop:"1px solid #e2e8f0",paddingTop:18}}>
+    <h3 style={{margin:"0 0 6px"}}>Campaign performance</h3>
+    <p style={{fontSize:12,color:"#64748b",margin:"0 0 12px"}}>SMS activity, ClickSend spend, opt-outs and replies attributed to the most recent campaign message sent to each customer.</p>
+    <div style={{display:"flex",gap:10,alignItems:"end",flexWrap:"wrap",marginBottom:14}}>
+      <label style={{display:"grid",gap:4,fontSize:12,fontWeight:700}}>From<input type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)}/></label>
+      <label style={{display:"grid",gap:4,fontSize:12,fontWeight:700}}>To<input type="date" value={toDate} onChange={e=>setToDate(e.target.value)}/></label>
+      <button onClick={load} disabled={loading}>{loading?"Loading…":"Apply date range"}</button>
+    </div>
+    {error&&<div style={{padding:10,background:"#fef2f2",color:"#991b1b",borderRadius:8,marginBottom:10}}>{error}</div>}
+    <div style={{overflowX:"auto"}}>
+      <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:680}}>
+        <thead><tr>{["Campaign","Texts sent","Spend","Opt-outs","Replies (excluding opt-outs)"].map(h=><th key={h} style={{textAlign:"left",padding:10,borderBottom:"1px solid #e2e8f0",color:"#64748b"}}>{h}</th>)}</tr></thead>
+        <tbody>{loading?<tr><td colSpan={5} style={{padding:14}}>Loading campaign performance…</td></tr>:rows.length===0?<tr><td colSpan={5} style={{padding:14,color:"#64748b"}}>No campaign activity in this date range.</td></tr>:rows.map(r=><tr key={r.id}><td style={{padding:10,borderBottom:"1px solid #f1f5f9",fontWeight:650}}>{r.name}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{r.sent.toLocaleString("en-GB")}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{money(r.cost)}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{r.optOuts.toLocaleString("en-GB")}</td><td style={{padding:10,borderBottom:"1px solid #f1f5f9"}}>{r.replies.toLocaleString("en-GB")}</td></tr>)}</tbody>
+        {rows.length>0&&<tfoot><tr><td style={{padding:10,fontWeight:800}}>Total</td><td style={{padding:10,fontWeight:800}}>{rows.reduce((s,r)=>s+r.sent,0).toLocaleString("en-GB")}</td><td style={{padding:10,fontWeight:800}}>{money(rows.reduce((s,r)=>s+r.cost,0))}</td><td style={{padding:10,fontWeight:800}}>{rows.reduce((s,r)=>s+r.optOuts,0).toLocaleString("en-GB")}</td><td style={{padding:10,fontWeight:800}}>{rows.reduce((s,r)=>s+r.replies,0).toLocaleString("en-GB")}</td></tr></tfoot>}
+      </table>
+    </div>
+  </div>
+}
+
 function CampaignsTab() {
   const [campaigns,setCampaigns]=useState([]),[audiences,setAudiences]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("")
   const [campaignId,setCampaignId]=useState(""),[audienceId,setAudienceId]=useState(""),[quantity,setQuantity]=useState("50"),[leads,setLeads]=useState([]),[previewLoading,setPreviewLoading]=useState(false),[sending,setSending]=useState(false),[confirm,setConfirm]=useState(false),[progress,setProgress]=useState(null),[result,setResult]=useState(null)
@@ -267,7 +343,7 @@ function CampaignsTab() {
       {result&&<div style={{padding:12,background:"#f0fdf4",borderRadius:8}}><strong>Batch complete</strong><p>Sent: {result.sent} · Failed: {result.failed}</p>{result.failures.length>0&&<details><summary>Failed messages</summary><ul>{result.failures.map((x,i)=><li key={i}>{x}</li>)}</ul></details>}</div>}
       {!confirm?<button disabled={sending||previewLoading||!campaign||!count||!campaign.message_template?.trim()} onClick={()=>setConfirm(true)}>Send {count} SMS</button>:<div style={{padding:14,background:"#fffbeb",borderRadius:9}}><strong>Confirm sending {count} messages?</strong><p>Campaign: {campaign?.name}. Audience: {audience?.name}. Real SMS messages will be sent and ClickSend charges will apply.</p><button disabled={sending} onClick={send}>Confirm and send</button> <button onClick={()=>setConfirm(false)} disabled={sending}>Cancel</button></div>}
     </>}
-    <div style={{borderTop:"1px solid #e2e8f0",marginTop:22,paddingTop:18}}><h3>Saved campaign templates</h3>{campaigns.map(c=><article key={c.id} style={{border:"1px solid #dbe3ed",borderRadius:10,padding:14,marginBottom:10}}><strong>{c.name}</strong><div style={{fontSize:11,color:"#64748b"}}>Linked audience: {audiences.find(x=>x.id===c.audience_id)?.name||"Not found"} · Status: {c.status}</div>{editing?.id===c.id?<><textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={4}/><button onClick={()=>save(c)} disabled={!draft.trim()}>Save template</button><button onClick={()=>setEditing(null)}>Cancel</button></>:<button onClick={()=>{setEditing(c);setDraft(c.message_template)}}>Edit message</button>}</article>)}</div>
+    <CampaignPerformanceTable/>\n    <div style={{borderTop:"1px solid #e2e8f0",marginTop:22,paddingTop:18}}><h3>Saved campaign templates</h3>{campaigns.map(c=><article key={c.id} style={{border:"1px solid #dbe3ed",borderRadius:10,padding:14,marginBottom:10}}><strong>{c.name}</strong><div style={{fontSize:11,color:"#64748b"}}>Linked audience: {audiences.find(x=>x.id===c.audience_id)?.name||"Not found"} · Status: {c.status}</div>{editing?.id===c.id?<><textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={4}/><button onClick={()=>save(c)} disabled={!draft.trim()}>Save template</button><button onClick={()=>setEditing(null)}>Cancel</button></>:<button onClick={()=>{setEditing(c);setDraft(c.message_template)}}>Edit message</button>}</article>)}</div>
   </section>
 }
 export default function MarketingAudiences() {
