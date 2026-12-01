@@ -5,6 +5,11 @@ import SMSInbox from "./SMSInbox"
 import DigitalPageHeader from "../components/DigitalPageHeader"
 
 const PAGE_SIZE = 50
+const isValidUkMobile = value => {
+  const digits = String(value || "").replace(/[^0-9]/g, "")
+  const national = digits.startsWith("0044") ? "0" + digits.slice(4) : digits.startsWith("44") ? "0" + digits.slice(2) : digits
+  return /^07\d{9}$/.test(national)
+}
 const normalisePhone = value => {
   const digits = String(value || "").replace(/\\D/g, "")
   if (digits.startsWith("0044")) return "0" + digits.slice(4)
@@ -193,11 +198,11 @@ function CampaignsTab() {
         const {data,error}=await supabase.from("leads").select("marketing_row_id,first_name,last_name,postcode,primary_phone_number,secondary_phone_number,received_date_time,last_called_at,last_time_called,last_sms_sent_at,sms_marketing_opt_out,hotkey_status,lead_type,disposition").eq("lead_type","Solar").eq("disposition","No Contact").or('hotkey_status.is.null,hotkey_status.not.in.("Return Accepted","Return Open")').range(from,from+999)
         if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break
       }
-      const inactive=rows.filter(l=>{const c=l.last_called_at||l.last_time_called,ct=c?new Date(c).getTime():0,st=l.last_sms_sent_at?new Date(l.last_sms_sent_at).getTime():0;return (!ct||ct<cutoff)&&(!st||st<cutoff)&&l.sms_marketing_opt_out!==true})
+      const receivedCutoff=new Date();receivedCutoff.setFullYear(receivedCutoff.getFullYear()-2);const inactive=rows.filter(l=>{const c=l.last_called_at||l.last_time_called,ct=c?new Date(c).getTime():0,st=l.last_sms_sent_at?new Date(l.last_sms_sent_at).getTime():0,received=l.received_date_time?new Date(l.received_date_time).getTime():0;return (!ct||ct<cutoff)&&(!st||st<cutoff)&&l.sms_marketing_opt_out!==true&&received>=receivedCutoff.getTime()&&(isValidUkMobile(l.primary_phone_number)||isValidUkMobile(l.secondary_phone_number))})
       const ids=[...new Set(inactive.map(l=>l.marketing_row_id).filter(Boolean))],booked=new Set()
       for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("appointments").select("marketing_row_id").in("marketing_row_id",ids.slice(i,i+500)).not("appointment_date","is",null);if(error)throw error;(data||[]).forEach(x=>booked.add(x.marketing_row_id))}
       const unique=new Map()
-      inactive.forEach(l=>{if(l.marketing_row_id&&booked.has(l.marketing_row_id))return;const phone=normalisePhone(l.primary_phone_number)||normalisePhone(l.secondary_phone_number);if(!phone)return;const n=[l.first_name,l.last_name].filter(Boolean).join(" ").toLowerCase(),p=String(l.postcode||"").replace(/\s+/g,"").toLowerCase(),key=n?[n,p,phone].join("|"):l.marketing_row_id;if(!unique.has(key))unique.set(key,l)})
+      inactive.forEach(l=>{if(l.marketing_row_id&&booked.has(l.marketing_row_id))return;const phone=isValidUkMobile(l.primary_phone_number)?normalisePhone(l.primary_phone_number):normalisePhone(l.secondary_phone_number);if(!phone)return;const n=[l.first_name,l.last_name].filter(Boolean).join(" ").toLowerCase(),p=String(l.postcode||"").replace(/\s+/g,"").toLowerCase(),key=n?[n,p,phone].join("|"):l.marketing_row_id;if(!unique.has(key))unique.set(key,l)})
       setLeads([...unique.values()].sort((x,y)=>receivedTime(y)-receivedTime(x)))
     }catch(e){setError(e.message||"Unable to load recipients.")}finally{setPreviewLoading(false)}
   }
@@ -236,7 +241,7 @@ function CampaignsTab() {
         <label style={{display:"grid",gap:6,fontSize:12,fontWeight:700}}>Number of recipients<input type="number" min="1" max="500" value={quantity} onChange={e=>setQuantity(e.target.value)}/><small>Maximum 500 per batch.</small></label>
       </div>
       {campaign&&<div style={{marginTop:14,padding:13,background:"#f8fafc",borderRadius:9}}><strong>Message preview</strong><p style={{whiteSpace:"pre-wrap",fontSize:13}}>{campaign.message_template}</p><small>{campaign.message_template.length} characters · {parts(campaign.message_template)} SMS part(s) per recipient</small></div>}
-      <div style={{display:"flex",gap:14,flexWrap:"wrap",margin:"14px 0"}}><div><small>Eligible recipients</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":leads.length}</div></div><div><small>Selected batch</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":count}</div></div><small>Excludes opt-outs, booked appointments, leads called or texted in the last 28 days, Return Accepted / Return Open and leads without a valid phone number. Successfully sent leads are removed from this audience automatically.</small></div>
+      <div style={{display:"flex",gap:14,flexWrap:"wrap",margin:"14px 0"}}><div><small>Eligible recipients</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":leads.length}</div></div><div><small>Selected batch</small><div style={{fontSize:22,fontWeight:800}}>{previewLoading?"…":count}</div></div><small>Excludes leads received more than 2 years ago, records without a valid UK mobile, opt-outs, booked appointments, leads called or texted in the last 28 days, and Return Accepted / Return Open. Successfully sent leads are removed automatically.</small></div>
       {progress&&<p>Sending: {progress.done} of {progress.total}</p>}
       {result&&<div style={{padding:12,background:"#f0fdf4",borderRadius:8}}><strong>Batch complete</strong><p>Sent: {result.sent} · Failed: {result.failed}</p>{result.failures.length>0&&<details><summary>Failed messages</summary><ul>{result.failures.map((x,i)=><li key={i}>{x}</li>)}</ul></details>}</div>}
       {!confirm?<button disabled={sending||previewLoading||!campaign||!count||!campaign.message_template?.trim()} onClick={()=>setConfirm(true)}>Send {count} SMS</button>:<div style={{padding:14,background:"#fffbeb",borderRadius:9}}><strong>Confirm sending {count} messages?</strong><p>Campaign: {campaign?.name}. Audience: {audience?.name}. Real SMS messages will be sent and ClickSend charges will apply.</p><button disabled={sending} onClick={send}>Confirm and send</button> <button onClick={()=>setConfirm(false)} disabled={sending}>Cancel</button></div>}
