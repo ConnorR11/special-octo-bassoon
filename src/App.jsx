@@ -123,7 +123,7 @@ function App() {
   const effectiveUserEmail = previewUser?.email ?? session?.user?.email ?? ""
   const effectiveUserName = String((previewUser || profile)?.full_name || (previewUser || profile)?.display_name || "").trim().toLowerCase()
   const effectiveProfileId = (previewUser || profile)?.id || null
-  const canAccessQuotesToWork = Number(effectivePermissionLevel) >= 4 || effectiveProfileId === "bf28bf29-564a-486c-ac79-6bc1bd395606"
+  const canAccessQuotesToWork = Number(effectivePermissionLevel) >= 4 || ["bf28bf29-564a-486c-ac79-6bc1bd395606", "7fbf98be-2d2d-404a-831d-dcecff74355a"].includes(effectiveProfileId)
   const effectiveDepartment = String((previewUser || profile)?.department || "").trim().toLowerCase()
   const canSeeInstallationsFolder = ![1, 2].includes(Number(effectivePermissionLevel)) || ["installation", "installations"].includes(effectiveDepartment)
 
