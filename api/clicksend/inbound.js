@@ -31,9 +31,6 @@ export default async function handler(req, res) {
     }
     console.info("ClickSend inbound SMS received.", { hasMessageId: Boolean(data.message_id), hasTimestamp: Boolean(data.timestamp_send || data.timestamp) })
     const stop = /^(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT)$/i.test(body)
-    if (stop) {
-      await db("/rest/v1/sms_marketing_suppressions", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ phone_number: from, reason: body.toUpperCase(), source: "clicksend" }) })
-    }
     // Prefer the lead attached to the most recent outbound SMS to this number.
     // This avoids ambiguity where the same phone is duplicated across imported lead rows.
     const outboundResponse = await db("/rest/v1/sms_messages?direction=eq.outbound&to_number=eq." + encodeURIComponent(from) + "&select=marketing_row_id&order=created_at.desc&limit=1")
@@ -48,6 +45,14 @@ export default async function handler(req, res) {
       if (!leadResponse.ok) throw new Error("Unable to match inbound SMS to a CRM lead.")
       const leads = await leadResponse.json()
       lead = leads?.length === 1 ? leads[0] : null
+    }
+    if (stop) {
+      const optOutUpdate = await db("/rest/v1/leads?or=(" + encodeURIComponent("primary_phone_number.eq." + from + ",secondary_phone_number.eq." + from) + ")", {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ sms_marketing_opt_out: true, sms_opted_out_at: new Date().toISOString(), sms_opt_out_reason: body.toUpperCase() }),
+      })
+      if (!optOutUpdate.ok) throw new Error("Unable to mark the lead as opted out of SMS marketing.")
     }
     const timestamp = Number(data.timestamp_send || data.timestamp)
     const receivedAt = Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000).toISOString() : new Date().toISOString()
