@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, MessageSquare, RefreshCw, UserRound, Phone, Mail, MapPin, Clock3, CheckCheck, Check, AlertCircle, Send, Inbox, ArrowLeft } from "lucide-react"
+import { Search, MessageSquare, RefreshCw, UserRound, Phone, Mail, MapPin, Clock3, CheckCheck, Check, AlertCircle, Send, Inbox, ArrowLeft, ExternalLink, X } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import "./SMSInbox.css"
 
@@ -42,6 +42,9 @@ export default function SMSInbox({ embedded = false } = {}) {
   const [error, setError] = useState("")
   const [draft, setDraft] = useState("")
   const [sending, setSending] = useState(false)
+  const [leadDetail, setLeadDetail] = useState(null)
+  const [leadDetailLoading, setLeadDetailLoading] = useState(false)
+  const [leadDetailError, setLeadDetailError] = useState("")
 
   const loadInbox = useCallback(async (quiet = false) => {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
@@ -115,6 +118,28 @@ export default function SMSInbox({ embedded = false } = {}) {
   }, [activeId, loadInbox, loadThread])
 
   useEffect(() => { if (activeId) loadThread(activeId); else setThread([]) }, [activeId, loadThread])
+
+  async function openLeadDetail() {
+    if (!activeId || leadDetailLoading) return
+    setLeadDetailLoading(true)
+    setLeadDetailError("")
+    try {
+      const { data, error: detailError } = await supabase.from("leads").select("*").eq("marketing_row_id", activeId).maybeSingle()
+      if (detailError) throw detailError
+      if (!data) throw new Error("The linked lead could not be found.")
+      setLeadDetail(data)
+    } catch (err) {
+      setLeadDetailError(err?.message || "Unable to load the lead record.")
+    } finally {
+      setLeadDetailLoading(false)
+    }
+  }
+
+  function formatLeadValue(value) {
+    if (value === null || value === undefined || value === "") return "—"
+    if (typeof value === "object") return JSON.stringify(value, null, 2)
+    return String(value)
+  }
 
   async function sendMessage(event) {
     event?.preventDefault()
@@ -203,6 +228,7 @@ export default function SMSInbox({ embedded = false } = {}) {
               <div className="sms-avatar">{initials(customerName)}</div>
               <div className="sms-thread-heading"><strong>{customerName}</strong><span>{activeLead.primary_phone_number || activeLead.secondary_phone_number || "No phone number on lead"}</span></div>
               <div className="sms-thread-count">{activeConversation?.count || thread.length} messages</div>
+              <button type="button" className="sms-open-lead" onClick={openLeadDetail} disabled={leadDetailLoading}>{leadDetailLoading ? "Loading…" : <><ExternalLink size={13}/> Open lead</>}</button>
             </div>
             <div className="sms-thread-history">
               {threadLoading ? <div className="sms-list-empty">Loading message history…</div> : thread.length === 0 ? <div className="sms-list-empty">No messages in this conversation.</div> :
@@ -227,10 +253,32 @@ export default function SMSInbox({ embedded = false } = {}) {
               <div><UserRound size={15}/><span><small>Disposition</small><strong>{activeLead.disposition || "Not recorded"}</strong></span></div>
               <div><Clock3 size={15}/><span><small>Hotkey status</small><strong>{activeLead.hotkey_status || "Not recorded"}</strong></span></div>
             </div>
+            <button type="button" className="sms-customer-open-lead" onClick={openLeadDetail} disabled={leadDetailLoading}>{leadDetailLoading ? "Loading lead…" : <><ExternalLink size={14}/> Open full lead record</>}</button>
             <div className="sms-customer-footer"><span>Lead reference</span><code>{activeId}</code></div>
           </> : <div className="sms-customer-empty">Customer details appear here.</div>}
         </aside>
       </div>
+      {leadDetailError && <div className="sms-error"><AlertCircle size={16}/>{leadDetailError}</div>}
+      {leadDetail && <div className="sms-lead-modal-backdrop" role="presentation" onClick={() => setLeadDetail(null)}>
+        <section className="sms-lead-modal" role="dialog" aria-modal="true" aria-label="Lead details" onClick={event => event.stopPropagation()}>
+          <header className="sms-lead-modal-header">
+            <div><span>HOMESHIELD CRM LEAD</span><h2>{displayName(leadDetail)}</h2><small>{leadDetail.postcode || "Postcode not recorded"} · {leadDetail.lead_source || "Source not recorded"}</small></div>
+            <button type="button" onClick={() => setLeadDetail(null)} aria-label="Close lead details"><X size={19}/></button>
+          </header>
+          <div className="sms-lead-modal-body">
+            <div className="sms-lead-summary">
+              <div><Phone size={15}/><span><small>Primary phone</small><strong>{leadDetail.primary_phone_number || "Not recorded"}</strong></span></div>
+              <div><Mail size={15}/><span><small>Email</small><strong>{leadDetail.email || "Not recorded"}</strong></span></div>
+              <div><MapPin size={15}/><span><small>Address</small><strong>{[leadDetail.address, leadDetail.postcode].filter(Boolean).join(", ") || "Not recorded"}</strong></span></div>
+            </div>
+            <h3>Full lead record</h3>
+            <div className="sms-lead-fields">
+              {Object.entries(leadDetail).filter(([key]) => key !== "id").map(([key, value]) => <div className="sms-lead-field" key={key}><span>{key.replace(/_/g, " ")}</span><pre>{formatLeadValue(value)}</pre></div>)}
+            </div>
+          </div>
+          <footer className="sms-lead-modal-footer"><span>Lead reference: {leadDetail.marketing_row_id || activeId}</span><button type="button" onClick={() => setLeadDetail(null)}>Back to SMS conversation</button></footer>
+        </section>
+      </div>}
     </section>
   )
 }
