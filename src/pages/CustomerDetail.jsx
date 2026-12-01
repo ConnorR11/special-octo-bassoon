@@ -68,6 +68,7 @@ function CustomerDetail({
   const [videoUploadProgress, setVideoUploadProgress] = useState(0)
   const [videoUploadStatus, setVideoUploadStatus] = useState("")
   const documentFileInputs = useRef({})
+  const documentUploadPromiseRef = useRef(null)
   const [documentError, setDocumentError] = useState("")
   const [documentNotice, setDocumentNotice] = useState("")
   const [openingDocument, setOpeningDocument] = useState("")
@@ -965,6 +966,14 @@ function CustomerDetail({
     : null
 
   async function handleSave() {
+    // Saving the deal calls onUpdated, which can refresh the parent view.
+    // Wait for an in-flight document upload (including metadata/Pipedrive sync)
+    // so that the page cannot be refreshed while a survey video is uploading.
+    if (documentUploadPromiseRef.current) {
+      setMessage("Please wait — the survey video is finishing its upload before changes are saved.")
+      await documentUploadPromiseRef.current
+      documentUploadPromiseRef.current = null
+    }
     setSaving(true)
     setMessage("")
 
@@ -1073,7 +1082,7 @@ function CustomerDetail({
           <button
             type="button"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || Boolean(uploadingCategory)}
             style={{
               display: "flex",
               alignItems: "center",
@@ -1085,12 +1094,12 @@ function CustomerDetail({
               color: "#fff",
               fontSize: "11px",
               fontWeight: 600,
-              cursor: saving ? "default" : "pointer",
-              opacity: saving ? 0.6 : 1,
+              cursor: saving || uploadingCategory ? "wait" : "pointer",
+              opacity: saving || uploadingCategory ? 0.6 : 1,
             }}
           >
             <Save size={15} />
-            {saving ? "Saving..." : "Save changes"}
+            {saving ? "Saving..." : uploadingCategory === "survey_video" ? "Waiting for video…" : uploadingCategory ? "Waiting for upload…" : "Save changes"}
           </button>
         </div>
       </div>
@@ -1501,7 +1510,7 @@ function CustomerDetail({
                   <div style={{ flex: "0 0 auto", display: "inline-flex", alignItems: "center", gap: 7 }}>
                     <label style={{ position: "relative", overflow: "hidden", border: 0, display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 11px", borderRadius: 7, background: busy ? "#e2e8f0" : "#002d49", color: busy ? "#64748b" : "#fff", fontSize: 10, fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? .7 : 1, pointerEvents: busy ? "none" : "auto", WebkitTapHighlightColor: "transparent" }}>
                       {busy ? <LoaderCircle size={14} /> : <FileUp size={14} />}{busy ? "Uploading…" : "Upload"}
-                      <input ref={element => { documentFileInputs.current[category.key] = element }} type="file" accept={category.accept} multiple={category.multiple} disabled={Boolean(uploadingCategory)} onClick={event => event.stopPropagation()} onChange={event => { event.stopPropagation(); const selectedFiles = event.target.files; void uploadDocuments(category.key, selectedFiles); event.target.value = "" }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }} />
+                      <input ref={element => { documentFileInputs.current[category.key] = element }} type="file" accept={category.accept} multiple={category.multiple} disabled={Boolean(uploadingCategory)} onClick={event => event.stopPropagation()} onChange={event => { event.stopPropagation(); const selectedFiles = event.target.files; const task = uploadDocuments(category.key, selectedFiles); documentUploadPromiseRef.current = task; task.finally(() => { if (documentUploadPromiseRef.current === task) documentUploadPromiseRef.current = null }); event.target.value = "" }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }} />
                     </label>
                   </div>
                 )}
