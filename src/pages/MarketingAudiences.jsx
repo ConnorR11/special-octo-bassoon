@@ -224,7 +224,7 @@ function CampaignsTab() {
       if(error||!token)throw Error("Please sign in again before sending.")
       let sent=0,failed=0;const failures=[];setProgress({done:0,total:count})
       for(const lead of leads.slice(0,count)){
-        try{const r=await fetch("/api/clicksend/send",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({marketingRowId:lead.marketing_row_id,message:campaign.message_template})}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Send failed");sent++}
+        try{const r=await fetch("/api/clicksend/send",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({marketingRowId:lead.marketing_row_id,message:campaign.message_template,campaignId:campaign.id,audienceId:audience.id})}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Send failed");sent++}
         catch(e){failed++;failures.push(([lead.first_name,lead.last_name].filter(Boolean).join(" ")||lead.marketing_row_id)+": "+e.message)}
         setProgress({done:sent+failed,total:count})
       }
