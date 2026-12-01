@@ -49,13 +49,12 @@ export default async function handler(req, res) {
       const leads = await leadResponse.json()
       lead = leads?.length === 1 ? leads[0] : null
     }
-    if (lead?.marketing_row_id) {
-      const timestamp = Number(data.timestamp_send || data.timestamp)
-      const receivedAt = Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000).toISOString() : new Date().toISOString()
-      await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ marketing_row_id: lead.marketing_row_id, direction: "inbound", provider: "clicksend", provider_message_id: data.message_id || null, from_number: from, to_number: to, message_body: body, status: "received", received_at: receivedAt, provider_payload: data }) })
-    }
+    const timestamp = Number(data.timestamp_send || data.timestamp)
+    const receivedAt = Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000).toISOString() : new Date().toISOString()
+    const saveResponse = await db("/rest/v1/sms_messages", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ marketing_row_id: lead?.marketing_row_id || null, direction: "inbound", provider: "clicksend", provider_message_id: data.message_id || null, from_number: from, to_number: to, message_body: body, status: "received", received_at: receivedAt, provider_payload: data }) })
+    if (!saveResponse.ok) throw new Error("Unable to save inbound SMS.")
     console.info("ClickSend inbound SMS processed.", { matched: Boolean(lead), optedOut: stop })
-    return json(res, 200, { success: true, matched: Boolean(lead), optedOut: stop })
+    return json(res, 200, { success: true, matched: Boolean(lead), unmatched: !lead, optedOut: stop })
   } catch (error) {
     console.error("ClickSend inbound error:", error)
     return json(res, 500, { error: error.message || "Unable to process inbound SMS." })
