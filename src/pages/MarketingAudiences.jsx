@@ -53,7 +53,7 @@ function AudienceTab() {
       const candidates = []
       for (let from=0; ; from+=1000) {
         const {data,error} = await supabase.from("leads")
-          .select("marketing_row_id,first_name,last_name,postcode,primary_phone_number,secondary_phone_number,lead_source,received_date_time,last_called_at,last_time_called,last_sms_sent_at,disposition,lead_type,hotkey_status")
+          .select("marketing_row_id,first_name,last_name,postcode,primary_phone_number,secondary_phone_number,lead_source,received_date_time,last_called_at,last_time_called,last_sms_sent_at,sms_marketing_opt_out,disposition,lead_type,hotkey_status")
           .eq("lead_type","Solar").eq("disposition","No Contact")
           .or('hotkey_status.is.null,hotkey_status.not.in.("Return Accepted","Return Open")')
           .range(from,from+999)
@@ -74,13 +74,9 @@ function AudienceTab() {
         if(error) throw error
         ;(data||[]).forEach(a=>booked.add(a.marketing_row_id))
       }
-      const {data:suppressions,error:suppressionError} = await supabase.from("sms_marketing_suppressions").select("phone_number")
-      if(suppressionError) throw suppressionError
-      const optedOut = new Set((suppressions||[]).map(s=>normalisePhone(s.phone_number)))
       const eligible = inactive.filter(l => {
         if(l.marketing_row_id && booked.has(l.marketing_row_id)) return false
-        const phone = normalisePhone(l.primary_phone_number) || normalisePhone(l.secondary_phone_number)
-        return !phone || !optedOut.has(phone)
+        return l.sms_marketing_opt_out !== true
       }).sort((a,b)=>receivedTime(b)-receivedTime(a))
       setAudienceLeads(eligible)
     } catch(e) {
