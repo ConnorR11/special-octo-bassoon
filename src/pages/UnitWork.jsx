@@ -41,6 +41,8 @@ export default function UnitWork() {
   const [dealSubTab,setDealSubTab]=useState("update")
   const [exceptionSearch,setExceptionSearch]=useState("")
   const [exceptionPage,setExceptionPage]=useState(0)
+  const [contractUpdateLoading,setContractUpdateLoading]=useState(false)
+  const [contractUpdateMessage,setContractUpdateMessage]=useState("")
 
   const load=useCallback(async()=>{
     if(!supabase){setError("Supabase is not configured.");setLoading(false);return}
@@ -127,6 +129,48 @@ export default function UnitWork() {
   const matchingExceptions=(activeException?.rows||[]).filter(r=>!exceptionSearch.trim()||[r.UUID,r.appointment_id,r.contract_number,r.location,r.unit_type,r.supplier].some(v=>String(v||"").toLowerCase().includes(exceptionSearch.trim().toLowerCase())))
   const EXCEPTION_PAGE_SIZE=10
   const visibleExceptions=matchingExceptions.slice(exceptionPage*EXCEPTION_PAGE_SIZE,(exceptionPage+1)*EXCEPTION_PAGE_SIZE)
+  const updateMissingContractNumbers=async()=>{
+    if(contractUpdateLoading)return
+    setContractUpdateLoading(true);setContractUpdateMessage("")
+    try{
+      const missing=surveyUnits.filter(r=>!String(r.contract_number||"").trim()&&String(r.appointment_id||"").trim())
+      const appointmentIds=[...new Set(missing.map(r=>String(r.appointment_id).trim()))]
+      const dealRows=[]
+      for(let i=0;i<appointmentIds.length;i+=100){
+        const {data,error}=await supabase.from("deals").select("appointment_row_id,contract_number").in("appointment_row_id",appointmentIds.slice(i,i+100))
+        if(error)throw error
+        dealRows.push(...(data||[]))
+      }
+      const groupedDeals=new Map()
+      dealRows.forEach(deal=>{
+        const id=String(deal.appointment_row_id||"").trim()
+        if(!id)return
+        if(!groupedDeals.has(id))groupedDeals.set(id,[])
+        groupedDeals.get(id).push(String(deal.contract_number||"").trim())
+      })
+      const byContract=new Map()
+      let skipped=0
+      appointmentIds.forEach(id=>{
+        const matches=groupedDeals.get(id)||[]
+        if(matches.length!==1||!matches[0]){skipped++;return}
+        const contract=matches[0]
+        if(!byContract.has(contract))byContract.set(contract,[])
+        byContract.get(contract).push(id)
+      })
+      let updatedUnits=0
+      for(const [contract,ids] of byContract){
+        for(let i=0;i<ids.length;i+=100){
+          const batch=ids.slice(i,i+100)
+          const {error}=await supabase.from("units").update({contract_number:contract}).in("appointment_id",batch).or("contract_number.is.null,contract_number.eq.")
+          if(error)throw error
+          updatedUnits+=missing.filter(unit=>batch.includes(String(unit.appointment_id||"").trim())).length
+        }
+      }
+      setContractUpdateMessage(`Updated ${count(updatedUnits)} units. ${count(skipped)} appointment IDs were skipped because they had no unique deal match or no deal contract number.`)
+      await load()
+    }catch(err){setContractUpdateMessage(err?.message||"Unable to update contract numbers.")}
+    finally{setContractUpdateLoading(false)}
+  }
     const totalCost=filtered.reduce((s,r)=>s+(Number(r.net_product_cost)||0),0)
   const ordered=filtered.filter(r=>r.ordered_date||r.supplier).length
   const avgCost=filtered.length?totalCost/filtered.length:0
@@ -165,7 +209,8 @@ export default function UnitWork() {
         <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><span style={{fontSize:11,color:"#718096"}}>Showing {matchingDeals.length?dealPage*DEAL_PAGE_SIZE+1:0}–{Math.min((dealPage+1)*DEAL_PAGE_SIZE,matchingDeals.length)} of {count(matchingDeals.length)}</span><div style={{display:"flex",gap:8}}><button disabled={dealPage===0} onClick={()=>setDealPage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><button disabled={(dealPage+1)*DEAL_PAGE_SIZE>=matchingDeals.length} onClick={()=>setDealPage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div></div>
       </div>
       </> : <div style={{...panel,padding:0,overflow:"hidden"}}>
-        <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h3 style={{margin:0,fontSize:16,color:"#172b3a"}}>{activeException?.label}</h3><p style={{margin:"4px 0 0",fontSize:11,color:"#8793a0"}}>{count(matchingExceptions.length)} matching survey units</p></div><div style={{position:"relative",width:290,maxWidth:"100%"}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#8793a0"}}/><input value={exceptionSearch} onChange={e=>{setExceptionSearch(e.target.value);setExceptionPage(0)}} placeholder="Search unit, contract or customer…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #dce3ea",borderRadius:8,fontSize:12}}/></div></div>
+        <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h3 style={{margin:0,fontSize:16,color:"#172b3a"}}>{activeException?.label}</h3><p style={{margin:"4px 0 0",fontSize:11,color:"#8793a0"}}>{count(matchingExceptions.length)} matching survey units</p></div>{dealSubTab==="contract"&&<button type="button" onClick={updateMissingContractNumbers} disabled={contractUpdateLoading||loading||matchingExceptions.length===0} style={{padding:"9px 13px",border:0,borderRadius:8,background:"#1677b8",color:"#fff",fontSize:11,fontWeight:750,cursor:"pointer",opacity:contractUpdateLoading?0.65:1}}>{contractUpdateLoading?"Updating…":"Update contract numbers"}</button>}<div style={{position:"relative",width:290,maxWidth:"100%"}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#8793a0"}}/><input value={exceptionSearch} onChange={e=>{setExceptionSearch(e.target.value);setExceptionPage(0)}} placeholder="Search unit, contract or customer…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #dce3ea",borderRadius:8,fontSize:12}}/></div></div>
+        {dealSubTab==="contract"&&contractUpdateMessage&&<div style={{padding:"10px 15px",fontSize:11,color:contractUpdateMessage.startsWith("Updated")?"#067647":"#b42318",background:contractUpdateMessage.startsWith("Updated")?"#ecfdf3":"#fff1f0"}}>{contractUpdateMessage}</div>}
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:850}}><thead><tr>{["Created date","Customer / location","Unit type","Contract number","Ordered date","Fitter count","Supplier","UUID"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:9,color:"#687782",textTransform:"uppercase",background:"#fafbfc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>
           {loading?<tr><td colSpan={8} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>Loading units…</td></tr>:visibleExceptions.length===0?<tr><td colSpan={8} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>No units match this list.</td></tr>:visibleExceptions.map((unit,i)=><tr key={unit.UUID||i}><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(unit.created_date)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.location||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.unit_type||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.contract_number||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(unit.ordered_date)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.fitter_unit_count??"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.supplier||"—"}</td><td style={{padding:12,fontSize:10,borderBottom:"1px solid #edf1f5"}}>{unit.UUID||"—"}</td></tr>)}
         </tbody></table></div>
