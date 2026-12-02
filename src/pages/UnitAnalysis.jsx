@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCw, Search, ChevronDown, ChevronRight, Boxes } from "lucide-react"
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { supabase } from "../lib/supabase"
 
 const PAGE_SIZE = 1000
@@ -155,6 +156,7 @@ export default function UnitAnalysis() {
   const [dealsError, setDealsError] = useState("")
   const [dealSearch, setDealSearch] = useState("")
   const [expandedDeals, setExpandedDeals] = useState({})
+  const [monthlyCosData, setMonthlyCosData] = useState([])
 
   const loadUnits = useCallback(async () => {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
@@ -215,7 +217,7 @@ export default function UnitAnalysis() {
           const batch = appointmentIds.slice(i, i + 100)
           const { data, error: dealFetchError } = await supabase
             .from("deals")
-            .select("appointment_row_id, net_value, survey_costing, pipedrive_stage, customer_name")
+            .select("appointment_row_id, net_value, survey_costing, pipedrive_stage, customer_name, sale_date")
             .in("appointment_row_id", batch)
           if (dealFetchError) throw dealFetchError
           matchedDeals.push(...(data || []))
@@ -239,6 +241,7 @@ export default function UnitAnalysis() {
             netValue: Number.isFinite(Number(deal.net_value)) ? Number(deal.net_value) : 0,
             surveyCosting: deal.survey_costing == null || deal.survey_costing === "" || !Number.isFinite(Number(deal.survey_costing)) ? null : Number(deal.survey_costing),
             stage: text(deal.pipedrive_stage) || "—",
+            saleDate: deal.sale_date || null,
             units: [],
             byType: new Map(),
             unitSpend: 0,
@@ -258,7 +261,7 @@ export default function UnitAnalysis() {
           typeEntry.count += 1
           typeEntry.spend += cost
         })
-        setDealRecords([...aggregate.values()].map(deal => {
+        const allDealMetrics = [...aggregate.values()].map(deal => {
           const unitCount = deal.units.length
           const cos = deal.unitSpend + (200 * unitCount)
           const cosPercent = deal.netValue > 0 ? (cos / deal.netValue) * 100 : null
@@ -270,7 +273,23 @@ export default function UnitAnalysis() {
             cosPercent,
             byType: [...deal.byType.values()].sort((a, b) => a.unitType.localeCompare(b.unitType) || a.style.localeCompare(b.style))
           }
-        }).filter(deal => deal.cosPercent != null && deal.cosPercent > 50).sort((a, b) => b.cosPercent - a.cosPercent))
+        })
+        const monthly = new Map()
+        allDealMetrics.forEach(deal => {
+          if (!deal.saleDate || deal.saleDate < "2025-01-01" || !(deal.netValue > 0)) return
+          const month = deal.saleDate.slice(0, 7)
+          if (!monthly.has(month)) monthly.set(month, { month, cos: 0, netValue: 0, deals: 0 })
+          const entry = monthly.get(month)
+          entry.cos += deal.cos
+          entry.netValue += deal.netValue
+          entry.deals += 1
+        })
+        setMonthlyCosData([...monthly.values()].sort((a, b) => a.month.localeCompare(b.month)).map(entry => ({
+          ...entry,
+          cosPercent: entry.netValue > 0 ? entry.cos / entry.netValue * 100 : 0,
+          label: new Date(`${entry.month}-01T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: "2-digit" })
+        })))
+        setDealRecords(allDealMetrics.filter(deal => deal.cosPercent != null && deal.cosPercent > 50).sort((a, b) => b.cosPercent - a.cosPercent))
       } catch (err) {
         console.error("Unable to load deal unit analysis:", err)
         if (!cancelled) {
@@ -440,6 +459,23 @@ export default function UnitAnalysis() {
       <div className="unit-analysis-footnote">Only records where unit_type is “Window”, department is “SURVEY” and ordered_date is populated are included. Groups follow style_choice → colour_choice → width/height within 50 mm → openers_choice/fixed_choice → individual units. Average, lowest and highest Net Cost use positive numeric net_product_cost values; Average Disc Total uses units with a positive net cost and a numeric discountable value. Size groups show ranges and may contain different exact dimensions.</div>
     </section>
     
+    <section className="unit-analysis-panel" style={{marginTop:24}}>
+      <div className="unit-analysis-toolbar">
+        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Weighted monthly COS% = total COS ÷ total deal net value. Includes all matched deals with costed ordered units, not just jobs above 50%.</div></div>
+      </div>
+      <div style={{width:"100%",height:320,padding:"16px 12px 12px"}}>
+        {monthlyCosData.length ? <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={monthlyCosData} margin={{top:8,right:20,left:8,bottom:4}}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#eaecf0"/>
+            <XAxis dataKey="label" tick={{fontSize:11}}/>
+            <YAxis tick={{fontSize:11}} tickFormatter={value => `${value}%`}/>
+            <Tooltip formatter={(value,name) => name === "COS%" ? [`${Number(value).toFixed(1)}%`, "COS%"] : [value,name]}/>
+            <Line type="monotone" dataKey="cosPercent" name="COS%" stroke="#2563eb" strokeWidth={2.5} dot={{r:3}} activeDot={{r:5}}/>
+          </LineChart>
+        </ResponsiveContainer> : <div className="unit-analysis-empty">No matched costed deals with a sale date from January 2025 onwards.</div>}
+      </div>
+      <div className="unit-analysis-count">{monthlyCosData.length ? `${monthlyCosData.length} months · ${monthlyCosData.reduce((sum,row)=>sum+row.deals,0).toLocaleString("en-GB")} deals included` : "Waiting for deal data…"}</div>
+    </section>
     <section className="unit-analysis-panel" style={{marginTop:24}}>
       <div className="unit-analysis-toolbar">
         <div><div className="unit-analysis-toolbar-title">Deals with costed units</div><div className="unit-analysis-toolbar-subtitle">Only jobs with COS% above 50%. COS = recorded unit spend + £200 per unit.</div></div>
