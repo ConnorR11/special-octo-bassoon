@@ -132,10 +132,10 @@ export default function UnitWork() {
       const dealContract=match?.count===1?(match.contracts[0]||""):""
       let issue=""
       if(!match)issue="No related deal"
-      else if(match.count>1)issue="Multiple related deals"
       else if(!unitContract)issue="Missing unit contract"
-      else if(unitContract!==dealContract)issue="Contract numbers differ"
-      return {...r,dealContractNumber:match?.count===1?dealContract:match?.count>1?(match.contracts.join(", ")||"Deal contracts not recorded"):"",contractIssue:issue,relatedCustomer:match?.customerNames?.join(", ")||""}
+      else if(match.contracts.length===0)issue="Related deal contract missing"
+      else if(!match.contracts.includes(unitContract))issue="Contract numbers differ"
+      return {...r,dealContractNumber:match?.contracts?.join(", ")||"",contractIssue:issue,relatedCustomer:match?.customerNames?.join(", ")||""}
     }).filter(r=>r.contractIssue)},
     ordered:{label:"Units without ordered dates",rows:surveyUnits.filter(r=>!r.ordered_date)},
     fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
