@@ -217,10 +217,20 @@ export default function UnitAnalysis() {
           const batch = appointmentIds.slice(i, i + 100)
           const { data, error: dealFetchError } = await supabase
             .from("deals")
-            .select("appointment_row_id, net_value, survey_costing, pipedrive_stage, customer_name, sale_date")
+            .select("appointment_row_id, net_value, survey_costing, pipedrive_stage, customer_name, sale_date, balance_outstanding")
             .in("appointment_row_id", batch)
           if (dealFetchError) throw dealFetchError
           matchedDeals.push(...(data || []))
+        }
+        const allUnitsForAppointments = []
+        for (let i = 0; i < appointmentIds.length; i += 100) {
+          const batch = appointmentIds.slice(i, i + 100)
+          const { data: unitBatch, error: unitFetchError } = await supabase
+            .from("units")
+            .select('"UUID", appointment_id, unit_type, net_product_cost, ordered_date, contract_number')
+            .in("appointment_id", batch)
+          if (unitFetchError) throw unitFetchError
+          allUnitsForAppointments.push(...(unitBatch || []))
         }
         if (cancelled) return
         const byAppointment = new Map()
@@ -274,14 +284,32 @@ export default function UnitAnalysis() {
             byType: [...deal.byType.values()].sort((a, b) => a.unitType.localeCompare(b.unitType) || a.style.localeCompare(b.style))
           }
         })
+        const unitsByAppointment = new Map()
+        allUnitsForAppointments.forEach(unit => {
+          const appointmentId = text(unit.appointment_id)
+          if (!appointmentId) return
+          if (!unitsByAppointment.has(appointmentId)) unitsByAppointment.set(appointmentId, [])
+          unitsByAppointment.get(appointmentId).push(unit)
+        })
         const monthly = new Map()
-        allDealMetrics.forEach(deal => {
-          if (!deal.saleDate || deal.saleDate < "2025-01-01" || !(deal.netValue > 0)) return
-          const month = deal.saleDate.slice(0, 7)
+        matchedDeals.forEach(deal => {
+          const appointmentId = text(deal.appointment_row_id)
+          const dealUnits = unitsByAppointment.get(appointmentId) || []
+          const allUnitsCosted = dealUnits.length > 0 && dealUnits.every(unit =>
+            unit.net_product_cost != null &&
+            unit.net_product_cost !== "" &&
+            Number.isFinite(Number(unit.net_product_cost)) &&
+            Number(unit.net_product_cost) > 0
+          )
+          const balanceOutstanding = deal.balance_outstanding == null || deal.balance_outstanding === "" ? null : Number(deal.balance_outstanding)
+          const netValue = Number(deal.net_value)
+          if (!deal.sale_date || deal.sale_date < "2025-01-01" || !(netValue > 0) || balanceOutstanding !== 0 || !allUnitsCosted) return
+          const month = deal.sale_date.slice(0, 7)
           if (!monthly.has(month)) monthly.set(month, { month, cos: 0, netValue: 0, deals: 0 })
           const entry = monthly.get(month)
-          entry.cos += deal.cos
-          entry.netValue += deal.netValue
+          const unitSpend = dealUnits.reduce((sum, unit) => sum + Number(unit.net_product_cost), 0)
+          entry.cos += unitSpend + (200 * dealUnits.length)
+          entry.netValue += netValue
           entry.deals += 1
         })
         setMonthlyCosData([...monthly.values()].sort((a, b) => a.month.localeCompare(b.month)).map(entry => ({
@@ -461,7 +489,7 @@ export default function UnitAnalysis() {
     
     <section className="unit-analysis-panel" style={{marginTop:24}}>
       <div className="unit-analysis-toolbar">
-        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Weighted monthly COS% = total COS ÷ total deal net value. Includes all matched deals with costed ordered units, not just jobs above 50%.</div></div>
+        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Weighted monthly COS% = total COS ÷ total deal net value. Includes only fully costed deals with £0 outstanding balance.</div></div>
       </div>
       <div style={{width:"100%",height:320,padding:"16px 12px 12px"}}>
         {monthlyCosData.length ? <ResponsiveContainer width="100%" height="100%">
@@ -472,7 +500,7 @@ export default function UnitAnalysis() {
             <Tooltip formatter={(value,name) => name === "COS%" ? [`${Number(value).toFixed(1)}%`, "COS%"] : [value,name]}/>
             <Line type="monotone" dataKey="cosPercent" name="COS%" stroke="#2563eb" strokeWidth={2.5} dot={{r:3}} activeDot={{r:5}}/>
           </LineChart>
-        </ResponsiveContainer> : <div className="unit-analysis-empty">No matched costed deals with a sale date from January 2025 onwards.</div>}
+        </ResponsiveContainer> : <div className="unit-analysis-empty">No fully costed, fully paid deals with a sale date from January 2025 onwards.</div>}
       </div>
       <div className="unit-analysis-count">{monthlyCosData.length ? `${monthlyCosData.length} months · ${monthlyCosData.reduce((sum,row)=>sum+row.deals,0).toLocaleString("en-GB")} deals included` : "Waiting for deal data…"}</div>
     </section>
