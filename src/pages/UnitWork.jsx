@@ -44,6 +44,8 @@ export default function UnitWork() {
   const [exceptionPage,setExceptionPage]=useState(0)
   const [contractUpdateLoading,setContractUpdateLoading]=useState(false)
   const [contractUpdateMessage,setContractUpdateMessage]=useState("")
+  const [fitterUpdateLoading,setFitterUpdateLoading]=useState(false)
+  const [fitterUpdateMessage,setFitterUpdateMessage]=useState("")
 
   const load=useCallback(async()=>{
     if(!supabase){setError("Supabase is not configured.");setLoading(false);return}
@@ -141,9 +143,28 @@ export default function UnitWork() {
     fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
   }
   const activeException=exceptionDefinitions[dealSubTab]
+  const frenchDoorMissingFitterCount=surveyUnits.filter(r=>String(r.unit_type||"").trim().toLowerCase()==="french / patio door"&&Number(r.width)>2000&&r.fitter_unit_count==null).length
   const matchingExceptions=(activeException?.rows||[]).filter(r=>!exceptionSearch.trim()||[r.UUID,r.appointment_id,r.contract_number,r.dealContractNumber,r.contractIssue,r.relatedCustomer,r.location,r.unit_type,r.supplier].some(v=>String(v||"").toLowerCase().includes(exceptionSearch.trim().toLowerCase())))
   const EXCEPTION_PAGE_SIZE=10
   const visibleExceptions=matchingExceptions.slice(exceptionPage*EXCEPTION_PAGE_SIZE,(exceptionPage+1)*EXCEPTION_PAGE_SIZE)
+  const updateFrenchDoorFitterCounts=async()=>{
+    if(fitterUpdateLoading||frenchDoorMissingFitterCount===0)return
+    const candidates=surveyUnits.filter(r=>String(r.unit_type||"").trim().toLowerCase()==="french / patio door"&&Number(r.width)>2000&&r.fitter_unit_count==null&&r.UUID)
+    if(!window.confirm(`Set fitter count to 2 for ${candidates.length} French / Patio Door units wider than 2,000mm with an empty fitter count? Existing counts will not be changed.`))return
+    setFitterUpdateLoading(true);setFitterUpdateMessage("")
+    try{
+      let updated=0
+      for(let i=0;i<candidates.length;i+=100){
+        const ids=candidates.slice(i,i+100).map(r=>r.UUID)
+        const {data,error}=await supabase.from("units").update({fitter_unit_count:2}).in("UUID",ids).is("fitter_unit_count",null).select("UUID")
+        if(error)throw error
+        updated+=(data||[]).length
+      }
+      setFitterUpdateMessage(`Updated ${count(updated)} French / Patio Door units to 2 fitter payments. Existing fitter counts were left unchanged.`)
+      await load()
+    }catch(err){setFitterUpdateMessage(err?.message||"Unable to update fitter counts.")}
+    finally{setFitterUpdateLoading(false)}
+  }
   const updateMissingContractNumbers=async()=>{
     if(contractUpdateLoading)return
     setContractUpdateLoading(true);setContractUpdateMessage("")
@@ -224,8 +245,8 @@ export default function UnitWork() {
         <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><span style={{fontSize:11,color:"#718096"}}>Showing {matchingDeals.length?dealPage*DEAL_PAGE_SIZE+1:0}–{Math.min((dealPage+1)*DEAL_PAGE_SIZE,matchingDeals.length)} of {count(matchingDeals.length)}</span><div style={{display:"flex",gap:8}}><button disabled={dealPage===0} onClick={()=>setDealPage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><button disabled={(dealPage+1)*DEAL_PAGE_SIZE>=matchingDeals.length} onClick={()=>setDealPage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div></div>
       </div>
       </> : <div style={{...panel,padding:0,overflow:"hidden"}}>
-        <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h3 style={{margin:0,fontSize:16,color:"#172b3a"}}>{activeException?.label}</h3><p style={{margin:"4px 0 0",fontSize:11,color:"#8793a0"}}>{count(matchingExceptions.length)} units requiring review</p></div>{dealSubTab==="contract"&&<button type="button" onClick={updateMissingContractNumbers} disabled={contractUpdateLoading||loading||matchingExceptions.length===0} style={{padding:"9px 13px",border:0,borderRadius:8,background:"#1677b8",color:"#fff",fontSize:11,fontWeight:750,cursor:"pointer",opacity:contractUpdateLoading?0.65:1}}>{contractUpdateLoading?"Updating…":"Update contract numbers"}</button>}<div style={{position:"relative",width:290,maxWidth:"100%"}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#8793a0"}}/><input value={exceptionSearch} onChange={e=>{setExceptionSearch(e.target.value);setExceptionPage(0)}} placeholder="Search unit, contract or customer…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #dce3ea",borderRadius:8,fontSize:12}}/></div></div>
-        {dealSubTab==="contract"&&contractUpdateMessage&&<div style={{padding:"10px 15px",fontSize:11,color:contractUpdateMessage.startsWith("Updated")?"#067647":"#b42318",background:contractUpdateMessage.startsWith("Updated")?"#ecfdf3":"#fff1f0"}}>{contractUpdateMessage}</div>}
+        <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h3 style={{margin:0,fontSize:16,color:"#172b3a"}}>{activeException?.label}</h3><p style={{margin:"4px 0 0",fontSize:11,color:"#8793a0"}}>{count(matchingExceptions.length)} units requiring review</p></div>{dealSubTab==="fitter"&&<button type="button" onClick={updateFrenchDoorFitterCounts} disabled={fitterUpdateLoading||loading||frenchDoorMissingFitterCount===0} style={{padding:"9px 13px",border:0,borderRadius:8,background:"#1677b8",color:"#fff",fontSize:11,fontWeight:750,cursor:"pointer",opacity:fitterUpdateLoading?0.65:1}}>{fitterUpdateLoading?"Updating…":`Set ${count(frenchDoorMissingFitterCount)} French / Patio Doors to 2`}</button>}{dealSubTab==="contract"&&<button type="button" onClick={updateMissingContractNumbers} disabled={contractUpdateLoading||loading||matchingExceptions.length===0} style={{padding:"9px 13px",border:0,borderRadius:8,background:"#1677b8",color:"#fff",fontSize:11,fontWeight:750,cursor:"pointer",opacity:contractUpdateLoading?0.65:1}}>{contractUpdateLoading?"Updating…":"Update contract numbers"}</button>}<div style={{position:"relative",width:290,maxWidth:"100%"}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#8793a0"}}/><input value={exceptionSearch} onChange={e=>{setExceptionSearch(e.target.value);setExceptionPage(0)}} placeholder="Search unit, contract or customer…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #dce3ea",borderRadius:8,fontSize:12}}/></div></div>
+        {dealSubTab==="fitter"&&fitterUpdateMessage&&<div style={{padding:"10px 15px",fontSize:11,color:fitterUpdateMessage.startsWith("Updated")?"#067647":"#b42318",background:fitterUpdateMessage.startsWith("Updated")?"#ecfdf3":"#fff1f0"}}>{fitterUpdateMessage}</div>}{dealSubTab==="contract"&&contractUpdateMessage&&<div style={{padding:"10px 15px",fontSize:11,color:contractUpdateMessage.startsWith("Updated")?"#067647":"#b42318",background:contractUpdateMessage.startsWith("Updated")?"#ecfdf3":"#fff1f0"}}>{contractUpdateMessage}</div>}
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1120}}><thead><tr>{["Created date","Customer / location","Unit type","Unit contract number","Related deal contract number","Review reason","Ordered date","Fitter count","Supplier","UUID"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:9,color:"#687782",textTransform:"uppercase",background:"#fafbfc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>
           {loading?<tr><td colSpan={10} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>Loading units…</td></tr>:visibleExceptions.length===0?<tr><td colSpan={10} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>No units match this list.</td></tr>:visibleExceptions.map((unit,i)=><tr key={unit.UUID||i}><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(unit.created_date)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.location||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.unit_type||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",fontWeight:700}}>{unit.contract_number||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",fontWeight:700}}>{unit.dealContractNumber||"—"}</td><td style={{padding:12,fontSize:10,borderBottom:"1px solid #edf1f5",color:"#9a6700",fontWeight:650}}>{unit.contractIssue}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(unit.ordered_date)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.fitter_unit_count??"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.supplier||"—"}</td><td style={{padding:12,fontSize:10,borderBottom:"1px solid #edf1f5"}}>{unit.UUID||"—"}</td></tr>)}
         </tbody></table></div>
