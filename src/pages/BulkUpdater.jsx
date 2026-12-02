@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase"
 const JOBS = [
   { id: "backfill-pipedrive-stages", title: "Backfill Pipedrive stages", description: "Find deals with a Pipedrive deal ID but no saved stage, then retrieve the current stage from Pipedrive.", kind: "bulk" },
   { id: "backfill-installation-start-dates", title: "Backfill installation start dates", description: "Find Contract Complete deals with a missing installation start date and retrieve the date from Pipedrive.", kind: "bulk" },
+  { id: "backfill-pipedrive-costings", title: "Backfill sales and survey costing", description: "Find deals with a Pipedrive deal ID and a missing sales or survey costing, then retrieve the missing values from Pipedrive. Existing costing values are never overwritten.", kind: "bulk" },
   { id: "glide-live-leads", title: "Sync live Glide leads", description: "Compare Glide rows with existing CRM leads, then update matched leads only. Blank Glide values are skipped; no new leads are inserted.", kind: "glide" },
   { id: "glide-missing-disposition", title: "Sync leads with no disposition", description: "Update CRM leads with a blank disposition regardless of last-called timestamps.", kind: "glide", missingDispositionOnly: true },
 ]
