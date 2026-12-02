@@ -33,6 +33,11 @@ export default function UnitWork() {
   const [orderedFilter,setOrderedFilter]=useState("all")
   const [tablePage,setTablePage]=useState(0)
   const [lastUpdated,setLastUpdated]=useState(null)
+  const [dealRecords,setDealRecords]=useState([])
+  const [dealsLoading,setDealsLoading]=useState(false)
+  const [dealsError,setDealsError]=useState("")
+  const [dealSearch,setDealSearch]=useState("")
+  const [dealPage,setDealPage]=useState(0)
 
   const load=useCallback(async()=>{
     if(!supabase){setError("Supabase is not configured.");setLoading(false);return}
@@ -72,7 +77,44 @@ export default function UnitWork() {
 
   useEffect(()=>{setTablePage(0)},[search,supplier,department,unitType,orderedFilter])
 
-  const totalCost=filtered.reduce((s,r)=>s+(Number(r.net_product_cost)||0),0)
+  useEffect(()=>{
+    let cancelled=false
+    async function loadDeals(){
+      if(!supabase||!rows.length)return
+      const orderedUnits=rows.filter(r=>label(r.department).toUpperCase()==="SURVEY"&&r.ordered_date&&r.appointment_id)
+      const ids=[...new Set(orderedUnits.map(r=>String(r.appointment_id).trim()).filter(Boolean))]
+      if(!ids.length){setDealRecords([]);return}
+      setDealsLoading(true);setDealsError("")
+      try{
+        const deals=[]
+        for(let i=0;i<ids.length;i+=100){
+          const {data,error}=await supabase.from("deals").select("appointment_row_id,customer_name,net_value,survey_costing").in("appointment_row_id",ids.slice(i,i+100))
+          if(error)throw error
+          deals.push(...(data||[]))
+        }
+        if(cancelled)return
+        const byId=new Map()
+        deals.forEach(d=>{const id=String(d.appointment_row_id||"").trim();if(id&&!byId.has(id))byId.set(id,d)})
+        const grouped=new Map()
+        orderedUnits.forEach(unit=>{
+          const id=String(unit.appointment_id).trim(),deal=byId.get(id)
+          if(!deal)return
+          if(!grouped.has(id))grouped.set(id,{key:id,customerName:deal.customer_name||unit.location||"Unnamed customer",orderedDate:unit.ordered_date,netValue:Number(deal.net_value)||0,costing:deal.survey_costing,unitCount:0,costedCount:0})
+          const item=grouped.get(id);item.unitCount++
+          if(Number(unit.net_product_cost)>0)item.costedCount++
+          if(new Date(unit.ordered_date)>new Date(item.orderedDate))item.orderedDate=unit.ordered_date
+        })
+        setDealRecords([...grouped.values()].sort((a,b)=>new Date(b.orderedDate)-new Date(a.orderedDate)))
+      }catch(err){if(!cancelled){setDealsError(err?.message||"Unable to load deals.");setDealRecords([])}}
+      finally{if(!cancelled)setDealsLoading(false)}
+    }
+    loadDeals()
+    return()=>{cancelled=true}
+  },[rows])
+  const matchingDeals=dealRecords.filter(d=>!dealSearch.trim()||[d.customerName,d.key].join(" ").toLowerCase().includes(dealSearch.trim().toLowerCase()))
+  const DEAL_PAGE_SIZE=10
+  const visibleDeals=matchingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE)
+    const totalCost=filtered.reduce((s,r)=>s+(Number(r.net_product_cost)||0),0)
   const ordered=filtered.filter(r=>r.ordered_date||r.supplier).length
   const avgCost=filtered.length?totalCost/filtered.length:0
   const supplierData=useMemo(()=>groupBy(filtered,"supplier").slice(0,8),[filtered])
@@ -91,9 +133,19 @@ export default function UnitWork() {
 
   return <section style={{display:"grid",gap:16}}>
     <div style={{display:"flex",gap:8,borderBottom:"1px solid #e3e9ef",paddingBottom:10}}>
-      {[["survey","Survey Units"],["analysis","Unit Analysis"]].map(([value,title])=><button key={value} type="button" role="tab" aria-selected={activeTab===value} onClick={()=>setActiveTab(value)} style={{padding:"9px 16px",borderRadius:8,border:activeTab===value?"1px solid #1677b8":"1px solid #dce3ea",background:activeTab===value?"#eaf5fc":"#fff",color:activeTab===value?"#12669d":"#526273",fontWeight:700,fontSize:12,cursor:"pointer"}}>{title}</button>)}
+      {[["survey","Survey Units"],["deals","Deals to Update"],["analysis","Unit Analysis"]].map(([value,title])=><button key={value} type="button" role="tab" aria-selected={activeTab===value} onClick={()=>setActiveTab(value)} style={{padding:"9px 16px",borderRadius:8,border:activeTab===value?"1px solid #1677b8":"1px solid #dce3ea",background:activeTab===value?"#eaf5fc":"#fff",color:activeTab===value?"#12669d":"#526273",fontWeight:700,fontSize:12,cursor:"pointer"}}>{title}</button>)}
     </div>
-    {activeTab==="analysis" ? <UnitAnalysis/> : <>
+    {activeTab==="analysis" ? <UnitAnalysis/> : activeTab==="deals" ? <>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Deals to Update</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Survey deals with ordered units, ready for unit cost updates.</p></div><div style={{fontSize:11,color:"#8793a0"}}>{dealsLoading?"Loading deals…":`${count(matchingDeals.length)} deals`}</div></div>
+      <div style={{...panel,padding:0,overflow:"hidden"}}>
+        <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:16,color:"#172b3a"}}>Update Deals</h3><div style={{position:"relative",width:290,maxWidth:"100%"}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#8793a0"}}/><input value={dealSearch} onChange={e=>{setDealSearch(e.target.value);setDealPage(0)}} placeholder="Search customer or appointment…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #dce3ea",borderRadius:8,fontSize:12}}/></div></div>
+        {dealsError&&<div style={{padding:12,color:"#b42318",fontSize:12}}>{dealsError}</div>}
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}><thead><tr>{["Ordered date","Customer name","Costing","Net value","Units costed","With net costs"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:9,color:"#687782",textTransform:"uppercase",background:"#fafbfc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>
+          {dealsLoading&&dealRecords.length===0?<tr><td colSpan={6} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>Loading deals…</td></tr>:visibleDeals.length===0?<tr><td colSpan={6} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>{dealsError?"Deals could not be loaded.":"No deals match this search."}</td></tr>:visibleDeals.map(deal=><tr key={deal.key}><td style={{padding:12,fontSize:11,fontWeight:650,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(deal.orderedDate)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.customerName}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.costing==null||deal.costing===""?"—":Number.isFinite(Number(deal.costing))?Number(deal.costing).toFixed(2):deal.costing}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{money(deal.netValue)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{count(deal.unitCount)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{count(deal.costedCount)}</td></tr>)}
+        </tbody></table></div>
+        <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><span style={{fontSize:11,color:"#718096"}}>Showing {matchingDeals.length?dealPage*DEAL_PAGE_SIZE+1:0}–{Math.min((dealPage+1)*DEAL_PAGE_SIZE,matchingDeals.length)} of {count(matchingDeals.length)}</span><div style={{display:"flex",gap:8}}><button disabled={dealPage===0} onClick={()=>setDealPage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><button disabled={(dealPage+1)*DEAL_PAGE_SIZE>=matchingDeals.length} onClick={()=>setDealPage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div></div>
+      </div>
+    </> : <>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
       <div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Unit Work</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Analysis of survey units, specifications, suppliers and ordering activity.</p></div>
       <button onClick={load} disabled={loading} style={{display:"inline-flex",alignItems:"center",gap:7,border:"1px solid #d7e0e8",background:"#fff",borderRadius:8,padding:"9px 12px",fontSize:12,cursor:"pointer"}}><RefreshCw size={14}/>{loading?"Loading…":"Refresh data"}</button>
