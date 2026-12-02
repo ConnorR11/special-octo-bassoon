@@ -704,10 +704,10 @@ function CustomerDetail({
     setDocumentNotice("")
     let uploadedCount = 0
     try {
-      if (category === "survey_video" && checklistSavePromiseRef.current) {
-        setVideoUploadStatus("Finishing checklist save before video upload…")
-        await checklistSavePromiseRef.current
-      }
+      // Video transfer is independent of checklist persistence. A checklist
+      // upsert already in flight may finish in the background; it must never
+      // gate, pause, or restart the TUS video upload. New autosaves are held
+      // until the video upload has finished by videoUploadActiveRef.
       for (const file of files) {
         if (file.size > (category === "survey_video" ? 500 : 250) * 1024 * 1024) throw new Error(`"${file.name}" exceeds the ${category === "survey_video" ? "500 MB" : "250 MB"} upload limit.`)
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-140) || "upload"
