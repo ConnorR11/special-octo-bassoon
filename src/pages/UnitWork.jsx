@@ -140,7 +140,7 @@ export default function UnitWork() {
       return {...r,dealContractNumber:match?.contracts?.join(", ")||"",contractIssue:issue,relatedCustomer:match?.customerNames?.join(", ")||""}
     }).filter(r=>r.contractIssue)},
     ordered:{label:"Units without ordered dates",rows:surveyUnits.filter(r=>!r.ordered_date)},
-    fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
+    fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||String(r.fitter_unit_count).trim()==="")}
   }
   const activeException=exceptionDefinitions[dealSubTab]
   const fitterCountCandidates=surveyUnits.filter(r=>r.fitter_unit_count==null&&r.UUID&&(String(r.unit_type||"").trim().toLowerCase()==="building"||String(r.unit_type||"").trim().toLowerCase()==="doors"||(String(r.unit_type||"").trim().toLowerCase()==="french / patio door"&&Number(r.width)>0)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&r.width!=null&&Number.isFinite(Number(r.width))&&Number(r.width)>0)))
