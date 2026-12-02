@@ -442,6 +442,7 @@ async function getMissingCostingRows(config, limit, offset) {
   url.searchParams.set("pipedrive_deal_id", "not.is.null")
   url.searchParams.set("survey_costing", "is.null")
   url.searchParams.set("product", "eq.Windows")
+  url.searchParams.set("pipedrive_stage", "not.in.(Customer%20Cancelled,Decline)")
   url.searchParams.set("order", "sale_date.desc.nullslast,id.desc")
   url.searchParams.set("limit", String(limit))
   url.searchParams.set("offset", String(offset))
