@@ -143,7 +143,7 @@ export default function UnitWork() {
     fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
   }
   const activeException=exceptionDefinitions[dealSubTab]
-  const fitterCountCandidates=surveyUnits.filter(r=>r.fitter_unit_count==null&&r.UUID&&((String(r.unit_type||"").trim().toLowerCase()==="french / patio door"&&Number(r.width)>2000)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&Number(r.width)>=0&&Number(r.width)<3000)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&Number(r.width)>=3000)))
+  const fitterCountCandidates=surveyUnits.filter(r=>r.fitter_unit_count==null&&r.UUID&&((String(r.unit_type||"").trim().toLowerCase()==="french / patio door"&&Number(r.width)>2000)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&r.width!=null&&Number.isFinite(Number(r.width))&&Number(r.width)>0&&Number(r.width)<3000)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&Number(r.width)>=3000)))
   const frenchDoorMissingFitterCount=fitterCountCandidates.length
   const matchingExceptions=(activeException?.rows||[]).filter(r=>!exceptionSearch.trim()||[r.UUID,r.appointment_id,r.contract_number,r.dealContractNumber,r.contractIssue,r.relatedCustomer,r.location,r.unit_type,r.supplier].some(v=>String(v||"").toLowerCase().includes(exceptionSearch.trim().toLowerCase())))
   const EXCEPTION_PAGE_SIZE=10
