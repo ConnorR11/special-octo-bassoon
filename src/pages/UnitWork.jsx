@@ -111,7 +111,7 @@ export default function UnitWork() {
     loadDeals()
     return()=>{cancelled=true}
   },[rows])
-  const matchingDeals=dealRecords.filter(d=>!dealSearch.trim()||[d.customerName,d.key].join(" ").toLowerCase().includes(dealSearch.trim().toLowerCase()))
+  const matchingDeals=dealRecords.filter(d=>d.costedCount<d.unitCount).filter(d=>!dealSearch.trim()||[d.customerName,d.key].join(" ").toLowerCase().includes(dealSearch.trim().toLowerCase()))
   const DEAL_PAGE_SIZE=10
   const visibleDeals=matchingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE)
     const totalCost=filtered.reduce((s,r)=>s+(Number(r.net_product_cost)||0),0)
