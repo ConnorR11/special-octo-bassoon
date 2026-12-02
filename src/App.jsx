@@ -51,7 +51,8 @@ import SolarRework from "./pages/SolarRework"
 import Hotkeys from "./pages/Hotkeys"
 import LeadToCall from "./pages/LeadToCall"
 import SMSInbox from "./pages/SMSInbox"
-import DigitalTeam from "./pages/DigitalTeam"\nimport ENAApplications from "./pages/ENAApplications"
+import DigitalTeam from "./pages/DigitalTeam"
+import ENAApplications from "./pages/ENAApplications"
 
 const DEALS_PAGE_SIZE = 50
 const REPORTING_PAGE_SIZE = 1000
