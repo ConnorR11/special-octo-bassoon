@@ -154,9 +154,10 @@ export default async function handler(req, res) {
       return await fail(502, "Microsoft 365 authentication failed. Check app credentials and Mail.Send admin consent.", tokenResponse.status)
     }
 
-    const { data: actorProfile, error: actorProfileError } = await db.from("profiles").select("id, permission_level").eq("auth_user_id", userData.user.id).maybeSingle()
+    const { data: actorProfile, error: actorProfileError } = await db.from("profiles").select("id").eq("auth_user_id", userData.user.id).maybeSingle()
     if (actorProfileError) throw actorProfileError
-    if (!actorProfile || Number(actorProfile.permission_level || 0) < 2) return await fail(403, "You do not have permission to send solar quotes.")
+    // Any authenticated CRM user with a profile can send solar quotes; no permission-level restriction.
+    if (!actorProfile) return await fail(403, "Your CRM profile could not be found, so you cannot send solar quotes.")
 
     const sendResponse = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`, {
       method: "POST", headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json" },
