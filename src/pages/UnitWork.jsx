@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell, LineChart, Line } from "recharts"
 import { RefreshCw, Search, Boxes, PackageCheck, PoundSterling, Truck, Filter } from "lucide-react"
 import { supabase } from "../lib/supabase"
+import UnitAnalysis from "./UnitAnalysis"
 
 const PAGE_SIZE = 50
 const BATCH_SIZE = 1000
@@ -21,6 +22,7 @@ function dateLabel(value) { if(!value)return "—"; const d=new Date(value); ret
 function Metric({title,value,detail,icon:Icon}) { return <div style={panel}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={{fontSize:11,color:"#718096",fontWeight:650}}>{title}</span><Icon size={17} color="#718096"/></div><div style={{fontSize:25,fontWeight:800,color:"#172b3a",marginTop:8}}>{value}</div><div style={{fontSize:10,color:"#8995a3",marginTop:4}}>{detail}</div></div> }
 
 export default function UnitWork() {
+  const [activeTab,setActiveTab]=useState("survey")
   const [rows,setRows]=useState([])
   const [loading,setLoading]=useState(true)
   const [error,setError]=useState("")
@@ -88,6 +90,10 @@ export default function UnitWork() {
   const pageRows=filtered.slice(tablePage*PAGE_SIZE,(tablePage+1)*PAGE_SIZE)
 
   return <section style={{display:"grid",gap:16}}>
+    <div style={{display:"flex",gap:8,borderBottom:"1px solid #e3e9ef",paddingBottom:10}}>
+      {[["survey","Survey Units"],["analysis","Unit Analysis"]].map(([value,title])=><button key={value} type="button" role="tab" aria-selected={activeTab===value} onClick={()=>setActiveTab(value)} style={{padding:"9px 16px",borderRadius:8,border:activeTab===value?"1px solid #1677b8":"1px solid #dce3ea",background:activeTab===value?"#eaf5fc":"#fff",color:activeTab===value?"#12669d":"#526273",fontWeight:700,fontSize:12,cursor:"pointer"}}>{title}</button>)}
+    </div>
+    {activeTab==="analysis" ? <UnitAnalysis/> : <>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
       <div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Unit Work</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Analysis of survey units, specifications, suppliers and ordering activity.</p></div>
       <button onClick={load} disabled={loading} style={{display:"inline-flex",alignItems:"center",gap:7,border:"1px solid #d7e0e8",background:"#fff",borderRadius:8,padding:"9px 12px",fontSize:12,cursor:"pointer"}}><RefreshCw size={14}/>{loading?"Loading…":"Refresh data"}</button>
@@ -116,5 +122,6 @@ export default function UnitWork() {
       <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1050}}><thead><tr>{["Created","Unit type","Location","Contract","Supplier","Department","Size","Colour","Finish","Net cost","Ordered"].map(h=><th key={h} style={{padding:"10px 11px",textAlign:"left",fontSize:9,color:"#758393",textTransform:"uppercase",letterSpacing:".04em",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>{pageRows.map((r,i)=><tr key={r.UUID||i}>{[dateLabel(r.created_date),label(r.unit_type),label(r.location),label(r.contract_number),label(r.supplier),label(r.department),r.size_value||r.size_choice||"—",r.colour_choice||"—",r.finish_choice||"—",money(r.net_product_cost),dateLabel(r.ordered_date)].map((v,j)=><td key={j} style={{padding:"9px 11px",fontSize:11,color:"#334155",borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{v}</td>)}</tr>)}{!pageRows.length&&<tr><td colSpan={11} style={{padding:24,textAlign:"center",color:"#8793a0",fontSize:12}}>No units match these filters.</td></tr>}</tbody></table></div>
       <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}><button disabled={tablePage===0} onClick={()=>setTablePage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><span style={{fontSize:11,color:"#718096"}}>Showing {filtered.length?tablePage*PAGE_SIZE+1:0}–{Math.min((tablePage+1)*PAGE_SIZE,filtered.length)} of {count(filtered.length)}</span><button disabled={(tablePage+1)*PAGE_SIZE>=filtered.length} onClick={()=>setTablePage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div>
     </div>
+    </>}
   </section>
 }
