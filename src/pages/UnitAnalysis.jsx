@@ -302,7 +302,8 @@ export default function UnitAnalysis() {
           )
           const balanceOutstanding = deal.balance_outstanding == null || deal.balance_outstanding === "" ? null : Number(deal.balance_outstanding)
           const netValue = Number(deal.net_value)
-          if (!deal.sale_date || deal.sale_date < "2025-01-01" || !(netValue > 0) || (balanceOutstanding !== null && balanceOutstanding !== 0) || !allUnitsCosted) return
+          const hasSurveyCosting = deal.survey_costing != null && deal.survey_costing !== "" && Number.isFinite(Number(deal.survey_costing))
+          if (!deal.sale_date || deal.sale_date < "2025-01-01" || !(netValue > 0) || (balanceOutstanding !== null && balanceOutstanding !== 0) || !allUnitsCosted || !hasSurveyCosting) return
           const month = deal.sale_date.slice(0, 7)
           if (!monthly.has(month)) monthly.set(month, { month, cos: 0, netValue: 0, deals: 0, surveyCostingTotal: 0, surveyCostingDeals: 0 })
           const entry = monthly.get(month)
@@ -310,10 +311,8 @@ export default function UnitAnalysis() {
           entry.cos += unitSpend + (200 * dealUnits.length)
           entry.netValue += netValue
           entry.deals += 1
-          if (deal.survey_costing != null && deal.survey_costing !== "" && Number.isFinite(Number(deal.survey_costing))) {
-            entry.surveyCostingTotal += Number(deal.survey_costing)
-            entry.surveyCostingDeals += 1
-          }
+          entry.surveyCostingTotal += Number(deal.survey_costing)
+          entry.surveyCostingDeals += 1
         })
         setMonthlyCosData([...monthly.values()].sort((a, b) => a.month.localeCompare(b.month)).map(entry => ({
           ...entry,
@@ -493,7 +492,7 @@ export default function UnitAnalysis() {
     
     <section className="unit-analysis-panel" style={{marginTop:24}}>
       <div className="unit-analysis-toolbar">
-        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Blue line: weighted monthly COS%. Orange line: average survey costing percentage recorded on eligible deals (negative values shown below zero). Includes only fully costed deals with an empty or £0 outstanding balance.</div></div>
+        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Blue line: weighted monthly COS%. Orange line: average survey costing percentage recorded on eligible deals (negative values shown below zero). Includes only fully costed deals with recorded survey costing and an empty or £0 outstanding balance.</div></div>
       </div>
       <div style={{width:"100%",height:320,padding:"16px 12px 12px"}}>
         {monthlyCosData.length ? <ResponsiveContainer width="100%" height="100%">
