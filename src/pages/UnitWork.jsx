@@ -24,6 +24,7 @@ export default function UnitWork() {
   const [rows,setRows]=useState([])
   const [loading,setLoading]=useState(true)
   const [error,setError]=useState("")
+  const [activeTab,setActiveTab]=useState("SURVEY")
   const [search,setSearch]=useState("")
   const [supplier,setSupplier]=useState("all")
   const [department,setDepartment]=useState("all")
@@ -57,6 +58,7 @@ export default function UnitWork() {
   const filtered=useMemo(()=>{
     const q=search.trim().toLowerCase()
     return rows.filter(r=>{
+      if(label(r.department).toUpperCase()!==activeTab)return false
       if(supplier!=="all"&&label(r.supplier)!==supplier)return false
       if(department!=="all"&&label(r.department)!==department)return false
       if(unitType!=="all"&&label(r.unit_type)!==unitType)return false
@@ -65,9 +67,9 @@ export default function UnitWork() {
       if(q&&!([r.UUID,r.appointment_id,r.contract_number,r.location,r.unit_type,r.supplier,r.department].some(v=>String(v||"").toLowerCase().includes(q))))return false
       return true
     })
-  },[rows,search,supplier,department,unitType,orderedFilter])
+  },[rows,activeTab,search,supplier,department,unitType,orderedFilter])
 
-  useEffect(()=>{setTablePage(0)},[search,supplier,department,unitType,orderedFilter])
+  useEffect(()=>{setTablePage(0)},[activeTab,search,supplier,department,unitType,orderedFilter])
 
   const totalCost=filtered.reduce((s,r)=>s+(Number(r.net_product_cost)||0),0)
   const ordered=filtered.filter(r=>r.ordered_date||r.supplier).length
@@ -89,6 +91,7 @@ export default function UnitWork() {
     </div>
     {error&&<div style={{padding:12,borderRadius:8,background:"#fff1f0",color:"#b42318",fontSize:12}}>{error}</div>}
     <div style={{fontSize:11,color:"#8793a0"}}>{loading?"Loading all unit records for analysis…":`${count(rows.length)} unit records loaded${lastUpdated?` · refreshed ${lastUpdated.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}`:""}`}</div>
+    <div style={{display:"flex",gap:8,borderBottom:"1px solid #e3e9ef",paddingBottom:10}}>{[["SURVEY","Survey Units"],["SALES","Sales Units"]].map(([value,title])=><button key={value} onClick={()=>setActiveTab(value)} style={{padding:"9px 16px",borderRadius:8,border:activeTab===value?"1px solid #1677b8":"1px solid #dce3ea",background:activeTab===value?"#eaf5fc":"#fff",color:activeTab===value?"#12669d":"#526273",fontWeight:700,fontSize:12,cursor:"pointer"}}>{title}</button>)}</div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12}}>
       <Metric title="Units" value={count(filtered.length)} detail="Matching current filters" icon={Boxes}/>
       <Metric title="Net product cost" value={money(totalCost)} detail="Sum of recorded unit costs" icon={PoundSterling}/>
