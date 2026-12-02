@@ -38,6 +38,9 @@ export default function UnitWork() {
   const [dealsError,setDealsError]=useState("")
   const [dealSearch,setDealSearch]=useState("")
   const [dealPage,setDealPage]=useState(0)
+  const [dealSubTab,setDealSubTab]=useState("update")
+  const [exceptionSearch,setExceptionSearch]=useState("")
+  const [exceptionPage,setExceptionPage]=useState(0)
 
   const load=useCallback(async()=>{
     if(!supabase){setError("Supabase is not configured.");setLoading(false);return}
@@ -45,7 +48,7 @@ export default function UnitWork() {
     try{
       const all=[];let from=0
       while(true){
-        const {data,error:queryError}=await supabase.from("units").select(FIELDS).not("created_date","is",null).order("created_date",{ascending:false}).range(from,from+BATCH_SIZE-1)
+        const {data,error:queryError}=await supabase.from("units").select(FIELDS).order("created_date",{ascending:false,nullsFirst:false}).range(from,from+BATCH_SIZE-1)
         if(queryError)throw queryError
         const batch=data||[];all.push(...batch)
         if(batch.length<BATCH_SIZE)break
@@ -114,6 +117,16 @@ export default function UnitWork() {
   const matchingDeals=dealRecords.filter(d=>d.costedCount<d.unitCount).filter(d=>!dealSearch.trim()||[d.customerName,d.key].join(" ").toLowerCase().includes(dealSearch.trim().toLowerCase()))
   const DEAL_PAGE_SIZE=10
   const visibleDeals=matchingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE)
+  const surveyUnits=rows.filter(r=>label(r.department).toUpperCase()==="SURVEY")
+  const exceptionDefinitions={
+    contract:{label:"Units without contract numbers",rows:surveyUnits.filter(r=>!String(r.contract_number||"").trim())},
+    ordered:{label:"Units without ordered dates",rows:surveyUnits.filter(r=>!r.ordered_date)},
+    fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
+  }
+  const activeException=exceptionDefinitions[dealSubTab]
+  const matchingExceptions=(activeException?.rows||[]).filter(r=>!exceptionSearch.trim()||[r.UUID,r.appointment_id,r.contract_number,r.location,r.unit_type,r.supplier].some(v=>String(v||"").toLowerCase().includes(exceptionSearch.trim().toLowerCase())))
+  const EXCEPTION_PAGE_SIZE=10
+  const visibleExceptions=matchingExceptions.slice(exceptionPage*EXCEPTION_PAGE_SIZE,(exceptionPage+1)*EXCEPTION_PAGE_SIZE)
     const totalCost=filtered.reduce((s,r)=>s+(Number(r.net_product_cost)||0),0)
   const ordered=filtered.filter(r=>r.ordered_date||r.supplier).length
   const avgCost=filtered.length?totalCost/filtered.length:0
@@ -136,6 +149,12 @@ export default function UnitWork() {
       {[["survey","Survey Units"],["deals","Deals to Update"],["analysis","Unit Analysis"]].map(([value,title])=><button key={value} type="button" role="tab" aria-selected={activeTab===value} onClick={()=>setActiveTab(value)} style={{padding:"9px 16px",borderRadius:8,border:activeTab===value?"1px solid #1677b8":"1px solid #dce3ea",background:activeTab===value?"#eaf5fc":"#fff",color:activeTab===value?"#12669d":"#526273",fontWeight:700,fontSize:12,cursor:"pointer"}}>{title}</button>)}
     </div>
     {activeTab==="analysis" ? <UnitAnalysis/> : activeTab==="deals" ? <>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Deals to Update</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Review deals and survey units with missing information.</p></div></div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",borderBottom:"1px solid #e3e9ef",paddingBottom:10}}>
+        {[["update","Update Deals"],["contract","Units without contract numbers"],["ordered","Units without ordered dates"],["fitter","Units without fitter counts"]].map(([key,title])=><button key={key} type="button" onClick={()=>{setDealSubTab(key);setExceptionPage(0);setExceptionSearch("")}} style={{padding:"8px 12px",borderRadius:7,border:dealSubTab===key?"1px solid #1677b8":"1px solid #dce3ea",background:dealSubTab===key?"#eaf5fc":"#fff",color:dealSubTab===key?"#12669d":"#526273",fontSize:11,fontWeight:700,cursor:"pointer"}}>{title}{key!=="update"?` (${count(exceptionDefinitions[key].rows.length)})`:""}</button>)}
+      </div>
+      {dealSubTab==="update" ? <>
+      <div style={{fontSize:11,color:"#8793a0"}}>{dealsLoading?"Loading deals…":`${count(matchingDeals.length)} deals`}</div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Deals to Update</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Survey deals with ordered units, ready for unit cost updates.</p></div><div style={{fontSize:11,color:"#8793a0"}}>{dealsLoading?"Loading deals…":`${count(matchingDeals.length)} deals`}</div></div>
       <div style={{...panel,padding:0,overflow:"hidden"}}>
         <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><h3 style={{margin:0,fontSize:16,color:"#172b3a"}}>Update Deals</h3><div style={{position:"relative",width:290,maxWidth:"100%"}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#8793a0"}}/><input value={dealSearch} onChange={e=>{setDealSearch(e.target.value);setDealPage(0)}} placeholder="Search customer or appointment…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #dce3ea",borderRadius:8,fontSize:12}}/></div></div>
@@ -145,6 +164,13 @@ export default function UnitWork() {
         </tbody></table></div>
         <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><span style={{fontSize:11,color:"#718096"}}>Showing {matchingDeals.length?dealPage*DEAL_PAGE_SIZE+1:0}–{Math.min((dealPage+1)*DEAL_PAGE_SIZE,matchingDeals.length)} of {count(matchingDeals.length)}</span><div style={{display:"flex",gap:8}}><button disabled={dealPage===0} onClick={()=>setDealPage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><button disabled={(dealPage+1)*DEAL_PAGE_SIZE>=matchingDeals.length} onClick={()=>setDealPage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div></div>
       </div>
+      </> : <div style={{...panel,padding:0,overflow:"hidden"}}>
+        <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h3 style={{margin:0,fontSize:16,color:"#172b3a"}}>{activeException?.label}</h3><p style={{margin:"4px 0 0",fontSize:11,color:"#8793a0"}}>{count(matchingExceptions.length)} matching survey units</p></div><div style={{position:"relative",width:290,maxWidth:"100%"}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#8793a0"}}/><input value={exceptionSearch} onChange={e=>{setExceptionSearch(e.target.value);setExceptionPage(0)}} placeholder="Search unit, contract or customer…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #dce3ea",borderRadius:8,fontSize:12}}/></div></div>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:850}}><thead><tr>{["Created date","Customer / location","Unit type","Contract number","Ordered date","Fitter count","Supplier","UUID"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:9,color:"#687782",textTransform:"uppercase",background:"#fafbfc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>
+          {loading?<tr><td colSpan={8} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>Loading units…</td></tr>:visibleExceptions.length===0?<tr><td colSpan={8} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>No units match this list.</td></tr>:visibleExceptions.map((unit,i)=><tr key={unit.UUID||i}><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(unit.created_date)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.location||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.unit_type||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.contract_number||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(unit.ordered_date)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.fitter_unit_count??"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{unit.supplier||"—"}</td><td style={{padding:12,fontSize:10,borderBottom:"1px solid #edf1f5"}}>{unit.UUID||"—"}</td></tr>)}
+        </tbody></table></div>
+        <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><span style={{fontSize:11,color:"#718096"}}>Showing {matchingExceptions.length?exceptionPage*EXCEPTION_PAGE_SIZE+1:0}–{Math.min((exceptionPage+1)*EXCEPTION_PAGE_SIZE,matchingExceptions.length)} of {count(matchingExceptions.length)}</span><div style={{display:"flex",gap:8}}><button disabled={exceptionPage===0} onClick={()=>setExceptionPage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><button disabled={(exceptionPage+1)*EXCEPTION_PAGE_SIZE>=matchingExceptions.length} onClick={()=>setExceptionPage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div></div>
+      </div>}
     </> : <>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
       <div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Unit Work</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Analysis of survey units, specifications, suppliers and ordering activity.</p></div>
