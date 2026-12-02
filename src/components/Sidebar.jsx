@@ -194,6 +194,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={Presentation} label="Templates" active={isActive("templates")} onClick={() => navigate("templates")}/>
             <NavItem icon={FileText} label="ECOF Template" active={isActive("ecof-template")} onClick={() => navigate("ecof-template")}/>
             <NavItem icon={Sun} label="Solar Pipeline" active={isActive("solar-pipeline")} onClick={() => navigate("solar-pipeline")}/>
+            <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
             <NavItem icon={FileCheck} label="ENA Applications" active={isActive("ena-applications")} onClick={() => navigate("ena-applications")}/>
             <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
           </Folder>}
