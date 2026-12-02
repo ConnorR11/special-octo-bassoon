@@ -72,6 +72,8 @@ function CustomerDetail({
   const videoUploadActiveRef = useRef(false)
   const checklistAutosaveTimerRef = useRef(null)
   const checklistSavePromiseRef = useRef(null)
+  const checklistSavePendingRef = useRef(false)
+  const [checklistAutosaveRevision, setChecklistAutosaveRevision] = useState(0)
   const [documentError, setDocumentError] = useState("")
   const [documentNotice, setDocumentNotice] = useState("")
   const [openingDocument, setOpeningDocument] = useState("")
@@ -654,7 +656,14 @@ function CustomerDetail({
   }, [deal?.id, deal?.appointment_row_id])
 
   useEffect(() => {
-    if (!deal?.id || !surveyAnswersLoaded || videoUploadActiveRef.current || uploadingCategory === "survey_video") return
+    if (!deal?.id || !surveyAnswersLoaded) return
+    // If the checklist changes during a video transfer, queue the save. Do
+    // not issue a database request alongside the video upload.
+    if (videoUploadActiveRef.current) {
+      checklistSavePendingRef.current = true
+      return
+    }
+    checklistSavePendingRef.current = false
     if (checklistAutosaveTimerRef.current) clearTimeout(checklistAutosaveTimerRef.current)
     checklistAutosaveTimerRef.current = setTimeout(async () => {
       checklistAutosaveTimerRef.current = null
@@ -686,7 +695,7 @@ function CustomerDetail({
       if (checklistAutosaveTimerRef.current) clearTimeout(checklistAutosaveTimerRef.current)
       checklistAutosaveTimerRef.current = null
     }
-  }, [surveyAnswers, surveyAnswersLoaded, deal?.id, uploadingCategory])
+  }, [surveyAnswers, surveyAnswersLoaded, deal?.id, checklistAutosaveRevision])
 
   async function uploadDocuments(category, fileList) {
     const files = Array.from(fileList || [])
@@ -792,10 +801,21 @@ function CustomerDetail({
       await loadDocuments()
     } catch (err) {
       console.error("Unable to upload deal documents:", err)
-      setDocumentError(err?.message || "Unable to upload file. Please try again.")
+      // Reload first: loadDocuments clears the document error at its start,
+      // so setting the upload error before reloading silently hid the cause.
       await loadDocuments()
+      setDocumentError(err?.message || "Unable to upload file. Please try again.")
     } finally {
-      if (category === "survey_video") videoUploadActiveRef.current = false
+      if (category === "survey_video") {
+        videoUploadActiveRef.current = false
+        // Only flush checklist edits queued during a successful video transfer.
+        // On failure, wait for the next checklist edit so autosave cannot look
+        // like it interrupted the failed upload.
+        if (uploadedCount > 0 && checklistSavePendingRef.current) {
+          checklistSavePendingRef.current = false
+          setChecklistAutosaveRevision(value => value + 1)
+        }
+      }
       setUploadingCategory("")
       setVideoUploadProgress(0)
       setVideoUploadStatus("")
