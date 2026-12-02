@@ -143,7 +143,7 @@ export default function UnitWork() {
     fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
   }
   const activeException=exceptionDefinitions[dealSubTab]
-  const fitterCountCandidates=surveyUnits.filter(r=>r.fitter_unit_count==null&&r.UUID&&((String(r.unit_type||"").trim().toLowerCase()==="french / patio door"&&Number(r.width)>2000)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&r.width!=null&&Number.isFinite(Number(r.width))&&Number(r.width)>0&&Number(r.width)<3000)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&Number(r.width)>=3000)))
+  const fitterCountCandidates=surveyUnits.filter(r=>r.fitter_unit_count==null&&r.UUID&&((String(r.unit_type||"").trim().toLowerCase()==="french / patio door"&&Number(r.width)>0)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&r.width!=null&&Number.isFinite(Number(r.width))&&Number(r.width)>0&&Number(r.width)<3000)||(String(r.unit_type||"").trim().toLowerCase()==="window"&&Number(r.width)>=3000)))
   const frenchDoorMissingFitterCount=fitterCountCandidates.length
   const matchingExceptions=(activeException?.rows||[]).filter(r=>!exceptionSearch.trim()||[r.UUID,r.appointment_id,r.contract_number,r.dealContractNumber,r.contractIssue,r.relatedCustomer,r.location,r.unit_type,r.supplier].some(v=>String(v||"").toLowerCase().includes(exceptionSearch.trim().toLowerCase())))
   const EXCEPTION_PAGE_SIZE=10
@@ -151,14 +151,14 @@ export default function UnitWork() {
   const updateFrenchDoorFitterCounts=async()=>{
     if(fitterUpdateLoading||frenchDoorMissingFitterCount===0)return
     const candidates=fitterCountCandidates
-    if(!window.confirm(`Apply fitter counts to ${candidates.length} eligible units with an empty fitter count? French / Patio Doors wider than 2,000mm and Windows 3,000mm or wider will be set to 2. Windows under 3,000mm will be set to 1. Existing counts will not be changed.`))return
+    if(!window.confirm(`Apply fitter counts to ${candidates.length} eligible units with an empty fitter count? French / Patio Doors over 2,000mm will be set to 2 and those under 2,000mm will be set to 1. Windows 3,000mm or wider will be set to 2 and those under 3,000mm will be set to 1. Existing counts will not be changed.`))return
     setFitterUpdateLoading(true);setFitterUpdateMessage("")
     try{
       let updated=0, setToOne=0, setToTwo=0
       const groups=new Map([[1,[]],[2,[]]])
       candidates.forEach(unit=>{
         const type=String(unit.unit_type||"").trim().toLowerCase()
-        const target=type==="window"&&Number(unit.width)<3000?1:2
+        const target=(type==="window"&&Number(unit.width)<3000)||(type==="french / patio door"&&Number(unit.width)<2000)?1:2
         groups.get(target).push(unit.UUID)
       })
       for(const [target,ids] of groups){
