@@ -1,10 +1,9 @@
 import React, { useState } from "react"
-import { RefreshCw, FileCheck, Sun, Boxes, Database, UserRound, BriefcaseBusiness } from "lucide-react"
+import { RefreshCw, FileCheck, Sun, Database, UserRound, BriefcaseBusiness } from "lucide-react"
 import BulkUpdater from "./BulkUpdater"
 import DataClean from "./DataClean"
 import IWACertificates from "./IWACertificates"
 import SolarBackend from "./SolarBackend"
-import UnitAnalysis from "./UnitAnalysis"
 
 const tabs = [
   { id: "connor", label: "Connor", icon: UserRound },
@@ -15,7 +14,6 @@ const connorTabs = [
   { id: "data-clean", label: "Data Clean", icon: Database },
   { id: "iwa-certificates", label: "IWA Certificates", icon: FileCheck },
   { id: "solar-backend", label: "Solar Backend", icon: Sun },
-  { id: "unit-analysis", label: "Unit Analysis", icon: Boxes },
 ]
 
 export default function DigitalTeam({ permissionLevel = 1, onOpenAppointment }) {
@@ -36,7 +34,6 @@ export default function DigitalTeam({ permissionLevel = 1, onOpenAppointment }) 
         "data-clean": { title: "Data Clean", subtitle: "Review and maintain data quality across CRM records.", icon: Database },
         "iwa-certificates": { title: "IWA Certificates", subtitle: "Match, review and manage IWA certificates.", icon: FileCheck },
         "solar-backend": { title: "Solar Backend", subtitle: "Manage solar system data and backend operations.", icon: Sun },
-        "unit-analysis": { title: "Unit Analysis", subtitle: "Review unit-level analysis and operational data.", icon: Boxes },
       })[activeConnorTab]
   const PageIcon = pageMeta.icon
   const hero = <div style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, minHeight: 112, padding: "20px 24px", marginBottom: 16, borderRadius: 13, background: "linear-gradient(115deg, #10264a 0%, #173b69 58%, #24558a 100%)", boxShadow: "0 5px 16px rgba(15, 35, 67, .14)" }}>
@@ -65,7 +62,7 @@ export default function DigitalTeam({ permissionLevel = 1, onOpenAppointment }) 
             </select>
           </label>
         </div>
-        {activeConnorTab === "bulk-updater" ? <BulkUpdater/> : activeConnorTab === "data-clean" ? <DataClean onOpenAppointment={onOpenAppointment}/> : activeConnorTab === "iwa-certificates" ? <IWACertificates/> : activeConnorTab === "solar-backend" ? <SolarBackend onSelectAppointment={onOpenAppointment}/> : <UnitAnalysis/>}
+        {activeConnorTab === "bulk-updater" ? <BulkUpdater/> : activeConnorTab === "data-clean" ? <DataClean onOpenAppointment={onOpenAppointment}/> : activeConnorTab === "iwa-certificates" ? <IWACertificates/> : <SolarBackend onSelectAppointment={onOpenAppointment}/>}
       </div>
     </div>
     <style>{'@media(max-width:700px){.digital-team-workspace{padding:10px!important}.digital-team-workspace select{min-width:0!important;max-width:55vw!important}}'}</style>
