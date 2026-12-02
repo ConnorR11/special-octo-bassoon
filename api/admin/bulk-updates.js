@@ -407,9 +407,135 @@ async function runInstallationDateBackfill(config, { limit, offset, dryRun }) {
   }
 }
 
+async function resolveCostingFieldKeys(token) {
+  const response = await fetchPipedriveWithRateLimitRetry(`https://api.pipedrive.com/api/v2/dealFields?limit=500&api_token=${encodeURIComponent(token)}`, { headers: { Accept: "application/json" } })
+  const json = await responseJson(response)
+  if (!response.ok || !json?.success || !Array.isArray(json.data)) throw new Error(`Pipedrive deal fields lookup failed (HTTP ${response.status})`)
+  const normalise = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "")
+  const fields = json.data
+  const sales = fields.find(field => ["salescosting", "salecosting"].includes(normalise(field.name || field.field_name || field.label)))
+  const survey = fields.find(field => normalise(field.name || field.field_name || field.label) === "surveycosting")
+  const salesKey = String(sales?.field_code || sales?.key || "").trim()
+  const surveyKey = String(survey?.field_code || survey?.key || "").trim()
+  if (!salesKey || !surveyKey) {
+    throw new Error("Could not resolve both Pipedrive costing fields. Expected Sales Costing and Survey: Costing. Check the exact field names in Pipedrive.")
+  }
+  return { salesKey, surveyKey }
+}
+
+function normaliseCostingNumber(value) {
+  let current = value
+  for (let i = 0; i < 5; i += 1) {
+    if (current == null || current === "") return null
+    if (typeof current !== "object" || Array.isArray(current)) break
+    if (Object.prototype.hasOwnProperty.call(current, "value")) current = current.value
+    else break
+  }
+  if (current == null || current === "") return null
+  const number = Number(String(current).replace(/[^0-9.-]/g, ""))
+  return Number.isFinite(number) ? number : null
+}
+
+async function getMissingCostingRows(config, limit, offset) {
+  const url = new URL(`${config.supabaseUrl}/rest/v1/deals`)
+  url.searchParams.set("select", "id,pipedrive_deal_id,customer_name,contract_number,sales_costing,survey_costing")
+  url.searchParams.set("pipedrive_deal_id", "not.is.null")
+  url.searchParams.set("or", "(sales_costing.is.null,survey_costing.is.null)")
+  url.searchParams.set("order", "sale_date.asc.nullslast,id.asc")
+  url.searchParams.set("limit", String(limit))
+  url.searchParams.set("offset", String(offset))
+  const response = await fetch(url, { headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, Accept: "application/json", Prefer: "count=exact" } })
+  const rows = await responseJson(response)
+  if (!response.ok || !Array.isArray(rows)) throw new Error(`Supabase costing lookup failed (HTTP ${response.status})`)
+  const totalMatch = String(response.headers.get("content-range") || "").match(/\\/(\\d+)$/)
+  return { rows, total: totalMatch ? Number(totalMatch[1]) : null }
+}
+
+async function fetchPipedriveCostings(token, dealId, keys) {
+  const url = new URL(`https://api.pipedrive.com/api/v2/deals/${encodeURIComponent(dealId)}`)
+  url.searchParams.set("api_token", token)
+  url.searchParams.set("custom_fields", [keys.salesKey, keys.surveyKey].join(","))
+  const response = await fetchPipedriveWithRateLimitRetry(url.toString(), { headers: { Accept: "application/json" } })
+  const json = await responseJson(response)
+  if (!response.ok || !json?.success || !json?.data) return { error: `Pipedrive deal lookup failed (HTTP ${response.status})` }
+  const deal = json.data
+  const custom = deal.custom_fields && typeof deal.custom_fields === "object" ? deal.custom_fields : deal
+  return {
+    salesCosting: normaliseCostingNumber(custom[keys.salesKey] ?? deal[keys.salesKey]),
+    surveyCosting: normaliseCostingNumber(custom[keys.surveyKey] ?? deal[keys.surveyKey]),
+  }
+}
+
+async function updateCostingsIfStillMissing(config, row, values) {
+  const patch = {}
+  if (row.sales_costing == null && values.salesCosting != null) patch.sales_costing = values.salesCosting
+  if (row.survey_costing == null && values.surveyCosting != null) patch.survey_costing = values.surveyCosting
+  if (!Object.keys(patch).length) return { success: false, skipped: true }
+  patch.updated_at = new Date().toISOString()
+  const url = new URL(`${config.supabaseUrl}/rest/v1/deals`)
+  url.searchParams.set("id", `eq.${row.id}`)
+  url.searchParams.set("pipedrive_deal_id", `eq.${row.pipedrive_deal_id}`)
+  const response = await fetch(url, { method: "PATCH", headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(patch) })
+  const updated = await responseJson(response)
+  if (!response.ok || !Array.isArray(updated)) return { success: false, error: `Supabase costing update failed (HTTP ${response.status})` }
+  return { success: updated.length === 1, skipped: updated.length === 0, changedFields: Object.keys(patch).filter(key => key !== "updated_at") }
+}
+
+async function runCostingBackfill(config, { limit, offset, dryRun }) {
+  const { rows, total } = await getMissingCostingRows(config, limit, offset)
+  if (!rows.length) return { job: "backfill-pipedrive-costings", dryRun, requested: 0, updated: 0, previewed: 0, skipped: 0, failed: 0, totalMissing: total, nextOffset: null, results: [] }
+  const keys = await resolveCostingFieldKeys(config.pipedriveToken)
+  const results = new Array(rows.length)
+  let cursor = 0
+  const worker = async () => {
+    while (true) {
+      const index = cursor++
+      if (index >= rows.length) return
+      const row = rows[index]
+      const dealId = String(row.pipedrive_deal_id)
+      try {
+        const found = await fetchPipedriveCostings(config.pipedriveToken, dealId, keys)
+        if (found.error) {
+          results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: "failed", error: found.error }
+          continue
+        }
+        const changes = {}
+        if (row.sales_costing == null && found.salesCosting != null) changes.sales_costing = found.salesCosting
+        if (row.survey_costing == null && found.surveyCosting != null) changes.survey_costing = found.surveyCosting
+        if (!Object.keys(changes).length) {
+          results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: "skipped", error: "Pipedrive returned no costing values for the missing fields" }
+          continue
+        }
+        if (dryRun) {
+          results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: "preview", changedFields: Object.keys(changes), ...changes }
+          continue
+        }
+        const update = await updateCostingsIfStillMissing(config, row, found)
+        results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: update.success ? "updated" : update.skipped ? "skipped" : "failed", changedFields: update.changedFields || Object.keys(changes), ...changes, ...(update.error ? { error: update.error } : {}) }
+      } catch (error) {
+        results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: "failed", error: error instanceof Error ? error.message : "Unexpected error processing this deal" }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, rows.length) }, () => worker()))
+  return {
+    job: "backfill-pipedrive-costings",
+    dryRun,
+    requested: rows.length,
+    updated: results.filter(item => item.status === "updated").length,
+    previewed: results.filter(item => item.status === "preview").length,
+    skipped: results.filter(item => item.status === "skipped").length,
+    failed: results.filter(item => item.status === "failed").length,
+    totalMissing: total,
+    nextOffset: rows.length === limit && (total === null || total > 0) ? 0 : null,
+    results,
+  }
+}
+
 const JOBS = {
   "backfill-pipedrive-stages": runBackfill,
   "backfill-installation-start-dates": runInstallationDateBackfill,
+  "backfill-pipedrive-costings": runCostingBackfill,
 }
 
 export default async function handler(req, res) {
