@@ -34,6 +34,7 @@ export default function UnitWork() {
   const [tablePage,setTablePage]=useState(0)
   const [lastUpdated,setLastUpdated]=useState(null)
   const [dealRecords,setDealRecords]=useState([])
+  const [dealContractMap,setDealContractMap]=useState({})
   const [dealsLoading,setDealsLoading]=useState(false)
   const [dealsError,setDealsError]=useState("")
   const [dealSearch,setDealSearch]=useState("")
@@ -86,20 +87,24 @@ export default function UnitWork() {
     let cancelled=false
     async function loadDeals(){
       if(!supabase||!rows.length)return
-      const orderedUnits=rows.filter(r=>label(r.department).toUpperCase()==="SURVEY"&&r.ordered_date&&r.appointment_id)
-      const ids=[...new Set(orderedUnits.map(r=>String(r.appointment_id).trim()).filter(Boolean))]
-      if(!ids.length){setDealRecords([]);return}
+      const surveyRows=rows.filter(r=>label(r.department).toUpperCase()==="SURVEY"&&r.appointment_id)
+      const orderedUnits=surveyRows.filter(r=>r.ordered_date)
+      const ids=[...new Set(surveyRows.map(r=>String(r.appointment_id).trim()).filter(Boolean))]
+      if(!ids.length){setDealRecords([]);setDealContractMap({});return}
       setDealsLoading(true);setDealsError("")
       try{
         const deals=[]
         for(let i=0;i<ids.length;i+=100){
-          const {data,error}=await supabase.from("deals").select("appointment_row_id,customer_name,net_value,survey_costing").in("appointment_row_id",ids.slice(i,i+100))
+          const {data,error}=await supabase.from("deals").select("appointment_row_id,customer_name,net_value,survey_costing,contract_number").in("appointment_row_id",ids.slice(i,i+100))
           if(error)throw error
           deals.push(...(data||[]))
         }
         if(cancelled)return
         const byId=new Map()
         deals.forEach(d=>{const id=String(d.appointment_row_id||"").trim();if(id&&!byId.has(id))byId.set(id,d)})
+        const contractMap={}
+        byId.forEach((deal,id)=>{contractMap[id]=String(deal.contract_number||"").trim()})
+        setDealContractMap(contractMap)
         const grouped=new Map()
         orderedUnits.forEach(unit=>{
           const id=String(unit.appointment_id).trim(),deal=byId.get(id)
@@ -121,7 +126,7 @@ export default function UnitWork() {
   const visibleDeals=matchingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE)
   const surveyUnits=rows.filter(r=>label(r.department).toUpperCase()==="SURVEY")
   const exceptionDefinitions={
-    contract:{label:"Units with mismatch contract numbers",rows:surveyUnits.filter(r=>!String(r.contract_number||"").trim()||String(r.contract_number||"").trim()!==String((dealRecords.find(d=>d.key===String(r.appointment_id||"").trim())||{}).dealContractNumber||"").trim())},
+    contract:{label:"Units with mismatch contract numbers",rows:surveyUnits.filter(r=>{const unitContract=String(r.contract_number||"").trim();const dealContract=String(dealContractMap[String(r.appointment_id||"").trim()]||"").trim();return !unitContract||(dealContract&&unitContract!==dealContract)})},
     ordered:{label:"Units without ordered dates",rows:surveyUnits.filter(r=>!r.ordered_date)},
     fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
   }
