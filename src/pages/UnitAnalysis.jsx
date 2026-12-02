@@ -202,26 +202,25 @@ export default function UnitAnalysis() {
         Number(row.net_product_cost) > 0 &&
         text(row.appointment_id)
       )
-      const appointmentIds = [...new Set(costedRows.map(row => text(row.appointment_id)))]
-      if (!appointmentIds.length) {
-        setDealRecords([])
-        setDealsError("")
-        setDealsLoading(false)
-        return
-      }
       setDealsLoading(true)
       setDealsError("")
       try {
         const matchedDeals = []
-        for (let i = 0; i < appointmentIds.length; i += 100) {
-          const batch = appointmentIds.slice(i, i + 100)
-          const { data, error: dealFetchError } = await supabase
+        let dealFrom = 0
+        while (true) {
+          const { data: dealBatch, error: dealFetchError } = await supabase
             .from("deals")
             .select("appointment_row_id, net_value, survey_costing, pipedrive_stage, customer_name, sale_date, balance_outstanding")
-            .in("appointment_row_id", batch)
+            .gte("sale_date", "2025-01-01")
+            .range(dealFrom, dealFrom + PAGE_SIZE - 1)
           if (dealFetchError) throw dealFetchError
-          matchedDeals.push(...(data || []))
+          const batch = dealBatch || []
+          matchedDeals.push(...batch)
+          if (batch.length < PAGE_SIZE) break
+          dealFrom += PAGE_SIZE
         }
+        if (cancelled) return
+        const appointmentIds = [...new Set(matchedDeals.map(deal => text(deal.appointment_row_id)).filter(Boolean))]
         const allUnitsForAppointments = []
         for (let i = 0; i < appointmentIds.length; i += 100) {
           const batch = appointmentIds.slice(i, i + 100)
@@ -303,7 +302,7 @@ export default function UnitAnalysis() {
           )
           const balanceOutstanding = deal.balance_outstanding == null || deal.balance_outstanding === "" ? null : Number(deal.balance_outstanding)
           const netValue = Number(deal.net_value)
-          if (!deal.sale_date || deal.sale_date < "2025-01-01" || !(netValue > 0) || balanceOutstanding !== 0 || !allUnitsCosted) return
+          if (!deal.sale_date || deal.sale_date < "2025-01-01" || !(netValue > 0) || (balanceOutstanding !== null && balanceOutstanding !== 0) || !allUnitsCosted) return
           const month = deal.sale_date.slice(0, 7)
           if (!monthly.has(month)) monthly.set(month, { month, cos: 0, netValue: 0, deals: 0 })
           const entry = monthly.get(month)
@@ -489,7 +488,7 @@ export default function UnitAnalysis() {
     
     <section className="unit-analysis-panel" style={{marginTop:24}}>
       <div className="unit-analysis-toolbar">
-        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Weighted monthly COS% = total COS ÷ total deal net value. Includes only fully costed deals with £0 outstanding balance.</div></div>
+        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Weighted monthly COS% = total COS ÷ total deal net value. Includes only fully costed deals with an empty or £0 outstanding balance.</div></div>
       </div>
       <div style={{width:"100%",height:320,padding:"16px 12px 12px"}}>
         {monthlyCosData.length ? <ResponsiveContainer width="100%" height="100%">
