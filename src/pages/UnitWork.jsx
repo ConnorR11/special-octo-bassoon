@@ -39,7 +39,7 @@ export default function UnitWork() {
     try{
       const all=[];let from=0
       while(true){
-        const {data,error:queryError}=await supabase.from("units").select(FIELDS).order("created_date",{ascending:false}).range(from,from+BATCH_SIZE-1)
+        const {data,error:queryError}=await supabase.from("units").select(FIELDS).not("created_date","is",null).order("created_date",{ascending:false}).range(from,from+BATCH_SIZE-1)
         if(queryError)throw queryError
         const batch=data||[];all.push(...batch)
         if(batch.length<BATCH_SIZE)break
