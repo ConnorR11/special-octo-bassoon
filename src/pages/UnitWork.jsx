@@ -1,0 +1,116 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell, LineChart, Line } from "recharts"
+import { RefreshCw, Search, Boxes, PackageCheck, PoundSterling, Truck, Filter } from "lucide-react"
+import { supabase } from "../lib/supabase"
+
+const PAGE_SIZE = 50
+const BATCH_SIZE = 1000
+const FIELDS = "UUID,appointment_id,unit_type,contract_number,created_date,location,department,supplier,ordered_date,size_choice,size_value,colour_choice,colour_value,finish_choice,finish_value,style_choice,style_value,glass_choice,glass_value,handle_choice,handle_value,fixed_choice,openers_choice,extras_choice,extras_value,discountable,nondiscountable,net_product_cost,unit_counts,height,width,fitter_unit_count,avg_net_pos"
+const COLORS = ["#1677b8","#10a37f","#f59e0b","#7c3aed","#e05d44","#64748b","#db2777","#0891b2"]
+const panel = { background:"#fff", border:"1px solid #e3e9ef", borderRadius:12, padding:16, boxShadow:"0 2px 8px rgba(15,23,42,.035)" }
+const money = value => Number(value||0).toLocaleString("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0})
+const count = value => Number(value||0).toLocaleString("en-GB")
+const label = value => String(value||"Not recorded").trim() || "Not recorded"
+function groupBy(rows,key,valueKey=null) {
+  const map=new Map()
+  rows.forEach(row=>{const k=label(row[key]);const current=map.get(k)||{name:k,count:0,value:0};current.count++;current.value+=Number(valueKey?row[valueKey]:0)||0;map.set(k,current)})
+  return [...map.values()].sort((a,b)=>b.count-a.count)
+}
+function dateKey(value) { if(!value)return null; const d=new Date(value); return Number.isNaN(d.getTime())?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}` }
+function dateLabel(value) { if(!value)return "—"; const d=new Date(value); return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}) }
+function Metric({title,value,detail,icon:Icon}) { return <div style={panel}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={{fontSize:11,color:"#718096",fontWeight:650}}>{title}</span><Icon size={17} color="#718096"/></div><div style={{fontSize:25,fontWeight:800,color:"#172b3a",marginTop:8}}>{value}</div><div style={{fontSize:10,color:"#8995a3",marginTop:4}}>{detail}</div></div> }
+
+export default function UnitWork() {
+  const [rows,setRows]=useState([])
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState("")
+  const [search,setSearch]=useState("")
+  const [supplier,setSupplier]=useState("all")
+  const [department,setDepartment]=useState("all")
+  const [unitType,setUnitType]=useState("all")
+  const [orderedFilter,setOrderedFilter]=useState("all")
+  const [tablePage,setTablePage]=useState(0)
+  const [lastUpdated,setLastUpdated]=useState(null)
+
+  const load=useCallback(async()=>{
+    if(!supabase){setError("Supabase is not configured.");setLoading(false);return}
+    setLoading(true);setError("")
+    try{
+      const all=[];let from=0
+      while(true){
+        const {data,error:queryError}=await supabase.from("units").select(FIELDS).order("created_date",{ascending:false}).range(from,from+BATCH_SIZE-1)
+        if(queryError)throw queryError
+        const batch=data||[];all.push(...batch)
+        if(batch.length<BATCH_SIZE)break
+        from+=BATCH_SIZE
+      }
+      setRows(all);setLastUpdated(new Date())
+    }catch(err){setError(err?.message||"Unable to load unit records.");setRows([])}
+    finally{setLoading(false)}
+  },[])
+
+  useEffect(()=>{load()},[load])
+
+  const suppliers=useMemo(()=>[...new Set(rows.map(r=>label(r.supplier)))].sort(),[rows])
+  const departments=useMemo(()=>[...new Set(rows.map(r=>label(r.department)))].sort(),[rows])
+  const unitTypes=useMemo(()=>[...new Set(rows.map(r=>label(r.unit_type)))].sort(),[rows])
+  const filtered=useMemo(()=>{
+    const q=search.trim().toLowerCase()
+    return rows.filter(r=>{
+      if(supplier!=="all"&&label(r.supplier)!==supplier)return false
+      if(department!=="all"&&label(r.department)!==department)return false
+      if(unitType!=="all"&&label(r.unit_type)!==unitType)return false
+      if(orderedFilter==="ordered"&&!r.ordered_date&&!r.supplier)return false
+      if(orderedFilter==="not-ordered"&&(r.ordered_date||r.supplier))return false
+      if(q&&!([r.UUID,r.appointment_id,r.contract_number,r.location,r.unit_type,r.supplier,r.department].some(v=>String(v||"").toLowerCase().includes(q))))return false
+      return true
+    })
+  },[rows,search,supplier,department,unitType,orderedFilter])
+
+  useEffect(()=>{setTablePage(0)},[search,supplier,department,unitType,orderedFilter])
+
+  const totalCost=filtered.reduce((s,r)=>s+(Number(r.net_product_cost)||0),0)
+  const ordered=filtered.filter(r=>r.ordered_date||r.supplier).length
+  const avgCost=filtered.length?totalCost/filtered.length:0
+  const supplierData=useMemo(()=>groupBy(filtered,"supplier").slice(0,8),[filtered])
+  const typeData=useMemo(()=>groupBy(filtered,"unit_type").slice(0,8),[filtered])
+  const departmentData=useMemo(()=>groupBy(filtered,"department").slice(0,8),[filtered])
+  const monthlyData=useMemo(()=>{
+    const map=new Map()
+    filtered.forEach(r=>{const k=dateKey(r.created_date);if(!k)return;const v=map.get(k)||{month:k,units:0,cost:0};v.units++;v.cost+=Number(r.net_product_cost)||0;map.set(k,v)})
+    return [...map.values()].sort((a,b)=>a.month.localeCompare(b.month)).slice(-18)
+  },[filtered])
+  const pageRows=filtered.slice(tablePage*PAGE_SIZE,(tablePage+1)*PAGE_SIZE)
+
+  return <section style={{display:"grid",gap:16}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+      <div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Unit Work</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Analysis of costing units, specifications, suppliers and ordering activity.</p></div>
+      <button onClick={load} disabled={loading} style={{display:"inline-flex",alignItems:"center",gap:7,border:"1px solid #d7e0e8",background:"#fff",borderRadius:8,padding:"9px 12px",fontSize:12,cursor:"pointer"}}><RefreshCw size={14}/>{loading?"Loading…":"Refresh data"}</button>
+    </div>
+    {error&&<div style={{padding:12,borderRadius:8,background:"#fff1f0",color:"#b42318",fontSize:12}}>{error}</div>}
+    <div style={{fontSize:11,color:"#8793a0"}}>{loading?"Loading all unit records for analysis…":`${count(rows.length)} unit records loaded${lastUpdated?` · refreshed ${lastUpdated.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}`:""}`}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12}}>
+      <Metric title="Units" value={count(filtered.length)} detail="Matching current filters" icon={Boxes}/>
+      <Metric title="Net product cost" value={money(totalCost)} detail="Sum of recorded unit costs" icon={PoundSterling}/>
+      <Metric title="Average cost per unit" value={money(avgCost)} detail="Across matching unit records" icon={PoundSterling}/>
+      <Metric title="Ordered / supplier recorded" value={count(ordered)} detail={`${filtered.length?Math.round(ordered/filtered.length*100):0}% of matching units`} icon={PackageCheck}/>
+      <Metric title="Suppliers" value={count(new Set(filtered.map(r=>label(r.supplier)).filter(x=>x!=="Not recorded")).size)} detail="Distinct recorded suppliers" icon={Truck}/>
+    </div>
+    <div style={{...panel,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:10,alignItems:"end"}}>
+      <label style={{fontSize:11,color:"#64748b"}}>Search units<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="UUID, contract, location…" style={{display:"block",width:"100%",marginTop:5,padding:"9px 10px",border:"1px solid #dce3ea",borderRadius:7,fontSize:12}}/></label>
+      {[["Supplier",supplier,setSupplier,suppliers],["Department",department,setDepartment,departments],["Unit type",unitType,setUnitType,unitTypes]].map(([name,value,setter,options])=><label key={name} style={{fontSize:11,color:"#64748b"}}>{name}<select value={value} onChange={e=>setter(e.target.value)} style={{display:"block",width:"100%",marginTop:5,padding:"9px 10px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:12}}><option value="all">All {name.toLowerCase()}s</option>{options.map(v=><option key={v} value={v}>{v}</option>)}</select></label>)}
+      <label style={{fontSize:11,color:"#64748b"}}>Ordering status<select value={orderedFilter} onChange={e=>setOrderedFilter(e.target.value)} style={{display:"block",width:"100%",marginTop:5,padding:"9px 10px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:12}}><option value="all">All units</option><option value="ordered">Ordered / supplier recorded</option><option value="not-ordered">No order / supplier recorded</option></select></label>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(300px,1fr))",gap:14}}>
+      <div style={panel}><h3 style={{fontSize:13,margin:"0 0 12px",color:"#253746"}}>Units created by month</h3><div style={{height:235}}><ResponsiveContainer width="100%" height="100%"><LineChart data={monthlyData}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="month" tick={{fontSize:9}}/><YAxis tick={{fontSize:9}}/><Tooltip/><Line type="monotone" dataKey="units" stroke="#1677b8" strokeWidth={2} dot={false}/></LineChart></ResponsiveContainer></div></div>
+      <div style={panel}><h3 style={{fontSize:13,margin:"0 0 12px",color:"#253746"}}>Top suppliers by unit count</h3><div style={{height:235}}><ResponsiveContainer width="100%" height="100%"><BarChart data={supplierData} layout="vertical" margin={{left:12,right:12}}><CartesianGrid strokeDasharray="3 3" horizontal={false}/><XAxis type="number" tick={{fontSize:9}}/><YAxis type="category" dataKey="name" width={105} tick={{fontSize:9}}/><Tooltip/><Bar dataKey="count" fill="#1677b8" radius={[0,4,4,0]}/></BarChart></ResponsiveContainer></div></div>
+      <div style={panel}><h3 style={{fontSize:13,margin:"0 0 12px",color:"#253746"}}>Unit mix by type</h3><div style={{height:235}}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={typeData} dataKey="count" nameKey="name" outerRadius={82} label={({name,percent})=>`${name} ${Math.round(percent*100)}%`} labelLine={false}>{typeData.map((r,i)=><Cell key={r.name} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer></div></div>
+      <div style={panel}><h3 style={{fontSize:13,margin:"0 0 12px",color:"#253746"}}>Units by department</h3><div style={{height:235}}><ResponsiveContainer width="100%" height="100%"><BarChart data={departmentData} margin={{bottom:20}}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="name" tick={{fontSize:9}} interval={0} angle={-15} textAnchor="end" height={48}/><YAxis tick={{fontSize:9}}/><Tooltip/><Bar dataKey="count" fill="#10a37f" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></div>
+    </div>
+    <div style={{...panel,padding:0,overflow:"hidden"}}>
+      <div style={{padding:15,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h3 style={{margin:0,fontSize:14,color:"#253746"}}>Unit records</h3><p style={{margin:"4px 0 0",fontSize:11,color:"#8793a0"}}>{count(filtered.length)} matching records</p></div><div style={{fontSize:11,color:"#718096"}}>Page {tablePage+1} of {Math.max(1,Math.ceil(filtered.length/PAGE_SIZE))}</div></div>
+      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1050}}><thead><tr>{["Created","Unit type","Location","Contract","Supplier","Department","Size","Colour","Finish","Net cost","Ordered"].map(h=><th key={h} style={{padding:"10px 11px",textAlign:"left",fontSize:9,color:"#758393",textTransform:"uppercase",letterSpacing:".04em",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>{pageRows.map((r,i)=><tr key={r.UUID||i}>{[dateLabel(r.created_date),label(r.unit_type),label(r.location),label(r.contract_number),label(r.supplier),label(r.department),r.size_value||r.size_choice||"—",r.colour_choice||"—",r.finish_choice||"—",money(r.net_product_cost),dateLabel(r.ordered_date)].map((v,j)=><td key={j} style={{padding:"9px 11px",fontSize:11,color:"#334155",borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{v}</td>)}</tr>)}{!pageRows.length&&<tr><td colSpan={11} style={{padding:24,textAlign:"center",color:"#8793a0",fontSize:12}}>No units match these filters.</td></tr>}</tbody></table></div>
+      <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}><button disabled={tablePage===0} onClick={()=>setTablePage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><span style={{fontSize:11,color:"#718096"}}>Showing {filtered.length?tablePage*PAGE_SIZE+1:0}–{Math.min((tablePage+1)*PAGE_SIZE,filtered.length)} of {count(filtered.length)}</span><button disabled={(tablePage+1)*PAGE_SIZE>=filtered.length} onClick={()=>setTablePage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div>
+    </div>
+  </section>
+}
