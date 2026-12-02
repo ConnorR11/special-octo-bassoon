@@ -109,7 +109,7 @@ export default function UnitWork() {
           if(Number(unit.net_product_cost)>0)item.costedCount++
           if(new Date(unit.ordered_date)>new Date(item.orderedDate))item.orderedDate=unit.ordered_date
         })
-        setDealRecords([...grouped.values()].sort((a,b)=>new Date(b.orderedDate)-new Date(a.orderedDate)))
+        setDealRecords([...grouped.values()].map(item=>({...item,dealContractNumber:byId.get(item.key)?.contract_number||""})).sort((a,b)=>new Date(b.orderedDate)-new Date(a.orderedDate)))
       }catch(err){if(!cancelled){setDealsError(err?.message||"Unable to load deals.");setDealRecords([])}}
       finally{if(!cancelled)setDealsLoading(false)}
     }
@@ -121,7 +121,7 @@ export default function UnitWork() {
   const visibleDeals=matchingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE)
   const surveyUnits=rows.filter(r=>label(r.department).toUpperCase()==="SURVEY")
   const exceptionDefinitions={
-    contract:{label:"Units without contract numbers",rows:surveyUnits.filter(r=>!String(r.contract_number||"").trim())},
+    contract:{label:"Units with mismatch contract numbers",rows:surveyUnits.filter(r=>!String(r.contract_number||"").trim()||String(r.contract_number||"").trim()!==String((dealRecords.find(d=>d.key===String(r.appointment_id||"").trim())||{}).dealContractNumber||"").trim())},
     ordered:{label:"Units without ordered dates",rows:surveyUnits.filter(r=>!r.ordered_date)},
     fitter:{label:"Units without fitter counts",rows:surveyUnits.filter(r=>r.fitter_unit_count==null||r.fitter_unit_count===""||Number(r.fitter_unit_count)===0)}
   }
@@ -195,7 +195,7 @@ export default function UnitWork() {
     {activeTab==="analysis" ? <UnitAnalysis/> : activeTab==="deals" ? <>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{margin:0,fontSize:20,color:"#172b3a"}}>Deals to Update</h2><p style={{margin:"4px 0 0",fontSize:12,color:"#7b8794"}}>Review deals and survey units with missing information.</p></div></div>
       <div style={{display:"flex",gap:6,flexWrap:"wrap",borderBottom:"1px solid #e3e9ef",paddingBottom:10}}>
-        {[["update","Update Deals"],["contract","Units without contract numbers"],["ordered","Units without ordered dates"],["fitter","Units without fitter counts"]].map(([key,title])=><button key={key} type="button" onClick={()=>{setDealSubTab(key);setExceptionPage(0);setExceptionSearch("")}} style={{padding:"8px 12px",borderRadius:7,border:dealSubTab===key?"1px solid #1677b8":"1px solid #dce3ea",background:dealSubTab===key?"#eaf5fc":"#fff",color:dealSubTab===key?"#12669d":"#526273",fontSize:11,fontWeight:700,cursor:"pointer"}}>{title}{key!=="update"?` (${count(exceptionDefinitions[key].rows.length)})`:""}</button>)}
+        {[["update","Update Deals"],["contract","Units with mismatch contract numbers"],["ordered","Units without ordered dates"],["fitter","Units without fitter counts"]].map(([key,title])=><button key={key} type="button" onClick={()=>{setDealSubTab(key);setExceptionPage(0);setExceptionSearch("")}} style={{padding:"8px 12px",borderRadius:7,border:dealSubTab===key?"1px solid #1677b8":"1px solid #dce3ea",background:dealSubTab===key?"#eaf5fc":"#fff",color:dealSubTab===key?"#12669d":"#526273",fontSize:11,fontWeight:700,cursor:"pointer"}}>{title}{key!=="update"?` (${count(exceptionDefinitions[key].rows.length)})`:""}</button>)}
       </div>
       {dealSubTab==="update" ? <>
       <div style={{fontSize:11,color:"#8793a0"}}>{dealsLoading?"Loading deals…":`${count(matchingDeals.length)} deals`}</div>
