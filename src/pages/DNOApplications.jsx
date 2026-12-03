@@ -41,7 +41,7 @@ export default function DNOApplications({ onSelectDeal }) {
     try {
       const [appsResult, solarResult, profilesResult] = await Promise.all([
         supabase.from("dno_applications")
-          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at")
+          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,export_mpan_received_at,created_at,updated_at")
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
@@ -59,9 +59,9 @@ export default function DNOApplications({ onSelectDeal }) {
       const solarDeals = solarResult.data || []
       const monthlyGroups = new Map()
       allAppRows.forEach(row => {
-        if (!row.submitted_at || !row.decision_date || !["G98","G99"].includes(row.application_type)) return
+        if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
         const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
-        const decided = new Date(String(row.decision_date).slice(0,10) + "T00:00:00Z")
+        const decided = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
         const days = (decided.getTime() - submitted.getTime()) / 86400000
         if (!Number.isFinite(days) || days < 0) return
         const month = String(row.submitted_at).slice(0,7)
@@ -158,7 +158,7 @@ export default function DNOApplications({ onSelectDeal }) {
       submitted_by: "",
       dno_reference: "",
       status: "Draft",
-      decision_date: ""
+      export_mpan_received_at: ""
     })
   }
 
@@ -175,7 +175,7 @@ export default function DNOApplications({ onSelectDeal }) {
       submitted_by: row.submitted_by || "",
       dno_reference: row.dno_reference || "",
       status: row.status || "Draft",
-      decision_date: row.decision_date ? String(row.decision_date).slice(0,10) : ""
+      export_mpan_received_at: row.export_mpan_received_at ? String(row.export_mpan_received_at).slice(0,10) : ""
     })
   }
 
@@ -193,7 +193,7 @@ export default function DNOApplications({ onSelectDeal }) {
         ...applicationForm,
         submitted_by: applicationForm.submitted_by || null,
         submitted_at: applicationForm.submitted_at || null,
-        decision_date: applicationForm.decision_date || null
+        export_mpan_received_at: applicationForm.export_mpan_received_at || null
       }
       const { error: insertError } = await supabase.from("dno_applications").insert(payload)
       if (insertError) throw insertError
@@ -220,7 +220,7 @@ export default function DNOApplications({ onSelectDeal }) {
         ...applicationForm,
         submitted_by: applicationForm.submitted_by || null,
         submitted_at: applicationForm.submitted_at || null,
-        decision_date: applicationForm.decision_date || null,
+        export_mpan_received_at: applicationForm.export_mpan_received_at || null,
         updated_at: new Date().toISOString()
       }
       const { error: saveError } = await supabase.from("dno_applications")
@@ -248,7 +248,7 @@ export default function DNOApplications({ onSelectDeal }) {
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
-        <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to decision</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded decision date</div></div>
+        <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to export MPAN received</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded export MPAN received date</div></div>
         {(() => {
           const totals = decisionStats.reduce((acc,item) => {
             if (!acc[item.method]) acc[item.method] = {count:0,totalDays:0}
@@ -268,7 +268,7 @@ export default function DNOApplications({ onSelectDeal }) {
         })()}
       </div>
       {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
-      decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and decision date yet.</div> : (() => {
+      decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and export MPAN received date yet.</div> : (() => {
         const months=[...new Set(decisionStats.map(item=>item.month))].sort()
         const series=[...new Set(decisionStats.map(item=>item.method+"||"+item.type))].map(key=>{
           const [method,type]=key.split("||")
@@ -380,11 +380,11 @@ export default function DNOApplications({ onSelectDeal }) {
             </div>
           </section>
           <section>
-            <div style={{fontSize:13,fontWeight:800,color:"#175cd3",marginBottom:12,paddingBottom:8,borderBottom:"1px solid #e5eaf0"}}>Decision info</div>
+            <div style={{fontSize:13,fontWeight:800,color:"#175cd3",marginBottom:12,paddingBottom:8,borderBottom:"1px solid #e5eaf0"}}>Export MPAN info</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN<input value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}/></label>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option></select></label>
-              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN received<input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN received<input type="date" value={applicationForm.export_mpan_received_at} onChange={e=>setApplicationForm(f=>({...f,export_mpan_received_at:e.target.value}))} style={inputStyle}/></label>
             </div>
           </section>
         </div>
