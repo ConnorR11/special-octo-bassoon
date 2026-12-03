@@ -13,6 +13,8 @@ export default function MissingMPAN({ onSelectDeal }) {
   const [search,setSearch] = useState("")
   const [filter,setFilter] = useState("either")
   const [page,setPage] = useState(0)
+  const [saving,setSaving] = useState({})
+  const [saveMessage,setSaveMessage] = useState("")
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
@@ -37,6 +39,27 @@ export default function MissingMPAN({ onSelectDeal }) {
   },[])
 
   useEffect(()=>{load()},[load])
+
+  const saveMpan = async (dealId, field, value) => {
+    const key = `${dealId}:${field}`
+    const cleanValue = String(value || "").trim().replace(/\\s+/g, "") || null
+    setSaving(current => ({ ...current, [key]: true }))
+    setSaveMessage("")
+    try {
+      const { error: updateError } = await supabase.from("deals")
+        .update({ [field]: cleanValue, updated_at: new Date().toISOString() })
+        .eq("id", dealId)
+      if (updateError) throw updateError
+      setRows(current => current.map(row => row.id === dealId ? { ...row, [field]: cleanValue } : row))
+      setSaveMessage("MPAN details saved.")
+    } catch (e) {
+      console.error(`Unable to save ${field}:`, e)
+      setSaveMessage(e?.message || "Unable to save MPAN details. Please try again.")
+      await load()
+    } finally {
+      setSaving(current => ({ ...current, [key]: false }))
+    }
+  }
 
   const filtered = useMemo(()=>rows.filter(d=>{
     const missingMpan = !String(d.mpan||"").trim()
@@ -72,6 +95,7 @@ export default function MissingMPAN({ onSelectDeal }) {
           </select>
         </div>
         {error&&<div style={{padding:14,color:"#b42318",fontSize:12,display:"flex",gap:8,alignItems:"center"}}><AlertCircle size={15}/>{error}</div>}
+        {saveMessage&&<div style={{padding:"8px 14px",fontSize:11,color:saveMessage.includes("Unable")?"#b42318":"#166534"}}>{saveMessage}</div>}
         <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals with missing MPAN details`}</div>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1120}}>
           <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
@@ -83,8 +107,12 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.postcode||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.pipedrive_stage||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.salesperson_name||"—"}</td>
-              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,color:String(d.mpan||"").trim()?"#166534":"#b42318",fontWeight:650}}>{String(d.mpan||"").trim()||"Missing"}</td>
-              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,color:String(d.export_mpan||"").trim()?"#166534":"#b42318",fontWeight:650}}>{String(d.export_mpan||"").trim()||"Missing"}</td>
+              <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
+                <input aria-label={`Import MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.mpan || ""} key={`${d.id}-mpan-${d.mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\\s+/g,"") !== String(d.mpan || "")) saveMpan(d.id,"mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter import MPAN" disabled={!!saving[`${d.id}:mpan`]} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:saving[`${d.id}:mpan`]?"#f1f5f9":"#fff"}}/>
+              </td>
+              <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
+                <input aria-label={`Export MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.export_mpan || ""} key={`${d.id}-export_mpan-${d.export_mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\\s+/g,"") !== String(d.export_mpan || "")) saveMpan(d.id,"export_mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter export MPAN" disabled={!!saving[`${d.id}:export_mpan`]} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:saving[`${d.id}:export_mpan`]?"#f1f5f9":"#fff"}}/>
+              </td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{money(d.net_value)}</td>
             </tr>)}
           </tbody>
