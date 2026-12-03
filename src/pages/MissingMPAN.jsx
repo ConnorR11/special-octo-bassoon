@@ -44,11 +44,73 @@ const downloadG98Form = async deal => {
   const inverterQuantity = inverter.quantity || calc.inverterQuantity || 1
   const inverterRef = [inverterManufacturer, inverterModel].filter(Boolean).join(" ")
   const installedDate = formatPdfDate(deal.installation_completion_date)
-  const customerAddress = [deal.address, deal.postcode].filter(Boolean).join(", ")
+  const cleanText = value => String(value || "").replace(/\\s+/g, " ").trim()
+  const postcode = cleanText(deal.postcode)
+  const customerAddress = cleanText(deal.address).replace(new RegExp(`[, ]*${postcode.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  const customerAddress = [deal.address, deal.postcode].filter(Boolean).join(", ")
   const field = (label, value, y, labelWidth = 64) => {
     pdf.setFont("helvetica", "bold"); pdf.setFontSize(8); pdf.text(label, left, y)
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(9)
-    pdf.text(String(value || ""), left + labelWidth, y, { maxWidth: width - labelWidth })
+    pdf.text(String(value || ""), left + labelWidth, y, { maxWidth: width - labelWidth })")}import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { RefreshCw, Search, Zap, AlertCircle } from "lucide-react"
+import { supabase } from "../lib/supabase"
+import { jsPDF } from "jspdf"
+
+const PAGE_SIZE = 50
+const money = value => Number(value) ? Number(value).toLocaleString("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }) : "—"
+const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
+const isValidMpan = value => /^\\d{13}$/.test(String(value || "").replace(/\\s+/g, ""))
+
+
+const formatPdfDate = value => {
+  if (!value) return ""
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB")
+}
+
+const downloadG98Form = async deal => {
+  let downloaderName = ""
+  try {
+    const { data: authData } = await supabase.auth.getUser()
+    const user = authData?.user
+    if (user?.id) {
+      const { data: profile } = await supabase.from("profiles")
+        .select("full_name,display_name")
+        .eq("auth_user_id", user.id)
+        .maybeSingle()
+      downloaderName = profile?.full_name || profile?.display_name || user.user_metadata?.full_name || user.user_metadata?.name || user.email || ""
+    }
+  } catch (error) {
+    console.error("Unable to identify G98 form downloader:", error)
+  }
+  const downloadDate = new Date().toLocaleDateString("en-GB")
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+  const left = 17
+  const right = 193
+  const width = right - left
+  const calc = deal.current_epvs_calculation?.data || {}
+  const hardware = calc.openSolar?.hardware || calc.openSolar?.openSolar?.hardware || {}
+  const inverter = hardware.inverters?.[0] || {}
+  const inverterManufacturer = inverter.manufacturer || calc.inverterManufacturer || ""
+  const inverterModel = inverter.model || calc.inverterModel || ""
+  const inverterCapacity = inverter.capacity || calc.inverterCapacity || ""
+  const inverterQuantity = inverter.quantity || calc.inverterQuantity || 1
+  const inverterRef = [inverterManufacturer, inverterModel].filter(Boolean).join(" ")
+  const installedDate = formatPdfDate(deal.installation_completion_date)
+, "i"), "").trim().replace(/[, ]+$/, "")
+  const field = (label, value, y, labelWidth = 64) => {
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(8); pdf.text(label, left, y)
+    const text = cleanText(value)
+    const x = left + labelWidth
+    const availableWidth = width - labelWidth
+    let fontSize = 9
+    pdf.setFont("helvetica", "normal")
+    while (fontSize > 5.5) {
+      pdf.setFontSize(fontSize)
+      if (pdf.getTextWidth(text) <= availableWidth) break
+      fontSize -= 0.25
+    }
+    pdf.text(text, x, y)
+    pdf.setFontSize(9)
     pdf.setDrawColor(185); pdf.line(left + labelWidth, y + 1.5, right, y + 1.5)
   }
   const heading = (text, y) => {
@@ -70,8 +132,8 @@ const downloadG98Form = async deal => {
   field("To", deal.dno_provider, 48, 18)
   heading("Customer Details:", 61)
   field("Customer (name)", deal.customer_name, 70)
-  field("Address", String(deal.address || "").replace(/\\s+/g, " ").trim(), 79)
-  field("Post Code", deal.postcode, 88)
+  field("Address", customerAddress, 79)
+  field("Post Code", postcode, 88)
   field("Contact person (if different from Customer)", "", 97, 80)
   field("Telephone number", deal.phone, 106)
   field("E-mail address", deal.email, 115)
@@ -87,7 +149,7 @@ const downloadG98Form = async deal => {
   field("Installer signature", "", 210)
   heading("Installation details", 224)
   field("Address", customerAddress, 233)
-  field("Post Code", deal.postcode, 242)
+  field("Post Code", postcode, 242)
   field("MPAN(s)", deal.mpan, 251)
   field("Location within Customer’s Installation", "", 260, 82)
   field("Location of Lockable Isolation Switch", "", 269, 82)
