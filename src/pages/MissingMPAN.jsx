@@ -46,57 +46,10 @@ const downloadG98Form = async deal => {
   const installedDate = formatPdfDate(deal.installation_completion_date)
   const cleanText = value => String(value || "").replace(/\\s+/g, " ").trim()
   const postcode = cleanText(deal.postcode)
-  const customerAddress = cleanText(deal.address).replace(new RegExp(`[, ]*${postcode.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  const customerAddress = [deal.address, deal.postcode].filter(Boolean).join(", ")
-  const field = (label, value, y, labelWidth = 64) => {
-    pdf.setFont("helvetica", "bold"); pdf.setFontSize(8); pdf.text(label, left, y)
-    pdf.setFont("helvetica", "normal"); pdf.setFontSize(9)
-    pdf.text(String(value || ""), left + labelWidth, y, { maxWidth: width - labelWidth })")}import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { RefreshCw, Search, Zap, AlertCircle } from "lucide-react"
-import { supabase } from "../lib/supabase"
-import { jsPDF } from "jspdf"
-
-const PAGE_SIZE = 50
-const money = value => Number(value) ? Number(value).toLocaleString("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }) : "—"
-const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
-const isValidMpan = value => /^\\d{13}$/.test(String(value || "").replace(/\\s+/g, ""))
-
-
-const formatPdfDate = value => {
-  if (!value) return ""
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB")
-}
-
-const downloadG98Form = async deal => {
-  let downloaderName = ""
-  try {
-    const { data: authData } = await supabase.auth.getUser()
-    const user = authData?.user
-    if (user?.id) {
-      const { data: profile } = await supabase.from("profiles")
-        .select("full_name,display_name")
-        .eq("auth_user_id", user.id)
-        .maybeSingle()
-      downloaderName = profile?.full_name || profile?.display_name || user.user_metadata?.full_name || user.user_metadata?.name || user.email || ""
-    }
-  } catch (error) {
-    console.error("Unable to identify G98 form downloader:", error)
+  let customerAddress = cleanText(deal.address)
+  if (postcode && customerAddress.toLowerCase().endsWith(postcode.toLowerCase())) {
+    customerAddress = customerAddress.slice(0, -postcode.length).replace(/[, ]+$/, "").trim()
   }
-  const downloadDate = new Date().toLocaleDateString("en-GB")
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
-  const left = 17
-  const right = 193
-  const width = right - left
-  const calc = deal.current_epvs_calculation?.data || {}
-  const hardware = calc.openSolar?.hardware || calc.openSolar?.openSolar?.hardware || {}
-  const inverter = hardware.inverters?.[0] || {}
-  const inverterManufacturer = inverter.manufacturer || calc.inverterManufacturer || ""
-  const inverterModel = inverter.model || calc.inverterModel || ""
-  const inverterCapacity = inverter.capacity || calc.inverterCapacity || ""
-  const inverterQuantity = inverter.quantity || calc.inverterQuantity || 1
-  const inverterRef = [inverterManufacturer, inverterModel].filter(Boolean).join(" ")
-  const installedDate = formatPdfDate(deal.installation_completion_date)
-, "i"), "").trim().replace(/[, ]+$/, "")
   const field = (label, value, y, labelWidth = 64) => {
     pdf.setFont("helvetica", "bold"); pdf.setFontSize(8); pdf.text(label, left, y)
     const text = cleanText(value)
@@ -111,7 +64,7 @@ const downloadG98Form = async deal => {
     }
     pdf.text(text, x, y)
     pdf.setFontSize(9)
-    pdf.setDrawColor(185); pdf.line(left + labelWidth, y + 1.5, right, y + 1.5)
+    pdf.setDrawColor(185); pdf.line(x, y + 1.5, right, y + 1.5)
   }
   const heading = (text, y) => {
     pdf.setFillColor(235, 240, 246); pdf.rect(left, y - 5, width, 7, "F")
