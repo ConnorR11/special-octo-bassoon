@@ -3004,10 +3004,11 @@ export default function EPVSCalculator({
         <option value="Cash">Cash</option>
         {eligibleFinanceProducts.map((product) => (
           <option key={product.id} value={product.id}>
-            {product.term ? `${product.term} months` : ""}
-            {product.apr != null ? ` @ ${product.apr}%` : ""}
+            {product.lender || "Finance"}
+            {product.term ? ` · ${product.term} months` : ""}
+            {product.apr != null ? ` · ${product.apr}% APR` : ""}
             {Number(product.deferral_period) > 0
-              ? ` — ${product.deferral_period} month${Number(product.deferral_period) === 1 ? "" : "s"} deferral`
+              ? ` · ${product.deferral_period} month${Number(product.deferral_period) === 1 ? "" : "s"} deferral`
               : ""}
           </option>
         ))}
