@@ -97,7 +97,7 @@ export default function UnitWork() {
       try{
         const deals=[]
         for(let i=0;i<ids.length;i+=100){
-          const {data,error}=await supabase.from("deals").select("appointment_row_id,customer_name,net_value,survey_costing,contract_number,product,sale_date,pipedrive_stage").in("appointment_row_id",ids.slice(i,i+100))
+          const {data,error}=await supabase.from("deals").select("appointment_row_id,customer_name,net_value,survey_costing,contract_number,product,sale_date,pipedrive_stage,salesperson_name").in("appointment_row_id",ids.slice(i,i+100))
           if(error)throw error
           deals.push(...(data||[]))
         }
