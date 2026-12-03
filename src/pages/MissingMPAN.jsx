@@ -201,13 +201,15 @@ export default function MissingMPAN({ onSelectDeal }) {
       const { data, error: queryError } = await supabase.from("deals")
         .select("id,contract_number,customer_name,phone,email,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,dno_provider,dno_application_type,current_epvs_calculation")
         .ilike("product","%solar%")
-        .or("mpan.is.null,mpan.eq.")
         .order("sale_date",{ascending:false})
         .limit(5000)
       if (queryError) throw queryError
       setRows((data || []).filter(d => {
         const stage = String(d.pipedrive_stage || "").trim().toLowerCase()
-        return !String(d.mpan || "").trim() && stage !== "customer cancelled" && stage !== "decline" && Number(d.net_value || 0) > 0
+        const hasMpan = Boolean(String(d.mpan || "").trim())
+        const provider = String(d.dno_provider || "").trim()
+        const hasValidProvider = Boolean(provider) && !provider.startsWith("Unrecognised distributor ID")
+        return (!hasMpan || !hasValidProvider) && stage !== "customer cancelled" && stage !== "decline" && Number(d.net_value || 0) > 0
       }))
     } catch (e) {
       console.error("Unable to load solar deals with missing MPANs:",e)
@@ -227,7 +229,12 @@ export default function MissingMPAN({ onSelectDeal }) {
         .update({mpan:cleanValue,updated_at:new Date().toISOString()})
         .eq("id",dealId).select("dno_provider").single()
       if (updateError) throw updateError
-      setRows(current => current.map(row => row.id === dealId ? { ...row, mpan:cleanValue, dno_provider:updatedDeal?.dno_provider??row.dno_provider } : row).filter(row=>!String(row.mpan||"").trim()))
+      setRows(current => current.map(row => row.id === dealId ? { ...row, mpan:cleanValue, dno_provider:updatedDeal?.dno_provider??row.dno_provider } : row).filter(row => {
+        const hasMpan = Boolean(String(row.mpan || "").trim())
+        const provider = String(row.dno_provider || "").trim()
+        const hasValidProvider = Boolean(provider) && !provider.startsWith("Unrecognised distributor ID")
+        return !hasMpan || !hasValidProvider
+      }))
       setSaveMessage("Import MPAN saved.")
     } catch (e) {
       console.error("Unable to save import MPAN:", e)
@@ -279,7 +286,7 @@ export default function MissingMPAN({ onSelectDeal }) {
         </div>
         {error&&<div style={{padding:14,color:"#b42318",fontSize:12,display:"flex",gap:8,alignItems:"center"}}><AlertCircle size={15}/>{error}</div>}
         {saveMessage&&<div style={{padding:"8px 14px",fontSize:11,color:saveMessage.includes("Unable")?"#b42318":"#166534"}}>{saveMessage}</div>}
-        <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals with missing MPAN details`}</div>
+        <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals missing an MPAN or DNO provider`}</div>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1120}}>
           <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","DNO provider"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
           <tbody>
