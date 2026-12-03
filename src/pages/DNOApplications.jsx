@@ -24,6 +24,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [applicationForm,setApplicationForm] = useState({})
   const [savingApplication,setSavingApplication] = useState(false)
   const [profiles,setProfiles] = useState([])
+  const [decisionStats,setDecisionStats] = useState([])
   const [openSearch,setOpenSearch] = useState("")
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
@@ -56,6 +57,21 @@ export default function DNOApplications({ onSelectDeal }) {
       setProfiles(profilesResult.data || [])
       const allAppRows = appsResult.data || []
       const solarDeals = solarResult.data || []
+      const turnaroundGroups = new Map()
+      allAppRows.forEach(row => {
+        if (!row.submitted_at || !row.decision_date || !["G98","G99"].includes(row.application_type)) return
+        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
+        const decided = new Date(String(row.decision_date).slice(0,10) + "T00:00:00Z")
+        const days = (decided.getTime() - submitted.getTime()) / 86400000
+        if (!Number.isFinite(days) || days < 0) return
+        const method = String(row.submission_method || "").trim() || "Not specified"
+        const key = method + "||" + row.application_type
+        if (!turnaroundGroups.has(key)) turnaroundGroups.set(key,{method,type:row.application_type,total:0,count:0})
+        const group = turnaroundGroups.get(key)
+        group.total += days
+        group.count += 1
+      })
+      setDecisionStats([...turnaroundGroups.values()].map(group=>({...group,average:group.total/group.count})).sort((a,b)=>a.method.localeCompare(b.method) || a.type.localeCompare(b.type)))
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
       if (dealIds.length) {
@@ -229,6 +245,27 @@ export default function DNOApplications({ onSelectDeal }) {
       <button onClick={()=>setRefreshKey(v=>v+1)} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
+    <div style={{...cardStyle,padding:18,marginBottom:16}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
+        <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Average days from submission to decision</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Grouped by submission method and application type · applications with both dates recorded</div></div>
+        <div style={{display:"flex",gap:14,fontSize:11,color:"#475467"}}>
+          <span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:9,height:9,borderRadius:3,background:"#16a34a"}}/>G98</span>
+          <span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:9,height:9,borderRadius:3,background:"#2563eb"}}/>G99</span>
+        </div>
+      </div>
+      {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
+      decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and decision date yet.</div> :
+      <div style={{display:"grid",gap:13}}>
+        {decisionStats.map(stat=>{
+          const max=Math.max(1,...decisionStats.map(item=>item.average))
+          return <div key={stat.method+"-"+stat.type} style={{display:"grid",gridTemplateColumns:"minmax(120px,190px) minmax(80px,1fr) 82px",gap:12,alignItems:"center"}}>
+            <div style={{minWidth:0}}><div style={{fontSize:12,fontWeight:650,color:"#344054",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={stat.method}>{stat.method}</div><div style={{fontSize:10,color:"#667085",marginTop:2}}>{stat.type} · {stat.count} {stat.count===1?"application":"applications"}</div></div>
+            <div style={{height:12,background:"#f2f4f7",borderRadius:20,overflow:"hidden"}}><div style={{height:"100%",width:(stat.average/max*100)+"%",minWidth:stat.average>0?3:0,background:stat.type==="G98"?"#16a34a":"#2563eb",borderRadius:20}}/></div>
+            <div style={{fontSize:12,fontWeight:750,color:"#1d2939",textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{stat.average.toFixed(1)} days</div>
+          </div>
+        })}
+      </div>}
+    </div>
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
       {[["mpan","Missing MPAN",missingMpanCount],["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["complete","Complete Applications",completeRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span>}</button>)}
     </div>
