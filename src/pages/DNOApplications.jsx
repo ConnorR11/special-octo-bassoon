@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, FileText, Sun, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react"
+import { Search, RefreshCw, FileText, Sun, Zap, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import MissingMPAN from "./MissingMPAN"
 
@@ -15,6 +15,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [tab,setTab] = useState("open")
   const [openRows,setOpenRows] = useState([])
   const [missingRows,setMissingRows] = useState([])
+  const [missingMpanCount,setMissingMpanCount] = useState(0)
   const [openSearch,setOpenSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
   const [openPage,setOpenPage] = useState(0)
@@ -57,6 +58,7 @@ export default function DNOApplications({ onSelectDeal }) {
       const appliedDealIds = new Set(allAppRows.map(row=>row.deal_id))
       setOpenRows(appRows)
       setMissingRows(solarDeals.filter(deal=>!appliedDealIds.has(deal.id)))
+      setMissingMpanCount(solarDeals.filter(deal=>!String(deal.mpan||"").trim() && Number(deal.net_value||0)>0 && !["customer cancelled","decline"].includes(String(deal.pipedrive_stage||"").trim().toLowerCase())).length)
       setOpenPage(0); setMissingPage(0)
     } catch (e) {
       setError(e.message || "Unable to load DNO applications.")
@@ -93,13 +95,17 @@ export default function DNOApplications({ onSelectDeal }) {
   }
 
   return <section style={{maxWidth:1500,margin:"0 auto",padding:"8px 0 32px"}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:14,flexWrap:"wrap",marginBottom:18}}>
-      <div><h1 style={{margin:0,fontSize:23,color:"#172033"}}>DNO Applications</h1><p style={{margin:"5px 0 0",fontSize:12,color:"#7b8794"}}>Track G98 and G99 applications and identify solar deals that still need an application.</p></div>
-      <button onClick={()=>setRefreshKey(v=>v+1)} style={{...buttonStyle,background:"#eef2f6",color:"#344054"}}><RefreshCw size={15}/> Refresh</button>
+    <div style={{background:"linear-gradient(110deg,#142f55,#245b91)",borderRadius:14,padding:"22px 25px",color:"#fff",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:18}}>
+      <div style={{display:"flex",alignItems:"center",gap:15}}>
+        <div style={{width:46,height:46,borderRadius:12,background:"rgba(255,255,255,.13)",display:"grid",placeItems:"center"}}><Zap size={23}/></div>
+        <div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · NETWORK APPLICATIONS</div><h1 style={{margin:"4px 0",fontSize:25}}>DNO Applications</h1><div style={{fontSize:12,opacity:.85}}>Track G98 and G99 applications and identify solar deals that still need an application.</div></div>
+      </div>
+      <button onClick={()=>setRefreshKey(v=>v+1)} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
     </div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:16}}>
-      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Open applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{openRows.length}</div></div>
-      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Solar deals without applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{missingRows.length}</div></div>
+      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Open applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{loading?"…":openRows.length}</div></div>
+      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Solar deals without applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{loading?"…":missingRows.length}</div></div>
+      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Solar deals missing import MPAN</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{loading?"…":missingMpanCount}</div></div>
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
