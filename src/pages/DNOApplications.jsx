@@ -179,7 +179,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <tbody>
               {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
               visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>No open applications found.</td></tr>:
-              visibleRows.map(row=>{const d=row.deals||{};return <tr key={row.id} style={{borderTop:"1px solid #edf0f4"}}>
+              visibleRows.map(row=>{const d=row.deals||{};return <tr key={row.id} onClick={()=>editApplication(row)} style={{borderTop:"1px solid #edf0f4",cursor:"pointer"}}>
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
                 <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{row.export_mpan||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td>
