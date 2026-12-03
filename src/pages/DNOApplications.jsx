@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { Search, RefreshCw, FileText, Sun, Zap, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react"
 import { supabase } from "../lib/supabase"
-import MissingMPAN from "./MissingMPAN"
+import MissingMPAN, { downloadG98Form } from "./MissingMPAN"
 
 const PAGE_SIZE = 30
 const OPEN_STATUSES = ["Draft", "Submitted", "More Information Required"]
@@ -102,14 +102,9 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
       <button onClick={()=>setRefreshKey(v=>v+1)} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:16}}>
-      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Open applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{loading?"…":openRows.length}</div></div>
-      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Solar deals without applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{loading?"…":missingRows.length}</div></div>
-      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Solar deals missing import MPAN</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{loading?"…":missingMpanCount}</div></div>
-    </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
-      {[["open","Open applications",openRows.length],["missing","Deals without applications",missingRows.length],["mpan","Missing MPAN details",null]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span>}</button>)}
+      {[["open","Open applications",openRows.length],["missing","Deals without applications",missingRows.length],["mpan","Missing MPAN details",missingMpanCount]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span>}</button>)}
     </div>
     {tab==="mpan" ? <MissingMPAN onSelectDeal={onSelectDeal}/> : <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4"}}>
@@ -134,7 +129,7 @@ export default function DNOApplications({ onSelectDeal }) {
               </tr>})}
             </tbody>
           </> : <>
-            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Sale date","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Sale date","Deal stage","G98 form",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading solar deals…</td></tr>:
               visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><Sun size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>All matching solar deals currently have an application.</td></tr>:
@@ -143,6 +138,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}>{d.dno_provider||"—"}</td>
                 <td style={{padding:"12px"}}>{d.dno_application_type||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{d.mpan||"—"}</td>
                 <td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
+                <td style={{padding:"12px"}}>{d.dno_application_type === "G98" ? <button type="button" onClick={()=>downloadG98Form(d)} style={{...buttonStyle,padding:"6px 8px",background:"#175cd3",color:"#fff"}}>Download G98</button> : "—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>onSelectDeal&&onSelectDeal(d)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal <ExternalLink size={12}/></button></td>
               </tr>)}
             </tbody>
