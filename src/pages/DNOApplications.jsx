@@ -23,6 +23,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [creatingDeal,setCreatingDeal] = useState(null)
   const [applicationForm,setApplicationForm] = useState({})
   const [savingApplication,setSavingApplication] = useState(false)
+  const [profiles,setProfiles] = useState([])
   const [openSearch,setOpenSearch] = useState("")
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
@@ -37,7 +38,7 @@ export default function DNOApplications({ onSelectDeal }) {
     if (!supabase) return
     setLoading(true); setError("")
     try {
-      const [appsResult, solarResult] = await Promise.all([
+      const [appsResult, solarResult, profilesResult] = await Promise.all([
         supabase.from("dno_applications")
           .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at")
           .order("updated_at",{ascending:false})
@@ -46,10 +47,13 @@ export default function DNOApplications({ onSelectDeal }) {
           .select("id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value,installation_completion_date,current_epvs_calculation")
           .ilike("product","%solar%")
           .order("sale_date",{ascending:false})
-          .limit(5000)
+          .limit(5000),
+        supabase.from("profiles").select("id,full_name,display_name").eq("active",true).order("full_name")
       ])
       if (appsResult.error) throw appsResult.error
       if (solarResult.error) throw solarResult.error
+      if (profilesResult.error) throw profilesResult.error
+      setProfiles(profilesResult.data || [])
       const allAppRows = appsResult.data || []
       const solarDeals = solarResult.data || []
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
@@ -170,6 +174,7 @@ export default function DNOApplications({ onSelectDeal }) {
       const payload = {
         deal_id: creatingDeal.id,
         ...applicationForm,
+        submitted_by: applicationForm.submitted_by || null,
         submitted_at: applicationForm.submitted_at || null,
         decision_date: applicationForm.decision_date || null
       }
@@ -192,6 +197,7 @@ export default function DNOApplications({ onSelectDeal }) {
     try {
       const payload = {
         ...applicationForm,
+        submitted_by: applicationForm.submitted_by || null,
         submitted_at: applicationForm.submitted_at || null,
         decision_date: applicationForm.decision_date || null,
         updated_at: new Date().toISOString()
@@ -281,7 +287,7 @@ export default function DNOApplications({ onSelectDeal }) {
           <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO reference<input value={applicationForm.dno_reference} onChange={e=>setApplicationForm(f=>({...f,dno_reference:e.target.value}))} style={inputStyle}/></label>
           <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option></select></label>
           <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submission method<input value={applicationForm.submission_method} onChange={e=>setApplicationForm(f=>({...f,submission_method:e.target.value}))} style={inputStyle}/></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submitted by<input value={applicationForm.submitted_by} onChange={e=>setApplicationForm(f=>({...f,submitted_by:e.target.value}))} style={inputStyle}/></label>
+          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submitted by<select value={applicationForm.submitted_by || ""} onChange={e=>setApplicationForm(f=>({...f,submitted_by:e.target.value}))} style={inputStyle}><option value="">Not assigned</option>{profiles.map(profile=><option key={profile.id} value={profile.id}>{profile.display_name || profile.full_name || "Unnamed user"}</option>)}</select></label>
           <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submitted date<input type="date" value={applicationForm.submitted_at} onChange={e=>setApplicationForm(f=>({...f,submitted_at:e.target.value}))} style={inputStyle}/></label>
           <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Decision date<input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/></label>
         </div>
