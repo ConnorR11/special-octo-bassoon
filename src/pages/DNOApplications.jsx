@@ -350,17 +350,27 @@ export default function DNOApplications({ onSelectDeal }) {
           <div><div style={{fontSize:10,fontWeight:800,letterSpacing:".1em",color:"#64748b"}}>{creatingDeal?"NEW DNO APPLICATION":"DNO APPLICATION"}</div><h2 style={{margin:"4px 0 0",fontSize:20,color:"#172033"}}>{creatingDeal?.customer_name || editingApplication?.deals?.customer_name || "Application details"}</h2><div style={{fontSize:12,color:"#667085"}}>{creatingDeal?.contract_number || editingApplication?.deals?.contract_number || ""}</div></div>
           <button onClick={()=>{setEditingApplication(null);setCreatingDeal(null)}} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Close</button>
         </div>
-<div style={{padding:22,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Application type<select value={applicationForm.application_type} onChange={e=>setApplicationForm(f=>({...f,application_type:e.target.value}))} style={inputStyle}><option value="">Select type</option><option value="G98">G98</option><option value="G99">G99</option></select></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO provider<input value={applicationForm.dno_provider} onChange={e=>setApplicationForm(f=>({...f,dno_provider:e.target.value}))} style={inputStyle}/></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Import MPAN<input value={applicationForm.import_mpan} onChange={e=>setApplicationForm(f=>({...f,import_mpan:e.target.value}))} style={inputStyle}/></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN<input value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}/></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO reference<input value={applicationForm.dno_reference} onChange={e=>setApplicationForm(f=>({...f,dno_reference:e.target.value}))} style={inputStyle}/></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option></select></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submission method<input value={applicationForm.submission_method} onChange={e=>setApplicationForm(f=>({...f,submission_method:e.target.value}))} style={inputStyle}/></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submitted by<select value={applicationForm.submitted_by || ""} onChange={e=>setApplicationForm(f=>({...f,submitted_by:e.target.value}))} style={inputStyle}><option value="">Not assigned</option>{profiles.map(profile=><option key={profile.id} value={profile.id}>{profile.display_name || profile.full_name || "Unnamed user"}</option>)}</select></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submitted date<input type="date" value={applicationForm.submitted_at} onChange={e=>setApplicationForm(f=>({...f,submitted_at:e.target.value}))} style={inputStyle}/></label>
-          <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Decision date<input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/></label>
+<div style={{padding:22,display:"grid",gap:20}}>
+          <section>
+            <div style={{fontSize:13,fontWeight:800,color:"#175cd3",marginBottom:12,paddingBottom:8,borderBottom:"1px solid #e5eaf0"}}>Application info</div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Application type<select value={applicationForm.application_type} onChange={e=>setApplicationForm(f=>({...f,application_type:e.target.value}))} style={inputStyle}><option value="">Select type</option><option value="G98">G98</option><option value="G99">G99</option></select></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO provider<input value={applicationForm.dno_provider} onChange={e=>setApplicationForm(f=>({...f,dno_provider:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Import MPAN<input value={applicationForm.import_mpan} onChange={e=>setApplicationForm(f=>({...f,import_mpan:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN<input value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO reference<input value={applicationForm.dno_reference} onChange={e=>setApplicationForm(f=>({...f,dno_reference:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submission method<input value={applicationForm.submission_method} onChange={e=>setApplicationForm(f=>({...f,submission_method:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submitted by<select value={applicationForm.submitted_by || ""} onChange={e=>setApplicationForm(f=>({...f,submitted_by:e.target.value}))} style={inputStyle}><option value="">Not assigned</option>{profiles.map(profile=><option key={profile.id} value={profile.id}>{profile.display_name || profile.full_name || "Unnamed user"}</option>)}</select></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submitted date<input type="date" value={applicationForm.submitted_at} onChange={e=>setApplicationForm(f=>({...f,submitted_at:e.target.value}))} style={inputStyle}/></label>
+            </div>
+          </section>
+          <section>
+            <div style={{fontSize:13,fontWeight:800,color:"#175cd3",marginBottom:12,paddingBottom:8,borderBottom:"1px solid #e5eaf0"}}>Decision info</div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option></select></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Decision date<input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/></label>
+            </div>
+          </section>
         </div>
         <div style={{padding:"14px 22px",borderTop:"1px solid #e5eaf0",display:"flex",justifyContent:"flex-end",gap:8}}>
           <button onClick={()=>{setEditingApplication(null);setCreatingDeal(null)}} disabled={savingApplication} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Cancel</button>
