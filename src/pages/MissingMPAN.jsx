@@ -278,6 +278,12 @@ export default function MissingMPAN({ onSelectDeal }) {
         .update({ dno_application_type: value || null, updated_at: new Date().toISOString() })
         .eq("id", dealId)
       if (updateError) throw updateError
+      const deal = rows.find(row=>row.id===dealId)
+      if (deal?.dno_application_id) {
+        const { error: applicationError } = await supabase.from("dno_applications")
+          .update({ application_type: value || null }).eq("id",deal.dno_application_id)
+        if (applicationError) throw applicationError
+      }
       setRows(current => current.map(row => row.id === dealId ? { ...row, dno_application_type: value || null } : row))
       setSaveMessage("DNO application type saved.")
     } catch (e) {
