@@ -196,7 +196,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={Sun} label="Solar Pipeline" active={isActive("solar-pipeline")} onClick={() => navigate("solar-pipeline")}/>
             <NavItem icon={Zap} label="Missing MPAN Details" active={isActive("missing-mpan")} onClick={() => navigate("missing-mpan")}/>
             <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
-            <NavItem icon={FileCheck} label="ENA Applications" active={isActive("ena-applications")} onClick={() => navigate("ena-applications")}/>
+            <NavItem icon={FileCheck} label="ENA Applications" active={isActive("ena-applications")} onClick={() => navigate("ena-applications")}/>\n            <NavItem icon={Zap} label="DNO Applications" active={isActive("dno-applications")} onClick={() => navigate("dno-applications")}/>
             <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
           </Folder>}
         </nav>
