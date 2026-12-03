@@ -12,6 +12,7 @@ export default function MissingMPAN({ onSelectDeal }) {
   const [error,setError] = useState("")
   const [search,setSearch] = useState("")
   const [filter,setFilter] = useState("either")
+  const [noBalanceOnly,setNoBalanceOnly] = useState(false)
   const [page,setPage] = useState(0)
   const [saving,setSaving] = useState({})
   const [saveMessage,setSaveMessage] = useState("")
@@ -21,7 +22,7 @@ export default function MissingMPAN({ onSelectDeal }) {
     setLoading(true); setError("")
     try {
       const { data, error: queryError } = await supabase.from("deals")
-        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,mpan,export_mpan,dno_provider,dno_application_type")
+        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,balance_outstanding,mpan,export_mpan,dno_provider,dno_application_type")
         .ilike("product","%solar%")
         .order("sale_date",{ascending:false})
         .limit(5000)
@@ -69,8 +70,9 @@ export default function MissingMPAN({ onSelectDeal }) {
     const matchesType = filter==="either" || (filter==="mpan" && missingMpan) || (filter==="export" && missingExport) || (filter==="both" && missingMpan && missingExport)
     const q=search.trim().toLowerCase()
     const matchesSearch = !q || [d.customer_name,d.contract_number,d.postcode,d.address,d.salesperson_name,d.pipedrive_stage].some(v=>String(v||"").toLowerCase().includes(q))
-    return matchesType && matchesSearch
-  }),[rows,filter,search])
+    const hasNoOutstandingBalance = Number(d.balance_outstanding || 0) <= 0
+    return matchesType && matchesSearch && (!noBalanceOnly || hasNoOutstandingBalance)
+  }),[rows,filter,search,noBalanceOnly])
   const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE))
   const visible=filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
   const both=rows.filter(d=>!String(d.mpan||"").trim()&&!String(d.export_mpan||"").trim()).length
@@ -92,6 +94,7 @@ export default function MissingMPAN({ onSelectDeal }) {
       <div style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:12,overflow:"hidden"}}>
         <div style={{padding:14,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid #e8edf2"}}>
           <div style={{position:"relative",flex:"1 1 280px",maxWidth:440}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#94a3b8"}}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Search customer, contract, postcode…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12}}/></div>
+          <label style={{display:"inline-flex",alignItems:"center",gap:8,padding:"9px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,color:"#334155",background:noBalanceOnly?"#eff6ff":"#fff",cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={noBalanceOnly} onChange={e=>{setNoBalanceOnly(e.target.checked);setPage(0)}} style={{accentColor:"#2563eb"}}/>Only show deals with no outstanding balance</label>
           <select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}} style={{padding:"9px 11px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff"}}>
             <option value="either">Missing either MPAN</option><option value="mpan">Missing import MPAN</option><option value="export">Missing export MPAN</option><option value="both">Missing both</option>
           </select>
