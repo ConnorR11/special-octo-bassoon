@@ -316,7 +316,7 @@ export default function MissingMPAN({ onSelectDeal }) {
       <div style={{background:"linear-gradient(110deg,#142f55,#245b91)",borderRadius:14,padding:"22px 25px",color:"#fff",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:18}}>
         <div style={{display:"flex",alignItems:"center",gap:15}}>
           <div style={{width:46,height:46,borderRadius:12,background:"rgba(255,255,255,.13)",display:"grid",placeItems:"center"}}><Zap size={23}/></div>
-          <div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · WORK IN PROGRESS</div><h1 style={{margin:"4px 0",fontSize:25}}>Missing MPAN Details</h1><div style={{fontSize:12,opacity:.85}}>Solar deals where the import MPAN or export MPAN has not been recorded.</div></div>
+          <div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · DNO APPLICATIONS</div><h1 style={{margin:"4px 0",fontSize:25}}>Missing MPAN Details</h1><div style={{fontSize:12,opacity:.85}}>Solar deals where the import MPAN or export MPAN has not been recorded.</div></div>
         </div>
         <button onClick={load} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
       </div>
