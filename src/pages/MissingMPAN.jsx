@@ -21,7 +21,7 @@ export default function MissingMPAN({ onSelectDeal }) {
     setLoading(true); setError("")
     try {
       const { data, error: queryError } = await supabase.from("deals")
-        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,mpan,export_mpan,dno_provider")
+        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,mpan,export_mpan,dno_provider,dno_application_type")
         .ilike("product","%solar%")
         .order("sale_date",{ascending:false})
         .limit(5000)
@@ -100,9 +100,9 @@ export default function MissingMPAN({ onSelectDeal }) {
         {saveMessage&&<div style={{padding:"8px 14px",fontSize:11,color:saveMessage.includes("Unable")?"#b42318":"#166534"}}>{saveMessage}</div>}
         <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals with missing MPAN details`}</div>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1280}}>
-          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","DNO provider","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","DNO provider","DNO application","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
           <tbody>
-            {loading&&rows.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+            {loading&&rows.length===0?<tr><td colSpan={11} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:12,fontWeight:700}}>{d.customer_name||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.contract_number||"—"}</td>
