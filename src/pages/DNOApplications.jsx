@@ -28,7 +28,7 @@ export default function DNOApplications({ onSelectDeal }) {
     try {
       const [appsResult, solarResult] = await Promise.all([
         supabase.from("dno_applications")
-          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at,deals(id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,export_mpan,dno_provider,dno_application_type,net_value)")
+          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at,deals(id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value)")
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
@@ -102,20 +102,20 @@ export default function DNOApplications({ onSelectDeal }) {
       <div style={{overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:tab==="open"?1050:1000}}>
           {tab==="open" ? <>
-            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","Type","DNO provider","DNO reference","Status","Submitted","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","Type","DNO provider","Export MPAN","DNO reference","Status","Submitted","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
               visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>No open applications found.</td></tr>:
               visibleRows.map(row=>{const d=row.deals||{};return <tr key={row.id} style={{borderTop:"1px solid #edf0f4"}}>
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
-                <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td>
+                <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{row.export_mpan||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td>
                 <td style={{padding:"12px"}}>{row.status}</td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>openDeal(row)} disabled={!d.id} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal <ExternalLink size={12}/></button></td>
               </tr>})}
             </tbody>
           </> : <>
-            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Export MPAN","Sale date","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Sale date","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading solar deals…</td></tr>:
               visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><Sun size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>All matching solar deals currently have an application.</td></tr>:
@@ -123,7 +123,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}>{d.dno_provider||"—"}</td>
                 <td style={{padding:"12px"}}>{d.dno_application_type||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{d.mpan||"—"}</td>
-                <td style={{padding:"12px",fontFamily:"monospace"}}>{d.export_mpan||"—"}</td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
+                <td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>onSelectDeal&&onSelectDeal(d)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal <ExternalLink size={12}/></button></td>
               </tr>)}
             </tbody>
