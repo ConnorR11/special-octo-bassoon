@@ -29,7 +29,6 @@ export default function DNOApplications({ onSelectDeal }) {
       const [appsResult, solarResult] = await Promise.all([
         supabase.from("dno_applications")
           .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at,deals(id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,export_mpan,dno_provider,dno_application_type,net_value)")
-          .in("status",OPEN_STATUSES)
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
@@ -40,8 +39,9 @@ export default function DNOApplications({ onSelectDeal }) {
       ])
       if (appsResult.error) throw appsResult.error
       if (solarResult.error) throw solarResult.error
-      const appRows = appsResult.data || []
-      const appliedDealIds = new Set(appRows.map(row=>row.deal_id))
+      const allAppRows = appsResult.data || []
+      const appRows = allAppRows.filter(row=>OPEN_STATUSES.includes(row.status))
+      const appliedDealIds = new Set(allAppRows.map(row=>row.deal_id))
       setOpenRows(appRows)
       setMissingRows((solarResult.data || []).filter(deal=>!appliedDealIds.has(deal.id)))
       setOpenPage(0); setMissingPage(0)
