@@ -1,0 +1,91 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { RefreshCw, Search, Zap, AlertCircle } from "lucide-react"
+import { supabase } from "../lib/supabase"
+
+const PAGE_SIZE = 50
+const money = value => Number(value) ? Number(value).toLocaleString("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }) : "—"
+const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
+
+export default function MissingMPAN({ onSelectDeal }) {
+  const [rows,setRows] = useState([])
+  const [loading,setLoading] = useState(true)
+  const [error,setError] = useState("")
+  const [search,setSearch] = useState("")
+  const [filter,setFilter] = useState("either")
+  const [page,setPage] = useState(0)
+
+  const load = useCallback(async () => {
+    if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
+    setLoading(true); setError("")
+    try {
+      const { data, error: queryError } = await supabase.from("deals")
+        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,mpan,export_mpan")
+        .ilike("product","%solar%")
+        .order("sale_date",{ascending:false})
+        .limit(5000)
+      if (queryError) throw queryError
+      setRows((data||[]).filter(d => !String(d.mpan||"").trim() || !String(d.export_mpan||"").trim()))
+    } catch (e) {
+      console.error("Unable to load solar deals with missing MPANs:",e)
+      setError(e?.message || "Unable to load solar deals.")
+    } finally { setLoading(false) }
+  },[])
+
+  useEffect(()=>{load()},[load])
+
+  const filtered = useMemo(()=>rows.filter(d=>{
+    const missingMpan = !String(d.mpan||"").trim()
+    const missingExport = !String(d.export_mpan||"").trim()
+    const matchesType = filter==="either" || (filter==="mpan" && missingMpan) || (filter==="export" && missingExport) || (filter==="both" && missingMpan && missingExport)
+    const q=search.trim().toLowerCase()
+    const matchesSearch = !q || [d.customer_name,d.contract_number,d.postcode,d.address,d.salesperson_name,d.pipedrive_stage].some(v=>String(v||"").toLowerCase().includes(q))
+    return matchesType && matchesSearch
+  }),[rows,filter,search])
+  const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE))
+  const visible=filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
+  const both=rows.filter(d=>!String(d.mpan||"").trim()&&!String(d.export_mpan||"").trim()).length
+  const mpan=rows.filter(d=>!String(d.mpan||"").trim()).length
+  const exportMpan=rows.filter(d=>!String(d.export_mpan||"").trim()).length
+
+  return <section style={{padding:"24px 28px 40px",minHeight:"100%",background:"#f6f8fb",boxSizing:"border-box",color:"#17212b"}}>
+    <div style={{maxWidth:1500,margin:"0 auto"}}>
+      <div style={{background:"linear-gradient(110deg,#142f55,#245b91)",borderRadius:14,padding:"22px 25px",color:"#fff",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:18}}>
+        <div style={{display:"flex",alignItems:"center",gap:15}}>
+          <div style={{width:46,height:46,borderRadius:12,background:"rgba(255,255,255,.13)",display:"grid",placeItems:"center"}}><Zap size={23}/></div>
+          <div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · WORK IN PROGRESS</div><h1 style={{margin:"4px 0",fontSize:25}}>Missing MPAN Details</h1><div style={{fontSize:12,opacity:.85}}>Solar deals where the import MPAN or export MPAN has not been recorded.</div></div>
+        </div>
+        <button onClick={load} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:16}}>
+        {[["Deals missing either",rows.length],["Missing import MPAN",mpan],["Missing export MPAN",exportMpan],["Missing both",both]].map(([label,value])=><div key={label} style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:11,color:"#64748b"}}>{label}</div><div style={{fontSize:25,fontWeight:800,marginTop:5}}>{loading?"…":value.toLocaleString("en-GB")}</div></div>)}
+      </div>
+      <div style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:12,overflow:"hidden"}}>
+        <div style={{padding:14,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid #e8edf2"}}>
+          <div style={{position:"relative",flex:"1 1 280px",maxWidth:440}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#94a3b8"}}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Search customer, contract, postcode…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12}}/></div>
+          <select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}} style={{padding:"9px 11px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff"}}>
+            <option value="either">Missing either MPAN</option><option value="mpan">Missing import MPAN</option><option value="export">Missing export MPAN</option><option value="both">Missing both</option>
+          </select>
+        </div>
+        {error&&<div style={{padding:14,color:"#b42318",fontSize:12,display:"flex",gap:8,alignItems:"center"}}><AlertCircle size={15}/>{error}</div>}
+        <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals with missing MPAN details`}</div>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1120}}>
+          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+          <tbody>
+            {loading&&rows.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:12,fontWeight:700}}>{d.customer_name||"—"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.contract_number||"—"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.postcode||"—"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.pipedrive_stage||"—"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.salesperson_name||"—"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,color:String(d.mpan||"").trim()?"#166534":"#b42318",fontWeight:650}}>{String(d.mpan||"").trim()||"Missing"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,color:String(d.export_mpan||"").trim()?"#166534":"#b42318",fontWeight:650}}>{String(d.export_mpan||"").trim()||"Missing"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{money(d.net_value)}</td>
+            </tr>)}
+          </tbody>
+        </table></div>
+        <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,borderTop:"1px solid #edf1f5"}}><span style={{fontSize:11,color:"#64748b"}}>Page {page+1} of {pages} · {filtered.length.toLocaleString("en-GB")} deals</span><div style={{display:"flex",gap:8}}><button disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #d9e1e9",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><button disabled={page+1>=pages} onClick={()=>setPage(p=>Math.min(pages-1,p+1))} style={{padding:"7px 12px",border:"1px solid #d9e1e9",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div></div>
+      </div>
+    </div>
+  </section>
+}
