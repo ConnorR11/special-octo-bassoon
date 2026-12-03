@@ -111,9 +111,9 @@ export default function UnitWork() {
         orderedUnits.forEach(unit=>{
           const id=String(unit.appointment_id).trim(),dealMatches=byId.get(id)||[],deal=dealMatches.length===1?dealMatches[0]:null
           if(!deal)return
-          if(!grouped.has(id))grouped.set(id,{key:id,customerName:deal.customer_name||unit.location||"Unnamed customer",orderedDate:unit.ordered_date,netValue:Number(deal.net_value)||0,costing:deal.survey_costing,product:deal.product,saleDate:deal.sale_date,stage:deal.pipedrive_stage,unitCount:0,costedCount:0})
+          if(!grouped.has(id))grouped.set(id,{key:id,customerName:deal.customer_name||unit.location||"Unnamed customer",orderedDate:unit.ordered_date,netValue:Number(deal.net_value)||0,costing:deal.survey_costing,product:deal.product,saleDate:deal.sale_date,stage:deal.pipedrive_stage,salesperson:deal.salesperson_name,totalNetCost:0,unitCount:0,costedCount:0})
           const item=grouped.get(id);item.unitCount++
-          if(Number(unit.net_product_cost)>0)item.costedCount++
+          if(Number(unit.net_product_cost)>0){item.costedCount++;item.totalNetCost+=Number(unit.net_product_cost)}
           if(new Date(unit.ordered_date)>new Date(item.orderedDate))item.orderedDate=unit.ordered_date
         })
         setDealRecords([...grouped.values()].map(item=>({...item,dealContractNumber:byId.get(item.key)?.[0]?.contract_number||""})).sort((a,b)=>new Date(b.orderedDate)-new Date(a.orderedDate)))
