@@ -17,6 +17,9 @@ export default function DNOApplications({ onSelectDeal }) {
   const [missingRows,setMissingRows] = useState([])
   const [missingMpanCount,setMissingMpanCount] = useState(0)
   const [saving,setSaving] = useState({})
+  const [editingApplication,setEditingApplication] = useState(null)
+  const [applicationForm,setApplicationForm] = useState({})
+  const [savingApplication,setSavingApplication] = useState(false)
   const [openSearch,setOpenSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
   const [openPage,setOpenPage] = useState(0)
@@ -106,6 +109,45 @@ export default function DNOApplications({ onSelectDeal }) {
     }
   }
 
+  const editApplication = row => {
+    setEditingApplication(row)
+    setApplicationForm({
+      application_type: row.application_type || "",
+      dno_provider: row.dno_provider || row.deals?.dno_provider || "",
+      import_mpan: row.import_mpan || row.deals?.mpan || "",
+      export_mpan: row.export_mpan || "",
+      submitted_at: row.submitted_at ? String(row.submitted_at).slice(0,10) : "",
+      submission_method: row.submission_method || "",
+      submitted_by: row.submitted_by || "",
+      dno_reference: row.dno_reference || "",
+      status: row.status || "Draft",
+      decision_date: row.decision_date ? String(row.decision_date).slice(0,10) : ""
+    })
+  }
+
+  const saveEditedApplication = async () => {
+    if (!editingApplication) return
+    setSavingApplication(true)
+    setError("")
+    try {
+      const payload = {
+        ...applicationForm,
+        submitted_at: applicationForm.submitted_at || null,
+        decision_date: applicationForm.decision_date || null,
+        updated_at: new Date().toISOString()
+      }
+      const { error: saveError } = await supabase.from("dno_applications")
+        .update(payload).eq("id", editingApplication.id)
+      if (saveError) throw saveError
+      setOpenRows(rows => rows.map(row => row.id === editingApplication.id ? { ...row, ...payload } : row))
+      setEditingApplication(null)
+    } catch (e) {
+      setError(e.message || "Unable to save DNO application.")
+    } finally {
+      setSavingApplication(false)
+    }
+  }
+
   const openDeal = row => {
     const deal = row.deals
     if(deal && onSelectDeal) onSelectDeal(deal)
@@ -142,7 +184,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
                 <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{row.export_mpan||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td>
                 <td style={{padding:"12px"}}>{row.status}</td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
-                <td style={{padding:"12px"}}><button onClick={()=>openDeal(row)} disabled={!d.id} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal <ExternalLink size={12}/></button></td>
+                <td style={{padding:"12px"}}><button onClick={()=>editApplication(row)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Edit application</button></td>
               </tr>})}
             </tbody>
           </> : <>
@@ -165,6 +207,22 @@ export default function DNOApplications({ onSelectDeal }) {
       <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid #edf0f4",fontSize:11,color:"#667085"}}>
         <span>{currentRows.length===0?0:currentPage*PAGE_SIZE+1}–{Math.min((currentPage+1)*PAGE_SIZE,currentRows.length)} of {currentRows.length}</span>
         <div style={{display:"flex",gap:7,alignItems:"center"}}><button disabled={currentPage===0||loading} onClick={()=>setCurrentPage(p=>Math.max(0,p-1))} style={{...buttonStyle,background:"#f2f4f7",color:"#344054",opacity:currentPage===0?.45:1}}><ChevronLeft size={14}/> Previous</button><span>Page {currentPage+1} of {totalPages}</span><button disabled={currentPage+1>=totalPages||loading} onClick={()=>setCurrentPage(p=>p+1)} style={{...buttonStyle,background:"#f2f4f7",color:"#344054",opacity:currentPage+1>=totalPages?.45:1}}>Next <ChevronRight size={14}/></button></div>
+      </div>
+    </div>}
+
+    {editingApplication && <div onClick={()=>!savingApplication&&setEditingApplication(null)} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(15,23,42,.58)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:14,width:"min(760px,100%)",maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 70px rgba(0,0,0,.25)"}}>
+        <div style={{padding:"18px 22px",borderBottom:"1px solid #e5eaf0",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div><div style={{fontSize:10,fontWeight:800,letterSpacing:".1em",color:"#64748b"}}>DNO APPLICATION</div><h2 style={{margin:"4px 0 0",fontSize:20,color:"#172033"}}>{editingApplication.deals?.customer_name || "Application details"}</h2><div style={{fontSize:12,color:"#667085"}}>{editingApplication.deals?.contract_number || ""}</div></div>
+          <button onClick={()=>setEditingApplication(null)} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Close</button>
+        </div>
+        <div style={{padding:22,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
+          <label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Application type{type==="select" ? <select value={applicationForm.application_type} onChange={e=>setApplicationForm(f=>({...f,application_type:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value="G98">G98</option><option value="G99">G99</option></select> : <input type="select" value={applicationForm.application_type} onChange={e=>setApplicationForm(f=>({...f,application_type:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>DNO provider{type==="select" ? <select value={applicationForm.dno_provider} onChange={e=>setApplicationForm(f=>({...f,dno_provider:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="text" value={applicationForm.dno_provider} onChange={e=>setApplicationForm(f=>({...f,dno_provider:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Import MPAN{type==="select" ? <select value={applicationForm.import_mpan} onChange={e=>setApplicationForm(f=>({...f,import_mpan:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="text" value={applicationForm.import_mpan} onChange={e=>setApplicationForm(f=>({...f,import_mpan:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN{type==="select" ? <select value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="text" value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>DNO reference{type==="select" ? <select value={applicationForm.dno_reference} onChange={e=>setApplicationForm(f=>({...f,dno_reference:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="text" value={applicationForm.dno_reference} onChange={e=>setApplicationForm(f=>({...f,dno_reference:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Status{type==="select" ? <select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value="Draft">Draft</option><option value="Submitted">Submitted</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="More Information Required">More Information Required</option></select> : <input type="select" value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Submission method{type==="select" ? <select value={applicationForm.submission_method} onChange={e=>setApplicationForm(f=>({...f,submission_method:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="text" value={applicationForm.submission_method} onChange={e=>setApplicationForm(f=>({...f,submission_method:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Submitted by{type==="select" ? <select value={applicationForm.submitted_by} onChange={e=>setApplicationForm(f=>({...f,submitted_by:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="text" value={applicationForm.submitted_by} onChange={e=>setApplicationForm(f=>({...f,submitted_by:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Submitted date{type==="select" ? <select value={applicationForm.submitted_at} onChange={e=>setApplicationForm(f=>({...f,submitted_at:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="date" value={applicationForm.submitted_at} onChange={e=>setApplicationForm(f=>({...f,submitted_at:e.target.value}))} style={inputStyle}/>}</label><label style={{display:"flex",flexDirection:"column",gap:6,fontSize:12,fontWeight:650,color:"#344054"}}>Decision date{type==="select" ? <select value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}><option value="">Select…</option><option value=""></option></select> : <input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/>}</label>
+        </div>
+        <div style={{padding:"14px 22px",borderTop:"1px solid #e5eaf0",display:"flex",justifyContent:"flex-end",gap:8}}>
+          <button onClick={()=>setEditingApplication(null)} disabled={savingApplication} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Cancel</button>
+          <button onClick={saveEditedApplication} disabled={savingApplication} style={{...buttonStyle,background:"#175cd3",color:"#fff"}}>{savingApplication?"Saving…":"Save changes"}</button>
+        </div>
       </div>
     </div>}
   </section>
