@@ -57,7 +57,7 @@ export default function DNOApplications({ onSelectDeal }) {
         .map(row=>({...row,deals:dealsById.get(row.deal_id)||null}))
       const appliedDealIds = new Set(allAppRows.map(row=>row.deal_id))
       setOpenRows(appRows)
-      setMissingRows(solarDeals.filter(deal=>!appliedDealIds.has(deal.id)))
+      setMissingRows(solarDeals.filter(deal=>!appliedDealIds.has(deal.id) && String(deal.mpan || "").trim().length > 0))
       setMissingMpanCount(solarDeals.filter(deal=>!String(deal.mpan||"").trim() && Number(deal.net_value||0)>0 && !["customer cancelled","decline"].includes(String(deal.pipedrive_stage||"").trim().toLowerCase())).length)
       setOpenPage(0); setMissingPage(0)
     } catch (e) {
