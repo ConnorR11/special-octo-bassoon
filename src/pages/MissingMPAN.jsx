@@ -6,23 +6,6 @@ const PAGE_SIZE = 50
 const money = value => Number(value) ? Number(value).toLocaleString("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }) : "—"
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
 
-const dnoProviderFromMpan = value => {
-  const core = String(value || "").replace(/\\D/g, "")
-  if (core.length !== 13) return "—"
-  const providers = {
-    "10": "Eastern Power Networks", "11": "East Midlands Distribution",
-    "12": "London Power Networks", "13": "SP Manweb",
-    "14": "National Grid Electricity Distribution (East Midlands)",
-    "15": "Northern Powergrid", "16": "Scottish Hydro Electric Power Distribution",
-    "17": "Southern Electric Power Distribution", "18": "SP Distribution",
-    "19": "UK Power Networks (South Eastern)",
-    "20": "National Grid Electricity Distribution (South Wales)",
-    "21": "National Grid Electricity Distribution (South West)",
-    "22": "Northern Powergrid (Yorkshire)",
-  }
-  return providers[core.slice(0, 2)] || "Other / unrecognised distributor ID"
-}
-
 export default function MissingMPAN({ onSelectDeal }) {
   const [rows,setRows] = useState([])
   const [loading,setLoading] = useState(true)
@@ -38,7 +21,7 @@ export default function MissingMPAN({ onSelectDeal }) {
     setLoading(true); setError("")
     try {
       const { data, error: queryError } = await supabase.from("deals")
-        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,mpan,export_mpan")
+        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,mpan,export_mpan,dno_provider")
         .ilike("product","%solar%")
         .order("sale_date",{ascending:false})
         .limit(5000)
@@ -63,11 +46,13 @@ export default function MissingMPAN({ onSelectDeal }) {
     setSaving(current => ({ ...current, [key]: true }))
     setSaveMessage("")
     try {
-      const { error: updateError } = await supabase.from("deals")
+      const { data: updatedDeal, error: updateError } = await supabase.from("deals")
         .update({ [field]: cleanValue, updated_at: new Date().toISOString() })
         .eq("id", dealId)
+        .select("dno_provider")
+        .single()
       if (updateError) throw updateError
-      setRows(current => current.map(row => row.id === dealId ? { ...row, [field]: cleanValue } : row))
+      setRows(current => current.map(row => row.id === dealId ? { ...row, [field]: cleanValue, dno_provider: updatedDeal?.dno_provider ?? row.dno_provider } : row))
       setSaveMessage("MPAN details saved.")
     } catch (e) {
       console.error(`Unable to save ${field}:`, e)
@@ -130,7 +115,7 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
                 <input aria-label={`Export MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.export_mpan || ""} key={`${d.id}-export_mpan-${d.export_mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\\s+/g,"") !== String(d.export_mpan || "")) saveMpan(d.id,"export_mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter export MPAN" disabled={!!saving[`${d.id}:export_mpan`]} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:saving[`${d.id}:export_mpan`]?"#f1f5f9":"#fff"}}/>
               </td>
-              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{dnoProviderFromMpan(d.mpan)}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{money(d.net_value)}</td>
             </tr>)}
           </tbody>
