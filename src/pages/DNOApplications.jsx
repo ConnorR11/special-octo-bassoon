@@ -300,7 +300,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 const points=item.values.map((value,i)=>value?{x:x(i),y:y(value.average),value}:null).filter(Boolean)
                 const path=points.map((point,i)=>(i?"L":"M")+point.x+" "+point.y).join(" ")
                 return <g key={item.key}>
-                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}
+                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2.5" strokeDasharray={item.method.toLowerCase()==="email"?"7 5":undefined} strokeLinecap="round" strokeLinejoin="round"/>}
                   {points.map((point,i)=><g key={i}>
                     <circle cx={point.x} cy={point.y} r="4.5" fill={colors[item.key]} stroke="#fff" strokeWidth="1.5">
                       <title>{item.method} · {item.type} · {months.find((m,index)=>x(index)===point.x)}: {point.value.average.toFixed(1)} days ({point.value.count} applications)</title>
@@ -312,7 +312,7 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:"7px 16px",marginTop:8}}>
             {series.map(item=><div key={item.key} style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#475467",minWidth:0}}>
-              <span style={{width:18,height:3,background:colors[item.key],borderRadius:3,flexShrink:0}}/>
+              <span style={{width:18,height:0,borderTop:"3px "+(item.method.toLowerCase()==="email"?"dashed":"solid")+" "+colors[item.key],flexShrink:0}}/>
               <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.method} · {item.type}</span>
             </div>)}
           </div>
