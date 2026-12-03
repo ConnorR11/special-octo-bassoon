@@ -6,7 +6,7 @@ import { jsPDF } from "jspdf"
 const PAGE_SIZE = 50
 const money = value => Number(value) ? Number(value).toLocaleString("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }) : "—"
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
-const isValidMpan = value => /^\\d{13}$/.test(String(value || "").replace(/\\s+/g, ""))
+const isValidMpan = value => /^\\d{13}$/.test(String(value || "").replace(/\s+/g, ""))
 
 
 const formatPdfDate = value => {
@@ -44,7 +44,7 @@ const downloadG98Form = async deal => {
   const inverterQuantity = inverter.quantity || calc.inverterQuantity || 1
   const inverterRef = [inverterManufacturer, inverterModel].filter(Boolean).join(" ")
   const installedDate = formatPdfDate(deal.installation_completion_date)
-  const cleanText = value => String(value || "").replace(/\\s+/g, " ").trim()
+  const cleanText = value => String(value || "").replace(/\s+/g, " ").trim()
   const postcode = cleanText(deal.postcode)
   let customerAddress = cleanText(deal.address)
   if (postcode && customerAddress.toLowerCase().endsWith(postcode.toLowerCase())) {
@@ -219,7 +219,7 @@ export default function MissingMPAN({ onSelectDeal }) {
 
   const saveMpan = async (dealId, field, value) => {
     const key = `${dealId}:${field}`
-    const cleanValue = String(value || "").trim().replace(/\\s+/g, "") || null
+    const cleanValue = String(value || "").trim().replace(/\s+/g, "") || null
     setSaving(current => ({ ...current, [key]: true }))
     setSaveMessage("")
     try {
@@ -311,10 +311,10 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.pipedrive_stage||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.salesperson_name||"—"}</td>
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
-                <input aria-label={`Import MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.mpan || ""} key={`${d.id}-mpan-${d.mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\\s+/g,"") !== String(d.mpan || "")) saveMpan(d.id,"mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter import MPAN" disabled={(!!d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")) || !!saving[`${d.id}:mpan`]} title={d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID") ? `Locked — DNO identified: ${d.dno_provider}` : "Enter or correct import MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"#f1f5f9":saving[`${d.id}:mpan`]?"#f1f5f9":"#fff",cursor:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"not-allowed":"text"}}/>
+                <input aria-label={`Import MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.mpan || ""} key={`${d.id}-mpan-${d.mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\s+/g,"") !== String(d.mpan || "")) saveMpan(d.id,"mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter import MPAN" disabled={(!!d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")) || !!saving[`${d.id}:mpan`]} title={d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID") ? `Locked — DNO identified: ${d.dno_provider}` : "Enter or correct import MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"#f1f5f9":saving[`${d.id}:mpan`]?"#f1f5f9":"#fff",cursor:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"not-allowed":"text"}}/>
               </td>
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
-                <input aria-label={`Export MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.export_mpan || ""} key={`${d.id}-export_mpan-${d.export_mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\\s+/g,"") !== String(d.export_mpan || "")) saveMpan(d.id,"export_mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter export MPAN" disabled={isValidMpan(d.export_mpan) || !!saving[`${d.id}:export_mpan`]} title={isValidMpan(d.export_mpan) ? "Locked — export MPAN has 13 digits" : "Enter or correct export MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:isValidMpan(d.export_mpan) || saving[`${d.id}:export_mpan`]?"#f1f5f9":"#fff",cursor:isValidMpan(d.export_mpan)?"not-allowed":"text"}}/>
+                <input aria-label={`Export MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.export_mpan || ""} key={`${d.id}-export_mpan-${d.export_mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\s+/g,"") !== String(d.export_mpan || "")) saveMpan(d.id,"export_mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter export MPAN" disabled={isValidMpan(d.export_mpan) || !!saving[`${d.id}:export_mpan`]} title={isValidMpan(d.export_mpan) ? "Locked — export MPAN has 13 digits" : "Enter or correct export MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:isValidMpan(d.export_mpan) || saving[`${d.id}:export_mpan`]?"#f1f5f9":"#fff",cursor:isValidMpan(d.export_mpan)?"not-allowed":"text"}}/>
               </td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td>
