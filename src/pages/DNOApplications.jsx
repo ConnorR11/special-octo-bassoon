@@ -5,6 +5,7 @@ import MissingMPAN, { downloadG98Form } from "./MissingMPAN"
 
 const PAGE_SIZE = 30
 const OPEN_STATUSES = ["Draft", "Submitted", "More Information Required"]
+const COMPLETE_STATUSES = ["Approved", "Rejected"]
 const inputStyle = { padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:13,background:"#fff",width:"100%",boxSizing:"border-box" }
 const buttonStyle = { border:0,borderRadius:8,padding:"9px 12px",fontWeight:650,fontSize:12,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:7 }
 const cardStyle = { background:"#fff",border:"1px solid #e5eaf0",borderRadius:12,overflow:"hidden" }
@@ -14,6 +15,7 @@ const clean = value => String(value || "").trim()
 export default function DNOApplications({ onSelectDeal }) {
   const [tab,setTab] = useState("open")
   const [openRows,setOpenRows] = useState([])
+  const [completeRows,setCompleteRows] = useState([])
   const [missingRows,setMissingRows] = useState([])
   const [missingMpanCount,setMissingMpanCount] = useState(0)
   const [saving,setSaving] = useState({})
@@ -21,8 +23,10 @@ export default function DNOApplications({ onSelectDeal }) {
   const [applicationForm,setApplicationForm] = useState({})
   const [savingApplication,setSavingApplication] = useState(false)
   const [openSearch,setOpenSearch] = useState("")
+  const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
   const [openPage,setOpenPage] = useState(0)
+  const [completePage,setCompletePage] = useState(0)
   const [missingPage,setMissingPage] = useState(0)
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState("")
@@ -57,16 +61,17 @@ export default function DNOApplications({ onSelectDeal }) {
         linkedDeals = data || []
       }
       const dealsById = new Map([...solarDeals,...linkedDeals].map(deal=>[deal.id,deal]))
-      const appRows = allAppRows.filter(row=>OPEN_STATUSES.includes(row.status))
+      const appRows = allAppRows
         .map(row=>({...row,deals:dealsById.get(row.deal_id)||null}))
       const appliedDealIds = new Set(allAppRows.map(row=>row.deal_id))
-      setOpenRows(appRows)
+      setOpenRows(appRows.filter(row=>OPEN_STATUSES.includes(row.status)))
+      setCompleteRows(appRows.filter(row=>COMPLETE_STATUSES.includes(row.status)))
       setMissingRows(solarDeals.filter(deal=>!appliedDealIds.has(deal.id) && String(deal.mpan || "").trim().length > 0))
       setMissingMpanCount(solarDeals.filter(deal=>!String(deal.mpan||"").trim() && Number(deal.net_value||0)>0 && !["customer cancelled","decline"].includes(String(deal.pipedrive_stage||"").trim().toLowerCase())).length)
-      setOpenPage(0); setMissingPage(0)
+      setOpenPage(0); setCompletePage(0); setMissingPage(0)
     } catch (e) {
       setError(e.message || "Unable to load DNO applications.")
-      setOpenRows([]); setMissingRows([])
+      setOpenRows([]); setCompleteRows([]); setMissingRows([])
     } finally { setLoading(false) }
   },[refreshKey])
 
@@ -81,15 +86,24 @@ export default function DNOApplications({ onSelectDeal }) {
     })
   },[openRows,openSearch])
 
+  const filteredComplete = useMemo(()=>{
+    const term=completeSearch.trim().toLowerCase()
+    if(!term) return completeRows
+    return completeRows.filter(row=>{
+      const d=row.deals || {}
+      return [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,row.status].some(v=>clean(v).toLowerCase().includes(term))
+    })
+  },[completeRows,completeSearch])
+
   const filteredMissing = useMemo(()=>{
     const term=missingSearch.trim().toLowerCase()
     if(!term) return missingRows
     return missingRows.filter(d=>[d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
   },[missingRows,missingSearch])
 
-  const currentRows = tab==="open" ? filteredOpen : filteredMissing
-  const currentPage = tab==="open" ? openPage : missingPage
-  const setCurrentPage = tab==="open" ? setOpenPage : setMissingPage
+  const currentRows = tab==="open" ? filteredOpen : tab==="complete" ? filteredComplete : filteredMissing
+  const currentPage = tab==="open" ? openPage : tab==="complete" ? completePage : missingPage
+  const setCurrentPage = tab==="open" ? setOpenPage : tab==="complete" ? setCompletePage : setMissingPage
   const totalPages = Math.max(1,Math.ceil(currentRows.length/PAGE_SIZE))
   const visibleRows = currentRows.slice(currentPage*PAGE_SIZE,(currentPage+1)*PAGE_SIZE)
 
@@ -139,7 +153,9 @@ export default function DNOApplications({ onSelectDeal }) {
       const { error: saveError } = await supabase.from("dno_applications")
         .update(payload).eq("id", editingApplication.id)
       if (saveError) throw saveError
-      setOpenRows(rows => rows.map(row => row.id === editingApplication.id ? { ...row, ...payload } : row))
+      const updatedRow = { ...editingApplication, ...payload }
+      setOpenRows(rows => COMPLETE_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : OPEN_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
+      setCompleteRows(rows => OPEN_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : COMPLETE_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
       setEditingApplication(null)
     } catch (e) {
       setError(e.message || "Unable to save DNO application.")
@@ -158,22 +174,22 @@ export default function DNOApplications({ onSelectDeal }) {
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
-      {[["open","Open applications",openRows.length],["missing","Deals without applications",missingRows.length],["mpan","Missing MPAN details",missingMpanCount]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span>}</button>)}
+      {[["mpan","Missing MPAN",missingMpanCount],["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["complete","Complete Applications",completeRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span>}</button>)}
     </div>
     {tab==="mpan" ? <MissingMPAN onSelectDeal={onSelectDeal}/> : <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4"}}>
         <div style={{position:"relative",maxWidth:480}}>
           <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
-          <input value={tab==="open"?openSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
+          <input value={tab==="open"?openSearch:tab==="complete"?completeSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):tab==="complete"?setCompleteSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"||tab==="complete"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
         </div>
       </div>
       <div style={{overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:tab==="open"?1050:1000}}>
-          {tab==="open" ? <>
+          {tab==="open" || tab==="complete" ? <>
             <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","Type","DNO provider","Export MPAN","DNO reference","Status","Submitted","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
-              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>No open applications found.</td></tr>:
+              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>{tab==="open"?"No open applications found.":"No complete applications found."}</td></tr>:
               visibleRows.map(row=>{const d=row.deals||{};return <tr key={row.id} onClick={()=>editApplication(row)} style={{borderTop:"1px solid #edf0f4",cursor:"pointer"}}>
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
