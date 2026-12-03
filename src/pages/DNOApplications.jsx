@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, FileText, Sun, Zap, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react"
+import { Search, RefreshCw, FileText, Sun, Zap, ChevronLeft, ChevronRight } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import MissingMPAN, { downloadG98Form } from "./MissingMPAN"
 
@@ -146,11 +146,6 @@ export default function DNOApplications({ onSelectDeal }) {
     } finally {
       setSavingApplication(false)
     }
-  }
-
-  const openDeal = row => {
-    const deal = row.deals
-    if(deal && onSelectDeal) onSelectDeal(deal)
   }
 
   return <section style={{maxWidth:1500,margin:"0 auto",padding:"8px 0 32px"}}>
