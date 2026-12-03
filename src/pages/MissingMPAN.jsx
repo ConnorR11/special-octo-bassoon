@@ -202,27 +202,13 @@ export default function MissingMPAN({ onSelectDeal }) {
       const { data, error: queryError } = await supabase.from("deals")
         .select("id,contract_number,customer_name,phone,email,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,dno_provider,dno_application_type,current_epvs_calculation")
         .ilike("product","%solar%")
+        .or("mpan.is.null,mpan.eq.")
         .order("sale_date",{ascending:false})
         .limit(5000)
       if (queryError) throw queryError
-      const deals = data || []
-      const dealIds = deals.map(d=>d.id)
-      let applications = []
-      if (dealIds.length) {
-        const { data: appData, error: appError } = await supabase.from("dno_applications")
-          .select("id,deal_id,export_mpan,created_at")
-          .in("deal_id",dealIds)
-          .order("created_at",{ascending:false})
-        if (appError) throw appError
-        applications = appData || []
-      }
-      const latestByDeal = new Map()
-      applications.forEach(app=>{ if(!latestByDeal.has(app.deal_id)) latestByDeal.set(app.deal_id,app) })
-      setRows(deals.map(d=>({...d, export_mpan:latestByDeal.get(d.id)?.export_mpan || "", dno_application_id:latestByDeal.get(d.id)?.id || null})).filter(d => {
+      setRows((data || []).filter(d => {
         const stage = String(d.pipedrive_stage || "").trim().toLowerCase()
-        const excludedStage = stage === "customer cancelled" || stage === "decline"
-        const missingMpan = !String(d.mpan || "").trim() || !String(d.export_mpan || "").trim()
-        return missingMpan && !excludedStage
+        return !String(d.mpan || "").trim() && stage !== "customer cancelled" && stage !== "decline" && Number(d.net_value || 0) > 0
       }))
     } catch (e) {
       console.error("Unable to load solar deals with missing MPANs:",e)
@@ -232,37 +218,21 @@ export default function MissingMPAN({ onSelectDeal }) {
 
   useEffect(()=>{load()},[load])
 
-  const saveMpan = async (dealId, field, value) => {
-    const key = `${dealId}:${field}`
-    const cleanValue = String(value || "").trim().replace(/\s+/g, "") || null
+  const saveMpan = async (dealId, value) => {
+    const key = `${dealId}:mpan`
+    const cleanValue = String(value || "").trim().replace(/\\s+/g, "") || null
     setSaving(current => ({ ...current, [key]: true }))
     setSaveMessage("")
     try {
-      if (field === "export_mpan") {
-        const deal = rows.find(row=>row.id===dealId)
-        if (!deal) throw new Error("Deal not found.")
-        const applicationPayload = { export_mpan:cleanValue, application_type:deal.dno_application_type||null, dno_provider:deal.dno_provider||null, import_mpan:deal.mpan||null }
-        let applicationId = deal.dno_application_id
-        if (applicationId) {
-          const { error: updateError } = await supabase.from("dno_applications").update(applicationPayload).eq("id",applicationId)
-          if (updateError) throw updateError
-        } else {
-          const { data: created, error: insertError } = await supabase.from("dno_applications")
-            .insert({...applicationPayload,deal_id:dealId,status:"Draft",notes:"Created when an export MPAN was entered from Missing MPAN Details."})
-            .select("id").single()
-          if (insertError) throw insertError
-          applicationId = created.id
-        }
-        setRows(current => current.map(row => row.id === dealId ? { ...row, export_mpan:cleanValue||"", dno_application_id:applicationId } : row))
-      } else {
-        const { data: updatedDeal, error: updateError } = await supabase.from("deals").update({mpan:cleanValue,updated_at:new Date().toISOString()}).eq("id",dealId).select("dno_provider").single()
-        if (updateError) throw updateError
-        setRows(current => current.map(row => row.id === dealId ? { ...row, mpan:cleanValue, dno_provider:updatedDeal?.dno_provider??row.dno_provider } : row))
-      }
-      setSaveMessage("MPAN details saved.")
+      const { data: updatedDeal, error: updateError } = await supabase.from("deals")
+        .update({mpan:cleanValue,updated_at:new Date().toISOString()})
+        .eq("id",dealId).select("dno_provider").single()
+      if (updateError) throw updateError
+      setRows(current => current.map(row => row.id === dealId ? { ...row, mpan:cleanValue, dno_provider:updatedDeal?.dno_provider??row.dno_provider } : row).filter(row=>!String(row.mpan||"").trim()))
+      setSaveMessage("Import MPAN saved.")
     } catch (e) {
-      console.error(`Unable to save ${field}:`, e)
-      setSaveMessage(e?.message || "Unable to save MPAN details. Please try again.")
+      console.error("Unable to save import MPAN:", e)
+      setSaveMessage(e?.message || "Unable to save import MPAN. Please try again.")
       await load()
     } finally {
       setSaving(current => ({ ...current, [key]: false }))
@@ -296,49 +266,41 @@ export default function MissingMPAN({ onSelectDeal }) {
   }
 
   const filtered = useMemo(()=>rows.filter(d=>{
-    const missingMpan = !String(d.mpan||"").trim()
-    const missingExport = !String(d.export_mpan||"").trim()
-    const matchesType = (filter==="either" && (missingMpan || missingExport)) || (filter==="mpan" && missingMpan) || (filter==="export" && missingExport) || (filter==="both" && missingMpan && missingExport)
     const q=search.trim().toLowerCase()
     const matchesSearch = !q || [d.customer_name,d.contract_number,d.postcode,d.address,d.salesperson_name,d.pipedrive_stage].some(v=>String(v||"").toLowerCase().includes(q))
     const hasCompletionDate = Boolean(d.installation_completion_date)
     const hasValidDnoProvider = Boolean(String(d.dno_provider || "").trim()) && !String(d.dno_provider || "").startsWith("Unrecognised distributor ID")
-    return Number(d.net_value || 0) > 0 && matchesType && matchesSearch && (!completedOnly || hasCompletionDate) && (!invalidDnoOnly || !hasValidDnoProvider)
-  }),[rows,filter,search,completedOnly,invalidDnoOnly])
+    return Number(d.net_value || 0) > 0 && !String(d.mpan||"").trim() && matchesSearch && (!completedOnly || hasCompletionDate) && (!invalidDnoOnly || !hasValidDnoProvider)
+  }),[rows,search,completedOnly,invalidDnoOnly])
   const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE))
   const visible=filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
-  const both=rows.filter(d=>!String(d.mpan||"").trim()&&!String(d.export_mpan||"").trim()).length
-  const mpan=rows.filter(d=>!String(d.mpan||"").trim()).length
-  const exportMpan=rows.filter(d=>!String(d.export_mpan||"").trim()).length
+
 
   return <section style={{padding:"24px 28px 40px",minHeight:"100%",background:"#f6f8fb",boxSizing:"border-box",color:"#17212b"}}>
     <div style={{maxWidth:1500,margin:"0 auto"}}>
       <div style={{background:"linear-gradient(110deg,#142f55,#245b91)",borderRadius:14,padding:"22px 25px",color:"#fff",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:18}}>
         <div style={{display:"flex",alignItems:"center",gap:15}}>
           <div style={{width:46,height:46,borderRadius:12,background:"rgba(255,255,255,.13)",display:"grid",placeItems:"center"}}><Zap size={23}/></div>
-          <div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · DNO APPLICATIONS</div><h1 style={{margin:"4px 0",fontSize:25}}>Missing MPAN Details</h1><div style={{fontSize:12,opacity:.85}}>Solar deals where the import MPAN or export MPAN has not been recorded.</div></div>
+          <div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · DNO APPLICATIONS</div><h1 style={{margin:"4px 0",fontSize:25}}>Missing MPAN Details</h1><div style={{fontSize:12,opacity:.85}}>Solar deals where the import MPAN has not been recorded.</div></div>
         </div>
         <button onClick={load} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:16}}>
-        {[["Deals missing either",rows.length],["Missing import MPAN",mpan],["Missing export MPAN",exportMpan],["Missing both",both]].map(([label,value])=><div key={label} style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:11,color:"#64748b"}}>{label}</div><div style={{fontSize:25,fontWeight:800,marginTop:5}}>{loading?"…":value.toLocaleString("en-GB")}</div></div>)}
+        {[["Solar deals missing import MPAN",rows.length]].map(([label,value])=><div key={label} style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:11,color:"#64748b"}}>{label}</div><div style={{fontSize:25,fontWeight:800,marginTop:5}}>{loading?"…":value.toLocaleString("en-GB")}</div></div>)}
       </div>
       <div style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:12,overflow:"hidden"}}>
         <div style={{padding:14,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid #e8edf2"}}>
           <div style={{position:"relative",flex:"1 1 280px",maxWidth:440}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#94a3b8"}}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Search customer, contract, postcode…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12}}/></div>
           <label style={{display:"inline-flex",alignItems:"center",gap:8,padding:"9px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,color:"#334155",background:completedOnly?"#eff6ff":"#fff",cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={completedOnly} onChange={e=>{setCompletedOnly(e.target.checked);setPage(0)}} style={{accentColor:"#2563eb"}}/>Only show deals with a completion date</label>
           <label style={{display:"inline-flex",alignItems:"center",gap:8,padding:"9px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,color:"#334155",background:invalidDnoOnly?"#fff7ed":"#fff",cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={invalidDnoOnly} onChange={e=>{setInvalidDnoOnly(e.target.checked);setPage(0)}} style={{accentColor:"#ea580c"}}/>Only show deals without a valid DNO provider</label>
-          <select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}} style={{padding:"9px 11px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff"}}>
-            <option value="either">Missing either MPAN</option><option value="mpan">Missing import MPAN</option><option value="export">Missing export MPAN</option><option value="both">Missing both</option>
-          </select>
         </div>
         {error&&<div style={{padding:14,color:"#b42318",fontSize:12,display:"flex",gap:8,alignItems:"center"}}><AlertCircle size={15}/>{error}</div>}
         {saveMessage&&<div style={{padding:"8px 14px",fontSize:11,color:saveMessage.includes("Unable")?"#b42318":"#166534"}}>{saveMessage}</div>}
         <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals with missing MPAN details`}</div>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1380}}>
-          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","DNO provider","DNO application","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","DNO provider","DNO application","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
           <tbody>
-            {loading&&rows.length===0?<tr><td colSpan={12} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={11} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+            {loading&&rows.length===0?<tr><td colSpan={10} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={11} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:12,fontWeight:700}}>{d.customer_name||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.contract_number||"—"}</td>
@@ -346,10 +308,7 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.pipedrive_stage||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.salesperson_name||"—"}</td>
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
-                <input aria-label={`Import MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.mpan || ""} key={`${d.id}-mpan-${d.mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\s+/g,"") !== String(d.mpan || "")) saveMpan(d.id,"mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter import MPAN" disabled={(!!d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")) || !!saving[`${d.id}:mpan`]} title={d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID") ? `Locked — DNO identified: ${d.dno_provider}` : "Enter or correct import MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"#f1f5f9":saving[`${d.id}:mpan`]?"#f1f5f9":"#fff",cursor:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"not-allowed":"text"}}/>
-              </td>
-              <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
-                <input aria-label={`Export MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.export_mpan || ""} key={`${d.id}-export_mpan-${d.export_mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\s+/g,"") !== String(d.export_mpan || "")) saveMpan(d.id,"export_mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter export MPAN" disabled={isValidMpan(d.export_mpan) || !!saving[`${d.id}:export_mpan`]} title={isValidMpan(d.export_mpan) ? "Locked — export MPAN has 13 digits" : "Enter or correct export MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:isValidMpan(d.export_mpan) || saving[`${d.id}:export_mpan`]?"#f1f5f9":"#fff",cursor:isValidMpan(d.export_mpan)?"not-allowed":"text"}}/>
+                <input aria-label={`Import MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.mpan || ""} key={`${d.id}-mpan-${d.mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\s+/g,"") !== String(d.mpan || "")) saveMpan(d.id,e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter import MPAN" disabled={(!!d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")) || !!saving[`${d.id}:mpan`]} title={d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID") ? `Locked — DNO identified: ${d.dno_provider}` : "Enter or correct import MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"#f1f5f9":saving[`${d.id}:mpan`]?"#f1f5f9":"#fff",cursor:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"not-allowed":"text"}}/>
               </td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td>
