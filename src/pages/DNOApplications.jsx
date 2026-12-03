@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { Search, RefreshCw, FileText, Sun, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react"
 import { supabase } from "../lib/supabase"
+import MissingMPAN from "./MissingMPAN"
 
 const PAGE_SIZE = 30
 const OPEN_STATUSES = ["Draft", "Submitted", "More Information Required"]
@@ -32,7 +33,7 @@ export default function DNOApplications({ onSelectDeal }) {
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
-          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,export_mpan,dno_provider,dno_application_type,net_value")
+          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value")
           .ilike("product","%solar%")
           .order("sale_date",{ascending:false})
           .limit(5000)
@@ -90,9 +91,9 @@ export default function DNOApplications({ onSelectDeal }) {
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
-      {[["open","Open applications",openRows.length],["missing","Solar deals without applications",missingRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span></button>)}
+      {[["open","Open applications",openRows.length],["missing","Deals without applications",missingRows.length],["mpan","Missing MPAN details",null]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span>}</button>)}
     </div>
-    <div style={cardStyle}>
+    {tab==="mpan" ? <MissingMPAN onSelectDeal={onSelectDeal}/> : <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4"}}>
         <div style={{position:"relative",maxWidth:480}}>
           <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
@@ -134,6 +135,6 @@ export default function DNOApplications({ onSelectDeal }) {
         <span>{currentRows.length===0?0:currentPage*PAGE_SIZE+1}–{Math.min((currentPage+1)*PAGE_SIZE,currentRows.length)} of {currentRows.length}</span>
         <div style={{display:"flex",gap:7,alignItems:"center"}}><button disabled={currentPage===0||loading} onClick={()=>setCurrentPage(p=>Math.max(0,p-1))} style={{...buttonStyle,background:"#f2f4f7",color:"#344054",opacity:currentPage===0?.45:1}}><ChevronLeft size={14}/> Previous</button><span>Page {currentPage+1} of {totalPages}</span><button disabled={currentPage+1>=totalPages||loading} onClick={()=>setCurrentPage(p=>p+1)} style={{...buttonStyle,background:"#f2f4f7",color:"#344054",opacity:currentPage+1>=totalPages?.45:1}}>Next <ChevronRight size={14}/></button></div>
       </div>
-    </div>
+    </div>}
   </section>
 }
