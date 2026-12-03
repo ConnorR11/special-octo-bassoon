@@ -16,6 +16,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [openRows,setOpenRows] = useState([])
   const [missingRows,setMissingRows] = useState([])
   const [missingMpanCount,setMissingMpanCount] = useState(0)
+  const [saving,setSaving] = useState({})
   const [openSearch,setOpenSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
   const [openPage,setOpenPage] = useState(0)
@@ -89,6 +90,22 @@ export default function DNOApplications({ onSelectDeal }) {
   const totalPages = Math.max(1,Math.ceil(currentRows.length/PAGE_SIZE))
   const visibleRows = currentRows.slice(currentPage*PAGE_SIZE,(currentPage+1)*PAGE_SIZE)
 
+  const saveApplicationType = async (dealId, value) => {
+    const key = `${dealId}:dno_application_type`
+    setSaving(current => ({ ...current, [key]: true }))
+    try {
+      const { error: updateError } = await supabase.from("deals")
+        .update({ dno_application_type: value || null, updated_at: new Date().toISOString() })
+        .eq("id", dealId)
+      if (updateError) throw updateError
+      setMissingRows(current => current.map(row => row.id === dealId ? { ...row, dno_application_type: value || null } : row))
+    } catch (e) {
+      setError(e.message || "Unable to save DNO application type.")
+    } finally {
+      setSaving(current => ({ ...current, [key]: false }))
+    }
+  }
+
   const openDeal = row => {
     const deal = row.deals
     if(deal && onSelectDeal) onSelectDeal(deal)
@@ -136,7 +153,7 @@ export default function DNOApplications({ onSelectDeal }) {
               visibleRows.map(d=><tr key={d.id} style={{borderTop:"1px solid #edf0f4"}}>
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}>{d.dno_provider||"—"}</td>
-                <td style={{padding:"12px"}}>{d.dno_application_type||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{d.mpan||"—"}</td>
+                <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{d.mpan||"—"}</td>
                 <td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}>{d.dno_application_type === "G98" ? <button type="button" onClick={()=>downloadG98Form(d)} style={{...buttonStyle,padding:"6px 8px",background:"#175cd3",color:"#fff"}}>Download G98</button> : "—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>onSelectDeal&&onSelectDeal(d)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal <ExternalLink size={12}/></button></td>
