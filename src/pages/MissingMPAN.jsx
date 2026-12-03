@@ -24,7 +24,12 @@ export default function MissingMPAN({ onSelectDeal }) {
         .order("sale_date",{ascending:false})
         .limit(5000)
       if (queryError) throw queryError
-      setRows((data||[]).filter(d => !String(d.mpan||"").trim() || !String(d.export_mpan||"").trim()))
+      setRows((data||[]).filter(d => {
+        const stage = String(d.pipedrive_stage || "").trim().toLowerCase()
+        const excludedStage = stage === "customer cancelled" || stage === "decline"
+        const missingMpan = !String(d.mpan || "").trim() || !String(d.export_mpan || "").trim()
+        return missingMpan && !excludedStage
+      }))
     } catch (e) {
       console.error("Unable to load solar deals with missing MPANs:",e)
       setError(e?.message || "Unable to load solar deals.")
