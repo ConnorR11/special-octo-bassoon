@@ -40,7 +40,7 @@ function CustomerDetail({
   onBack,
   onUpdated,
   onOpenAppointment,
-  permissionLevel = 0,
+  permissionLevel = 1,
 }) {
   const [salesperson, setSalesperson] = useState(
     deal?.salesperson || ""
