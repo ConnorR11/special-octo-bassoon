@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCw, Search, ChevronDown, ChevronRight, Boxes } from "lucide-react"
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { supabase } from "../lib/supabase"
 
 const PAGE_SIZE = 1000
@@ -305,12 +305,13 @@ export default function UnitAnalysis() {
           const hasSurveyCosting = deal.survey_costing != null && deal.survey_costing !== "" && Number.isFinite(Number(deal.survey_costing))
           if (!deal.sale_date || deal.sale_date < "2025-01-01" || !(netValue > 0) || (balanceOutstanding !== null && balanceOutstanding !== 0) || !allUnitsCosted || !hasSurveyCosting) return
           const month = deal.sale_date.slice(0, 7)
-          if (!monthly.has(month)) monthly.set(month, { month, cos: 0, netValue: 0, deals: 0, surveyCostingTotal: 0, surveyCostingDeals: 0 })
+          if (!monthly.has(month)) monthly.set(month, { month, cos: 0, netValue: 0, deals: 0, units: 0, surveyCostingTotal: 0, surveyCostingDeals: 0 })
           const entry = monthly.get(month)
           const unitSpend = dealUnits.reduce((sum, unit) => sum + Number(unit.net_product_cost), 0)
           entry.cos += unitSpend + (200 * dealUnits.length)
           entry.netValue += netValue
           entry.deals += 1
+          entry.units += dealUnits.length
           entry.surveyCostingTotal += Number(deal.survey_costing)
           entry.surveyCostingDeals += 1
         })
@@ -496,15 +497,17 @@ export default function UnitAnalysis() {
       </div>
       <div style={{width:"100%",height:320,padding:"16px 12px 12px"}}>
         {monthlyCosData.length ? <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={monthlyCosData} margin={{top:8,right:42,left:42,bottom:4}}>
+          <ComposedChart data={monthlyCosData} margin={{top:8,right:42,left:42,bottom:4}}>
             <CartesianGrid strokeDasharray="3 3" stroke="#eaecf0"/>
             <XAxis dataKey="label" tick={{fontSize:11}}/>
             <YAxis yAxisId="negative" orientation="left" domain={[-80,0]} reversed ticks={[-80,-60,-40,-20,0]} tick={{fontSize:11}} tickFormatter={value => `${value}%`}/>
             <YAxis yAxisId="positive" orientation="right" domain={[0,80]} ticks={[0,20,40,60,80]} tick={{fontSize:11}} tickFormatter={value => `${value}%`}/>
-            <Tooltip formatter={(value,name) => value == null ? ["—", name] : [`${Number(value).toFixed(1)}%`, name]}/>
+            <YAxis yAxisId="units" orientation="right" domain={[0,"dataMax + 10"]} hide/>
+            <Tooltip formatter={(value,name) => name==="Units included" ? [Number(value).toLocaleString("en-GB"),name] : value == null ? ["—", name] : [`${Number(value).toFixed(1)}%`, name]}/>
+            <Bar yAxisId="units" dataKey="units" name="Units included" fill="#94a3b8" fillOpacity={0.35} barSize={22} radius={[3,3,0,0]}/>
             <Line yAxisId="positive" type="monotone" dataKey="cosPercent" name="COS%" stroke="#2563eb" strokeWidth={2.5} dot={{r:3}} activeDot={{r:5}}/>
             <Line yAxisId="negative" type="monotone" dataKey="averageSurveyCosting" name="Average survey costing" stroke="#e07a2d" strokeWidth={2.5} connectNulls={false} dot={{r:3}} activeDot={{r:5}}/>
-          </LineChart>
+          </ComposedChart>
         </ResponsiveContainer> : <div className="unit-analysis-empty">No fully costed, fully paid deals with a sale date from January 2025 onwards.</div>}
       </div>
       <div className="unit-analysis-count">{monthlyCosData.length ? `${monthlyCosData.length} months · ${monthlyCosData.reduce((sum,row)=>sum+row.deals,0).toLocaleString("en-GB")} deals included` : "Waiting for deal data…"}</div>
