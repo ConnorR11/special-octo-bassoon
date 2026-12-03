@@ -192,6 +192,10 @@ export default function DNOApplications({ onSelectDeal }) {
 
   const saveEditedApplication = async () => {
     if (!editingApplication) return
+    if (!["G98", "G99"].includes(applicationForm.application_type)) {
+      setError("Please select an application type (G98 or G99) before saving.")
+      return
+    }
     setSavingApplication(true)
     setError("")
     try {
