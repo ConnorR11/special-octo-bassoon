@@ -492,17 +492,18 @@ export default function UnitAnalysis() {
     
     <section className="unit-analysis-panel" style={{marginTop:24}}>
       <div className="unit-analysis-toolbar">
-        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Blue line: weighted monthly COS%. Orange line: average survey costing percentage recorded on eligible deals (negative values shown below zero). Includes only fully costed deals with recorded survey costing and an empty or £0 outstanding balance.</div></div>
+        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Blue line: weighted monthly COS% (right axis). Orange line: average survey costing percentage (negative left axis). Both series are displayed above the zero baseline for easier comparison. Includes only fully costed deals with recorded survey costing and an empty or £0 outstanding balance.</div></div>
       </div>
       <div style={{width:"100%",height:320,padding:"16px 12px 12px"}}>
         {monthlyCosData.length ? <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={monthlyCosData} margin={{top:8,right:20,left:8,bottom:4}}>
+          <LineChart data={monthlyCosData} margin={{top:8,right:42,left:42,bottom:4}}>
             <CartesianGrid strokeDasharray="3 3" stroke="#eaecf0"/>
             <XAxis dataKey="label" tick={{fontSize:11}}/>
-            <YAxis tick={{fontSize:11}} tickFormatter={value => `${value}%`}/>
+            <YAxis yAxisId="negative" orientation="left" domain={[-80,0]} reversed ticks={[-80,-60,-40,-20,0]} tick={{fontSize:11}} tickFormatter={value => `${value}%`}/>
+            <YAxis yAxisId="positive" orientation="right" domain={[0,80]} ticks={[0,20,40,60,80]} tick={{fontSize:11}} tickFormatter={value => `${value}%`}/>
             <Tooltip formatter={(value,name) => value == null ? ["—", name] : [`${Number(value).toFixed(1)}%`, name]}/>
-            <Line type="monotone" dataKey="cosPercent" name="COS%" stroke="#2563eb" strokeWidth={2.5} dot={{r:3}} activeDot={{r:5}}/>
-            <Line type="monotone" dataKey="averageSurveyCosting" name="Average survey costing" stroke="#e07a2d" strokeWidth={2.5} connectNulls={false} dot={{r:3}} activeDot={{r:5}}/>
+            <Line yAxisId="positive" type="monotone" dataKey="cosPercent" name="COS%" stroke="#2563eb" strokeWidth={2.5} dot={{r:3}} activeDot={{r:5}}/>
+            <Line yAxisId="negative" type="monotone" dataKey="averageSurveyCosting" name="Average survey costing" stroke="#e07a2d" strokeWidth={2.5} connectNulls={false} dot={{r:3}} activeDot={{r:5}}/>
           </LineChart>
         </ResponsiveContainer> : <div className="unit-analysis-empty">No fully costed, fully paid deals with a sale date from January 2025 onwards.</div>}
       </div>
