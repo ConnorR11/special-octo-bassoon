@@ -265,7 +265,7 @@ export default function MissingMPAN({ onSelectDeal }) {
   const filtered = useMemo(()=>rows.filter(d=>{
     const missingMpan = !String(d.mpan||"").trim()
     const missingExport = !String(d.export_mpan||"").trim()
-    const matchesType = filter==="either" || (filter==="mpan" && missingMpan) || (filter==="export" && missingExport) || (filter==="both" && missingMpan && missingExport)
+    const matchesType = (filter==="either" && (missingMpan || missingExport)) || (filter==="mpan" && missingMpan) || (filter==="export" && missingExport) || (filter==="both" && missingMpan && missingExport)
     const q=search.trim().toLowerCase()
     const matchesSearch = !q || [d.customer_name,d.contract_number,d.postcode,d.address,d.salesperson_name,d.pipedrive_stage].some(v=>String(v||"").toLowerCase().includes(q))
     const hasCompletionDate = Boolean(d.installation_completion_date)
