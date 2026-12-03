@@ -198,7 +198,7 @@ export default function MissingMPAN({ onSelectDeal }) {
     setLoading(true); setError("")
     try {
       const { data, error: queryError } = await supabase.from("deals")
-        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,export_mpan,dno_provider,dno_application_type,current_epvs_calculation")
+        .select("id,contract_number,customer_name,phone,email,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,export_mpan,dno_provider,dno_application_type,current_epvs_calculation")
         .ilike("product","%solar%")
         .order("sale_date",{ascending:false})
         .limit(5000)
