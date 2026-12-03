@@ -600,7 +600,7 @@ function CustomerDetail({
       setEpvsStatus(String(epvsData?.status || "Not Submitted"))
       const { data: surveyData, error: surveyError } = await supabase.from("deal_survey_answers").select("answers").eq("deal_id", deal.id).maybeSingle()
       if (surveyError) throw surveyError
-      setSurveyAnswers(surveyData?.answers || {})
+      setSurveyAnswers({ ...(surveyData?.answers || {}), mpan: String(surveyData?.answers?.mpan || deal?.mpan || "") })
       setSurveyAnswersLoaded(true)
     } catch (err) {
       console.error("Unable to load deal documents:", err)
@@ -869,15 +869,18 @@ function CustomerDetail({
 
   async function saveSurveyAnswers() {
     setSurveySaving(true); setDocumentError("");
-    try { const { data: u } = await supabase.auth.getUser(); const { error } = await supabase.from("deal_survey_answers").upsert({ deal_id: deal.id, answers: surveyAnswers, updated_by: u?.user?.id || null, updated_at: new Date().toISOString() }, { onConflict: "deal_id" }); if (error) throw error; setDocumentNotice("Survey checklist saved."); }
+    try { const { data: u } = await supabase.auth.getUser(); const answersToSave = { ...surveyAnswers, mpan: String(surveyAnswers.mpan || "").trim() }; const { error } = await supabase.from("deal_survey_answers").upsert({ deal_id: deal.id, answers: answersToSave, updated_by: u?.user?.id || null, updated_at: new Date().toISOString() }, { onConflict: "deal_id" }); if (error) throw error; const { error: dealError } = await supabase.from("deals").update({ mpan: answersToSave.mpan || null }).eq("id", deal.id); if (dealError) throw dealError; setDocumentNotice("Survey checklist saved and MPAN updated on the deal."); }
     catch (e) { setDocumentError(e?.message || "Unable to save survey checklist."); } finally { setSurveySaving(false); }
   }
   async function generateSurveyPdf() {
     setGeneratingSurvey(true); setDocumentError(""); setDocumentNotice("");
     try {
       const { data: userData } = await supabase.auth.getUser()
-      const { error: answersError } = await supabase.from("deal_survey_answers").upsert({ deal_id: deal.id, answers: surveyAnswers, updated_by: userData?.user?.id || null, updated_at: new Date().toISOString() }, { onConflict: "deal_id" })
+      const answersToSave = { ...surveyAnswers, mpan: String(surveyAnswers.mpan || "").trim() }
+      const { error: answersError } = await supabase.from("deal_survey_answers").upsert({ deal_id: deal.id, answers: answersToSave, updated_by: userData?.user?.id || null, updated_at: new Date().toISOString() }, { onConflict: "deal_id" })
       if (answersError) throw answersError
+      const { error: dealMpanError } = await supabase.from("deals").update({ mpan: answersToSave.mpan || null }).eq("id", deal.id)
+      if (dealMpanError) throw dealMpanError
       const newlySavedPhotos = []
       for (const item of pendingSurveyPhotos) {
         if (item.file.size > 250 * 1024 * 1024) throw new Error(`"${item.file.name}" exceeds the 250 MB upload limit.`)
