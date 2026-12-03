@@ -368,7 +368,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN<input value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}/></label>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option></select></label>
-              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Decision date<input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN received<input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/></label>
             </div>
           </section>
         </div>
