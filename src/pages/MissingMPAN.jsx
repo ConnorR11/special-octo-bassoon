@@ -6,6 +6,23 @@ const PAGE_SIZE = 50
 const money = value => Number(value) ? Number(value).toLocaleString("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }) : "—"
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
 
+const dnoProviderFromMpan = value => {
+  const core = String(value || "").replace(/\\D/g, "")
+  if (core.length !== 13) return "—"
+  const providers = {
+    "10": "Eastern Power Networks", "11": "East Midlands Distribution",
+    "12": "London Power Networks", "13": "SP Manweb",
+    "14": "National Grid Electricity Distribution (East Midlands)",
+    "15": "Northern Powergrid", "16": "Scottish Hydro Electric Power Distribution",
+    "17": "Southern Electric Power Distribution", "18": "SP Distribution",
+    "19": "UK Power Networks (South Eastern)",
+    "20": "National Grid Electricity Distribution (South Wales)",
+    "21": "National Grid Electricity Distribution (South West)",
+    "22": "Northern Powergrid (Yorkshire)",
+  }
+  return providers[core.slice(0, 2)] || "Other / unrecognised distributor ID"
+}
+
 export default function MissingMPAN({ onSelectDeal }) {
   const [rows,setRows] = useState([])
   const [loading,setLoading] = useState(true)
@@ -97,8 +114,8 @@ export default function MissingMPAN({ onSelectDeal }) {
         {error&&<div style={{padding:14,color:"#b42318",fontSize:12,display:"flex",gap:8,alignItems:"center"}}><AlertCircle size={15}/>{error}</div>}
         {saveMessage&&<div style={{padding:"8px 14px",fontSize:11,color:saveMessage.includes("Unable")?"#b42318":"#166534"}}>{saveMessage}</div>}
         <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals with missing MPAN details`}</div>
-        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1120}}>
-          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1280}}>
+          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","DNO provider","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
           <tbody>
             {loading&&rows.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td>
@@ -113,6 +130,7 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
                 <input aria-label={`Export MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.export_mpan || ""} key={`${d.id}-export_mpan-${d.export_mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\\s+/g,"") !== String(d.export_mpan || "")) saveMpan(d.id,"export_mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter export MPAN" disabled={!!saving[`${d.id}:export_mpan`]} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:saving[`${d.id}:export_mpan`]?"#f1f5f9":"#fff"}}/>
               </td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{dnoProviderFromMpan(d.mpan)}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{money(d.net_value)}</td>
             </tr>)}
           </tbody>
