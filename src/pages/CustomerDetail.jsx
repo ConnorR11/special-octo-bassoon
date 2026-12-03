@@ -418,6 +418,17 @@ function CustomerDetail({
   const cvfFormatNumber = (value, suffix = "") => value === "" || value == null ? "Not set" : `${Number(value).toLocaleString("en-GB", { maximumFractionDigits: 2 })}${suffix}`
   const cvfHardwareDetails = data => cvfHardware(data)
   const cvfFirstHardware = (data, key) => (Array.isArray(cvfHardwareDetails(data)?.[key]) ? cvfHardwareDetails(data)[key][0] : null)
+  // OpenSolar stores the authoritative module wattage on each roof array.
+  // Hardware snapshots can omit capacity (or retain an old value), so use the
+  // first valid array wattage before falling back to the hardware/top-level fields.
+  const cvfPanelWattage = data => {
+    const arrayWattage = (Array.isArray(data?.arrays) ? data.arrays : [])
+      .map(item => cvfNumber(item?.panelWattage ?? item?.panel_wattage))
+      .find(value => Number.isFinite(value) && value > 0)
+    const panel = cvfFirstHardware(data, "panels")
+    const fallback = cvfNumber(panel?.capacity ?? panel?.wattage ?? panel?.power ?? data?.panelWattage ?? data?.panel_wattage)
+    return arrayWattage || (fallback > 0 ? fallback : null)
+  }
   const cvfChangeRows = (() => {
     const rows = []
     const add = (label, before, after, formatter = value => value == null || value === "" ? "Not set" : String(value), category = "System Design") => {
@@ -451,7 +462,7 @@ function CustomerDetail({
     const beforePanel = cvfFirstHardware(cvfCurrentData, "panels")
     const afterPanel = cvfFirstHardware(cvfDraft, "panels")
     add("Solar panel", beforePanel ? [beforePanel.manufacturer, beforePanel.model].filter(Boolean).join(" ") : cvfCurrentData.panelModel || "", afterPanel ? [afterPanel.manufacturer, afterPanel.model].filter(Boolean).join(" ") : cvfDraft.panelModel || "", value => value || "Not specified", "System Design")
-    add("Panel wattage", beforePanel?.capacity || cvfCurrentData.panelWattage, afterPanel?.capacity || cvfDraft.panelWattage, value => cvfFormatNumber(value, " W"), "System Design")
+    add("Panel wattage", cvfPanelWattage(cvfCurrentData), cvfPanelWattage(cvfDraft), value => cvfFormatNumber(value, " W"), "System Design")
     add("Panel quantity", beforePanel?.quantity || beforePanels, afterPanel?.quantity || afterPanels, value => cvfFormatNumber(value, " panels"), "System Design")
     const beforeBattery = cvfFirstHardware(cvfCurrentData, "batteries")
     const afterBattery = cvfFirstHardware(cvfDraft, "batteries")
