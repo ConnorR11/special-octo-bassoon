@@ -140,6 +140,11 @@ const PIPEDRIVE_FIELDS = {
     key: "ca19ff895b86a67552d6b600ed15ad6ffcd771ea",
   },
 
+  salesCosting: {
+    name: "Sales: Costing",
+    key: null,
+  },
+
   surveyCosting: {
     name: "Survey: Costing",
     key: null,
@@ -1224,6 +1229,14 @@ export default async function handler(req, res) {
         )
       )
 
+    const salesCosting =
+      normaliseNumber(
+        getCustomFieldValue(
+          deal,
+          fields.salesCosting.key
+        )
+      )
+
     const surveyCosting =
       normaliseNumber(
         getCustomFieldValue(
@@ -1480,6 +1493,9 @@ export default async function handler(req, res) {
       "Installation: Installation Issue Booked":
         installationsIssuesStartDate,
 
+      "Sales: Costing":
+        salesCosting,
+
       "Survey: Costing":
         surveyCosting,
 
@@ -1601,6 +1617,7 @@ export default async function handler(req, res) {
         "fit_team_1",
         "installation_issues_fit_team",
         "installations_issues_start_date",
+        "sales_costing",
         "survey_costing",
         "commission_paid_date",
         "estimated_commission_due",
@@ -1698,6 +1715,7 @@ export default async function handler(req, res) {
         fitTeam1,
         installationIssuesFitTeam,
         installationsIssuesStartDate,
+        salesCosting,
         surveyCosting,
         commissionPaidDate,
         estimatedCommissionDue,
@@ -1786,8 +1804,9 @@ export default async function handler(req, res) {
       installations_issues_start_date:
         installationsIssuesStartDate,
 
-      survey_costing:
-        surveyCosting,
+      // Only overwrite costing when Pipedrive supplies a value.
+      ...(salesCosting !== null ? { sales_costing: salesCosting } : {}),
+      ...(surveyCosting !== null ? { survey_costing: surveyCosting } : {}),
 
       commission_paid_date:
         commissionPaidDate,
@@ -1953,6 +1972,8 @@ export default async function handler(req, res) {
       installationIssuesFitTeam,
 
       installationsIssuesStartDate,
+
+      salesCosting,
 
       surveyCosting,
 
