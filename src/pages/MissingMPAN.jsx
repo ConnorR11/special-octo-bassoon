@@ -15,7 +15,22 @@ const formatPdfDate = value => {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB")
 }
 
-const downloadG98Form = deal => {
+const downloadG98Form = async deal => {
+  let downloaderName = ""
+  try {
+    const { data: authData } = await supabase.auth.getUser()
+    const user = authData?.user
+    if (user?.id) {
+      const { data: profile } = await supabase.from("profiles")
+        .select("full_name,display_name")
+        .eq("auth_user_id", user.id)
+        .maybeSingle()
+      downloaderName = profile?.full_name || profile?.display_name || user.user_metadata?.full_name || user.user_metadata?.name || user.email || ""
+    }
+  } catch (error) {
+    console.error("Unable to identify G98 form downloader:", error)
+  }
+  const downloadDate = new Date().toLocaleDateString("en-GB")
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const left = 17
   const right = 193
@@ -118,9 +133,12 @@ const downloadG98Form = deal => {
   const declaration = "I declare that the relevant Micro-generators and the installation which together form a Micro-generating Plant within the scope of EREC G98 at the above address, conform to the requirements of EREC G98. This declaration of compliance is confined to Micro-generating Plant tested to EREC G98 or EREC G83 as applicable at the time of commissioning."
   pdf.text(pdf.splitTextToSize(declaration, width), left, 121)
   pdf.setFont("helvetica","bold"); pdf.text("Signature:", left, 150)
-  pdf.setFont("helvetica","normal"); pdf.line(left+22, 151, 115, 151)
-  pdf.text("Date:", 130, 150); pdf.line(143, 151, right, 151)
-  pdf.setFontSize(8); pdf.text("Installer name: IAN GILLESPIE", left, 161)
+  pdf.setFont("helvetica","normal"); pdf.text(downloaderName, left+22, 150, { maxWidth: 88 })
+  pdf.line(left+22, 152, 115, 152)
+  pdf.setFont("helvetica","bold"); pdf.text("Date:", 130, 150)
+  pdf.setFont("helvetica","normal"); pdf.text(downloadDate, 143, 150)
+  pdf.line(143, 152, right, 152)
+  pdf.setFontSize(8); pdf.text(`Installer name: ${downloaderName || "Not identified"}`, left, 161)
 
   pdf.addPage()
   pageHeader(3)
