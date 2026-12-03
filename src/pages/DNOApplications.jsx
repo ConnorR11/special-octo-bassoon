@@ -64,7 +64,7 @@ export default function DNOApplications({ onSelectDeal }) {
         const decided = new Date(String(row.decision_date).slice(0,10) + "T00:00:00Z")
         const days = (decided.getTime() - submitted.getTime()) / 86400000
         if (!Number.isFinite(days) || days < 0) return
-        const month = String(row.decision_date).slice(0,7)
+        const month = String(row.submitted_at).slice(0,7)
         const method = String(row.submission_method || "").trim() || "Not specified"
         const key = month + "||" + method + "||" + row.application_type
         if (!monthlyGroups.has(key)) monthlyGroups.set(key,{month,method,type:row.application_type,total:0,count:0})
@@ -248,7 +248,7 @@ export default function DNOApplications({ onSelectDeal }) {
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
-        <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to decision</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by decision month, submission method and application type</div></div>
+        <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to decision</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded decision date</div></div>
         <div style={{display:"flex",gap:14,fontSize:11,color:"#475467"}}>
           <span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:9,height:9,borderRadius:3,background:"#16a34a"}}/>G98</span>
           <span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:9,height:9,borderRadius:3,background:"#2563eb"}}/>G99</span>
