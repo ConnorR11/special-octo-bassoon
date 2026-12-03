@@ -29,7 +29,7 @@ export default function DNOApplications({ onSelectDeal }) {
     try {
       const [appsResult, solarResult] = await Promise.all([
         supabase.from("dno_applications")
-          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at,deals(id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value)")
+          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at")
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
@@ -41,10 +41,22 @@ export default function DNOApplications({ onSelectDeal }) {
       if (appsResult.error) throw appsResult.error
       if (solarResult.error) throw solarResult.error
       const allAppRows = appsResult.data || []
+      const solarDeals = solarResult.data || []
+      const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
+      let linkedDeals = []
+      if (dealIds.length) {
+        const { data, error: dealsError } = await supabase.from("deals")
+          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value")
+          .in("id",dealIds)
+        if (dealsError) throw dealsError
+        linkedDeals = data || []
+      }
+      const dealsById = new Map([...solarDeals,...linkedDeals].map(deal=>[deal.id,deal]))
       const appRows = allAppRows.filter(row=>OPEN_STATUSES.includes(row.status))
+        .map(row=>({...row,deals:dealsById.get(row.deal_id)||null}))
       const appliedDealIds = new Set(allAppRows.map(row=>row.deal_id))
       setOpenRows(appRows)
-      setMissingRows((solarResult.data || []).filter(deal=>!appliedDealIds.has(deal.id)))
+      setMissingRows(solarDeals.filter(deal=>!appliedDealIds.has(deal.id)))
       setOpenPage(0); setMissingPage(0)
     } catch (e) {
       setError(e.message || "Unable to load DNO applications.")
