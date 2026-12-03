@@ -271,16 +271,6 @@ export default function MissingMPAN({ onSelectDeal }) {
 
   return <section style={{padding:"24px 28px 40px",minHeight:"100%",background:"#f6f8fb",boxSizing:"border-box",color:"#17212b"}}>
     <div style={{maxWidth:1500,margin:"0 auto"}}>
-      <div style={{background:"linear-gradient(110deg,#142f55,#245b91)",borderRadius:14,padding:"22px 25px",color:"#fff",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:18}}>
-        <div style={{display:"flex",alignItems:"center",gap:15}}>
-          <div style={{width:46,height:46,borderRadius:12,background:"rgba(255,255,255,.13)",display:"grid",placeItems:"center"}}><Zap size={23}/></div>
-          <div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · DNO APPLICATIONS</div><h1 style={{margin:"4px 0",fontSize:25}}>Missing MPAN Details</h1><div style={{fontSize:12,opacity:.85}}>Solar deals where the import MPAN has not been recorded.</div></div>
-        </div>
-        <button onClick={load} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:16}}>
-        {[["Solar deals missing import MPAN",rows.length]].map(([label,value])=><div key={label} style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:11,color:"#64748b"}}>{label}</div><div style={{fontSize:25,fontWeight:800,marginTop:5}}>{loading?"…":value.toLocaleString("en-GB")}</div></div>)}
-      </div>
       <div style={{background:"#fff",border:"1px solid #e1e7ee",borderRadius:12,overflow:"hidden"}}>
         <div style={{padding:14,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid #e8edf2"}}>
           <div style={{position:"relative",flex:"1 1 280px",maxWidth:440}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#94a3b8"}}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Search customer, contract, postcode…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12}}/></div>
