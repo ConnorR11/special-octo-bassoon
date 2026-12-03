@@ -64,6 +64,26 @@ export default function MissingMPAN({ onSelectDeal }) {
     }
   }
 
+  const saveApplicationType = async (dealId, value) => {
+    const key = `${dealId}:dno_application_type`
+    setSaving(current => ({ ...current, [key]: true }))
+    setSaveMessage("")
+    try {
+      const { error: updateError } = await supabase.from("deals")
+        .update({ dno_application_type: value || null, updated_at: new Date().toISOString() })
+        .eq("id", dealId)
+      if (updateError) throw updateError
+      setRows(current => current.map(row => row.id === dealId ? { ...row, dno_application_type: value || null } : row))
+      setSaveMessage("DNO application type saved.")
+    } catch (e) {
+      console.error("Unable to save DNO application type:", e)
+      setSaveMessage(e?.message || "Unable to save DNO application type. Please try again.")
+      await load()
+    } finally {
+      setSaving(current => ({ ...current, [key]: false }))
+    }
+  }
+
   const filtered = useMemo(()=>rows.filter(d=>{
     const missingMpan = !String(d.mpan||"").trim()
     const missingExport = !String(d.export_mpan||"").trim()
@@ -119,7 +139,7 @@ export default function MissingMPAN({ onSelectDeal }) {
                 <input aria-label={`Export MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.export_mpan || ""} key={`${d.id}-export_mpan-${d.export_mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\\s+/g,"") !== String(d.export_mpan || "")) saveMpan(d.id,"export_mpan",e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter export MPAN" disabled={!!saving[`${d.id}:export_mpan`]} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:saving[`${d.id}:export_mpan`]?"#f1f5f9":"#fff"}}/>
               </td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>
-              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : "—"}</td>
+              <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{money(d.net_value)}</td>
             </tr>)}
           </tbody>
