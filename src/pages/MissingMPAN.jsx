@@ -13,6 +13,7 @@ export default function MissingMPAN({ onSelectDeal }) {
   const [search,setSearch] = useState("")
   const [filter,setFilter] = useState("either")
   const [completedOnly,setCompletedOnly] = useState(false)
+  const [invalidDnoOnly,setInvalidDnoOnly] = useState(false)
   const [page,setPage] = useState(0)
   const [saving,setSaving] = useState({})
   const [saveMessage,setSaveMessage] = useState("")
@@ -91,8 +92,9 @@ export default function MissingMPAN({ onSelectDeal }) {
     const q=search.trim().toLowerCase()
     const matchesSearch = !q || [d.customer_name,d.contract_number,d.postcode,d.address,d.salesperson_name,d.pipedrive_stage].some(v=>String(v||"").toLowerCase().includes(q))
     const hasCompletionDate = Boolean(d.installation_completion_date)
-    return matchesType && matchesSearch && (!completedOnly || hasCompletionDate)
-  }),[rows,filter,search,completedOnly])
+    const hasValidDnoProvider = Boolean(String(d.dno_provider || "").trim()) && !String(d.dno_provider || "").startsWith("Unrecognised distributor ID")
+    return matchesType && matchesSearch && (!completedOnly || hasCompletionDate) && (!invalidDnoOnly || !hasValidDnoProvider)
+  }),[rows,filter,search,completedOnly,invalidDnoOnly])
   const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE))
   const visible=filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
   const both=rows.filter(d=>!String(d.mpan||"").trim()&&!String(d.export_mpan||"").trim()).length
@@ -115,6 +117,7 @@ export default function MissingMPAN({ onSelectDeal }) {
         <div style={{padding:14,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid #e8edf2"}}>
           <div style={{position:"relative",flex:"1 1 280px",maxWidth:440}}><Search size={15} style={{position:"absolute",left:11,top:11,color:"#94a3b8"}}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Search customer, contract, postcode…" style={{width:"100%",boxSizing:"border-box",padding:"9px 10px 9px 34px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12}}/></div>
           <label style={{display:"inline-flex",alignItems:"center",gap:8,padding:"9px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,color:"#334155",background:completedOnly?"#eff6ff":"#fff",cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={completedOnly} onChange={e=>{setCompletedOnly(e.target.checked);setPage(0)}} style={{accentColor:"#2563eb"}}/>Only show deals with a completion date</label>
+          <label style={{display:"inline-flex",alignItems:"center",gap:8,padding:"9px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,color:"#334155",background:invalidDnoOnly?"#fff7ed":"#fff",cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={invalidDnoOnly} onChange={e=>{setInvalidDnoOnly(e.target.checked);setPage(0)}} style={{accentColor:"#ea580c"}}/>Only show deals without a valid DNO provider</label>
           <select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}} style={{padding:"9px 11px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff"}}>
             <option value="either">Missing either MPAN</option><option value="mpan">Missing import MPAN</option><option value="export">Missing export MPAN</option><option value="both">Missing both</option>
           </select>
