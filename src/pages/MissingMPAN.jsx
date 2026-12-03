@@ -90,7 +90,7 @@ const downloadG98Form = async deal => {
   field("Contact person (if different from Customer)", "", 97, 80)
   field("Telephone number", deal.phone, 106)
   field("E-mail address", deal.email, 115)
-  field("Customer signature", "", 124)
+  field("Customer signature", String(deal.customer_name || "").toLocaleUpperCase("en-GB"), 124)
   heading("Installer Details:", 138)
   field("Installer", "HOMESHIELD SCOTLAND LTD", 147)
   field("Accreditation / Qualification", "NAP-67361", 156)
