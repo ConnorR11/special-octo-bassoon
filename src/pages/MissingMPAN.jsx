@@ -155,9 +155,7 @@ const downloadG98Form = async deal => {
   pdf.line(143, 152, right, 152)
   pdf.setFontSize(8); pdf.text(`Installer name: ${downloaderName || "Not identified"}`, left, 161)
 
-  pdf.addPage()
-  pageHeader(3)
-  pdf.setFont("helvetica","bold"); pdf.setFontSize(10); pdf.text("Primary Energy Source Code", left, 34)
+  pdf.setFont("helvetica","bold"); pdf.setFontSize(8); pdf.text("Primary Energy Source Code", left, 176)
   const codes = [
     ["Solar PV","1","Wind","2"],["Hydro (run of river)","3","Hydro (reservoir)","4"],
     ["Biomass","5","Other Renewable","6"],["Fossil gas","7","Waste","8"],
@@ -166,17 +164,21 @@ const downloadG98Form = async deal => {
     ["Marine","17","Nuclear","18"],["Offshore wind","19","Other","20"],
     ["Other – battery storage","21","Other – storage - not battery","22"]
   ]
-  let y = 44
-  pdf.setFillColor(235,240,246); pdf.rect(left, y-6, width, 8, "F")
-  pdf.setFont("helvetica","bold"); pdf.setFontSize(8)
-  pdf.text("Primary Energy Source", left+2, y); pdf.text("Code", 87, y)
-  pdf.text("Primary Energy Source", 108, y); pdf.text("Code", right-2, y, {align:"right"})
-  pdf.setFont("helvetica","normal")
+  const tableTop = 181
+  pdf.setFillColor(235,240,246); pdf.rect(left, tableTop-4, width, 6, "F")
+  pdf.setFont("helvetica","bold"); pdf.setFontSize(5.8)
+  pdf.text("Primary Energy Source", left+2, tableTop)
+  pdf.text("Code", 91, tableTop, {align:"right"})
+  pdf.text("Primary Energy Source", 108, tableTop)
+  pdf.text("Code", right-2, tableTop, {align:"right"})
+  pdf.setFont("helvetica","normal"); pdf.setFontSize(6.2)
   codes.forEach((row,i)=>{
-    y += 12
-    if (i%2===0) { pdf.setFillColor(248,250,252); pdf.rect(left,y-6,width,9,"F") }
-    pdf.text(row[0], left+2, y); pdf.text(row[1], 87, y)
-    pdf.text(row[2], 108, y); pdf.text(row[3], right-2, y, {align:"right"})
+    const rowY = tableTop + 7.5 + i*7.5
+    if (i%2===0) { pdf.setFillColor(248,250,252); pdf.rect(left,rowY-4.5,width,6.5,"F") }
+    pdf.text(row[0], left+2, rowY)
+    pdf.text(row[1], 91, rowY, {align:"right"})
+    pdf.text(row[2], 108, rowY)
+    pdf.text(row[3], right-2, rowY, {align:"right"})
   })
   pdf.save(`G98-Form-B-${String(deal.contract_number || deal.customer_name || "Solar").replace(/[^a-z0-9-]/gi,"-")}.pdf`)
 }
