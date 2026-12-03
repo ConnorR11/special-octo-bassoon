@@ -28,6 +28,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [openSearch,setOpenSearch] = useState("")
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
+  const [includeCompletedDeals,setIncludeCompletedDeals] = useState(false)
   const [openPage,setOpenPage] = useState(0)
   const [completePage,setCompletePage] = useState(0)
   const [missingPage,setMissingPage] = useState(0)
@@ -123,10 +124,11 @@ export default function DNOApplications({ onSelectDeal }) {
   },[completeRows,completeSearch])
 
   const filteredMissing = useMemo(()=>{
+    const eligible = includeCompletedDeals ? missingRows : missingRows.filter(d=>!d.installation_completion_date)
     const term=missingSearch.trim().toLowerCase()
-    if(!term) return missingRows
-    return missingRows.filter(d=>[d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
-  },[missingRows,missingSearch])
+    if(!term) return eligible
+    return eligible.filter(d=>[d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
+  },[missingRows,missingSearch,includeCompletedDeals])
 
   const currentRows = tab==="open" ? filteredOpen : tab==="complete" ? filteredComplete : filteredMissing
   const currentPage = tab==="open" ? openPage : tab==="complete" ? completePage : missingPage
@@ -321,11 +323,15 @@ export default function DNOApplications({ onSelectDeal }) {
       {[["mpan","Missing MPAN",missingMpanCount],["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["complete","Complete Applications",completeRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span>}</button>)}
     </div>
     {tab==="mpan" ? <MissingMPAN onSelectDeal={onSelectDeal}/> : <div style={cardStyle}>
-      <div style={{padding:14,borderBottom:"1px solid #edf0f4"}}>
-        <div style={{position:"relative",maxWidth:480}}>
+      <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        <div style={{position:"relative",maxWidth:480,flex:"1 1 300px"}}>
           <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
           <input value={tab==="open"?openSearch:tab==="complete"?completeSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):tab==="complete"?setCompleteSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"||tab==="complete"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
         </div>
+        {tab==="missing" && <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
+          <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
+          Include deals with completion dates
+        </label>}
       </div>
       <div style={{overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:tab==="open"?1050:1000}}>
