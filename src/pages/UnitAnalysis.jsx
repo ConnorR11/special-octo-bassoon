@@ -493,7 +493,7 @@ export default function UnitAnalysis() {
     
     <section className="unit-analysis-panel" style={{marginTop:24}}>
       <div className="unit-analysis-toolbar">
-        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Blue line: weighted monthly COS% (right axis). Orange line: average survey costing percentage (negative left axis). Both series are displayed above the zero baseline for easier comparison. Includes only fully costed deals with recorded survey costing and an empty or £0 outstanding balance.</div></div>
+        <div><div className="unit-analysis-toolbar-title">Monthly COS% from January 2025</div><div className="unit-analysis-toolbar-subtitle">Grey bars: number of units included in eligible deals each month. Blue line: weighted monthly COS% (right axis). Orange line: average survey costing percentage (negative left axis). Both percentage series are displayed above the zero baseline for easier comparison. Includes only fully costed deals with recorded survey costing and an empty or £0 outstanding balance.</div></div>
       </div>
       <div style={{width:"100%",height:320,padding:"16px 12px 12px"}}>
         {monthlyCosData.length ? <ResponsiveContainer width="100%" height="100%">
