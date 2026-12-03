@@ -249,7 +249,23 @@ export default function DNOApplications({ onSelectDeal }) {
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
         <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to decision</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded decision date</div></div>
-
+        {(() => {
+          const totals = decisionStats.reduce((acc,item) => {
+            if (!acc[item.method]) acc[item.method] = {count:0,totalDays:0}
+            acc[item.method].count += item.count
+            acc[item.method].totalDays += item.average * item.count
+            return acc
+          },{})
+          const methods = Object.entries(totals).sort(([a],[b]) => a.localeCompare(b))
+          const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
+          return <div style={{display:"flex",gap:8,alignItems:"center",justifyContent:"flex-end",flexWrap:"wrap"}}>
+            {methods.map(([method,stats],index)=><div key={method} style={{padding:"7px 10px",border:"1px solid #e5eaf0",borderRadius:9,background:"#fbfcfe",minWidth:105}}>
+              <div style={{display:"flex",alignItems:"center",gap:6,fontSize:10,fontWeight:800,color:"#475467",textTransform:"uppercase",letterSpacing:".04em"}}><span style={{width:7,height:7,borderRadius:"50%",background:palette[index%palette.length]}}/>{method}</div>
+              <div style={{fontSize:13,fontWeight:800,color:"#1d2939",marginTop:3}}>{stats.count} <span style={{fontSize:10,fontWeight:500,color:"#667085"}}>total</span></div>
+              <div style={{fontSize:11,color:"#667085",marginTop:1}}>{(stats.totalDays/stats.count).toFixed(1)} avg days</div>
+            </div>)}
+          </div>
+        })()}
       </div>
       {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
       decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and decision date yet.</div> : (() => {
