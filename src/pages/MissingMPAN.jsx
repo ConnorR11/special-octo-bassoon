@@ -200,12 +200,25 @@ export default function MissingMPAN({ onSelectDeal }) {
     setLoading(true); setError("")
     try {
       const { data, error: queryError } = await supabase.from("deals")
-        .select("id,contract_number,customer_name,phone,email,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,export_mpan,dno_provider,dno_application_type,current_epvs_calculation")
+        .select("id,contract_number,customer_name,phone,email,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,dno_provider,dno_application_type,current_epvs_calculation")
         .ilike("product","%solar%")
         .order("sale_date",{ascending:false})
         .limit(5000)
       if (queryError) throw queryError
-      setRows((data||[]).filter(d => {
+      const deals = data || []
+      const dealIds = deals.map(d=>d.id)
+      let applications = []
+      if (dealIds.length) {
+        const { data: appData, error: appError } = await supabase.from("dno_applications")
+          .select("id,deal_id,export_mpan,created_at")
+          .in("deal_id",dealIds)
+          .order("created_at",{ascending:false})
+        if (appError) throw appError
+        applications = appData || []
+      }
+      const latestByDeal = new Map()
+      applications.forEach(app=>{ if(!latestByDeal.has(app.deal_id)) latestByDeal.set(app.deal_id,app) })
+      setRows(deals.map(d=>({...d, export_mpan:latestByDeal.get(d.id)?.export_mpan || "", dno_application_id:latestByDeal.get(d.id)?.id || null})).filter(d => {
         const stage = String(d.pipedrive_stage || "").trim().toLowerCase()
         const excludedStage = stage === "customer cancelled" || stage === "decline"
         const missingMpan = !String(d.mpan || "").trim() || !String(d.export_mpan || "").trim()
@@ -225,13 +238,27 @@ export default function MissingMPAN({ onSelectDeal }) {
     setSaving(current => ({ ...current, [key]: true }))
     setSaveMessage("")
     try {
-      const { data: updatedDeal, error: updateError } = await supabase.from("deals")
-        .update({ [field]: cleanValue, updated_at: new Date().toISOString() })
-        .eq("id", dealId)
-        .select("dno_provider")
-        .single()
-      if (updateError) throw updateError
-      setRows(current => current.map(row => row.id === dealId ? { ...row, [field]: cleanValue, dno_provider: updatedDeal?.dno_provider ?? row.dno_provider } : row))
+      if (field === "export_mpan") {
+        const deal = rows.find(row=>row.id===dealId)
+        if (!deal) throw new Error("Deal not found.")
+        const applicationPayload = { export_mpan:cleanValue, application_type:deal.dno_application_type||null, dno_provider:deal.dno_provider||null, import_mpan:deal.mpan||null }
+        let applicationId = deal.dno_application_id
+        if (applicationId) {
+          const { error: updateError } = await supabase.from("dno_applications").update(applicationPayload).eq("id",applicationId)
+          if (updateError) throw updateError
+        } else {
+          const { data: created, error: insertError } = await supabase.from("dno_applications")
+            .insert({...applicationPayload,deal_id:dealId,status:"Draft",notes:"Created when an export MPAN was entered from Missing MPAN Details."})
+            .select("id").single()
+          if (insertError) throw insertError
+          applicationId = created.id
+        }
+        setRows(current => current.map(row => row.id === dealId ? { ...row, export_mpan:cleanValue||"", dno_application_id:applicationId } : row))
+      } else {
+        const { data: updatedDeal, error: updateError } = await supabase.from("deals").update({mpan:cleanValue,updated_at:new Date().toISOString()}).eq("id",dealId).select("dno_provider").single()
+        if (updateError) throw updateError
+        setRows(current => current.map(row => row.id === dealId ? { ...row, mpan:cleanValue, dno_provider:updatedDeal?.dno_provider??row.dno_provider } : row))
+      }
       setSaveMessage("MPAN details saved.")
     } catch (e) {
       console.error(`Unable to save ${field}:`, e)
