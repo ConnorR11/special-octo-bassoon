@@ -20,6 +20,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [missingMpanCount,setMissingMpanCount] = useState(0)
   const [saving,setSaving] = useState({})
   const [editingApplication,setEditingApplication] = useState(null)
+  const [creatingDeal,setCreatingDeal] = useState(null)
   const [applicationForm,setApplicationForm] = useState({})
   const [savingApplication,setSavingApplication] = useState(false)
   const [openSearch,setOpenSearch] = useState("")
@@ -123,7 +124,25 @@ export default function DNOApplications({ onSelectDeal }) {
     }
   }
 
+  const createApplication = deal => {
+    setEditingApplication(null)
+    setCreatingDeal(deal)
+    setApplicationForm({
+      application_type: deal.dno_application_type || "",
+      dno_provider: deal.dno_provider || "",
+      import_mpan: deal.mpan || "",
+      export_mpan: "",
+      submitted_at: "",
+      submission_method: "",
+      submitted_by: "",
+      dno_reference: "",
+      status: "Draft",
+      decision_date: ""
+    })
+  }
+
   const editApplication = row => {
+    setCreatingDeal(null)
     setEditingApplication(row)
     setApplicationForm({
       application_type: row.application_type || "",
@@ -137,6 +156,33 @@ export default function DNOApplications({ onSelectDeal }) {
       status: row.status || "Draft",
       decision_date: row.decision_date ? String(row.decision_date).slice(0,10) : ""
     })
+  }
+
+  const saveCreatedApplication = async () => {
+    if (!creatingDeal) return
+    if (!applicationForm.application_type) {
+      setError("Select G98 or G99 before creating the application.")
+      return
+    }
+    setSavingApplication(true)
+    setError("")
+    try {
+      const payload = {
+        deal_id: creatingDeal.id,
+        ...applicationForm,
+        submitted_at: applicationForm.submitted_at || null,
+        decision_date: applicationForm.decision_date || null
+      }
+      const { error: insertError } = await supabase.from("dno_applications").insert(payload)
+      if (insertError) throw insertError
+      setCreatingDeal(null)
+      setTab("open")
+      setRefreshKey(v=>v+1)
+    } catch (e) {
+      setError(e.message || "Unable to create DNO application.")
+    } finally {
+      setSavingApplication(false)
+    }
   }
 
   const saveEditedApplication = async () => {
@@ -209,7 +255,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{d.mpan||"—"}</td>
                 <td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}>{d.dno_application_type === "G98" ? <button type="button" onClick={()=>downloadG98Form(d)} style={{...buttonStyle,padding:"6px 8px",background:"#175cd3",color:"#fff"}}>Download G98</button> : "—"}</td>
-                <td style={{padding:"12px"}}><button onClick={()=>onSelectDeal&&onSelectDeal(d)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal</button></td>
+                <td style={{padding:"12px"}}><button onClick={()=>createApplication(d)} style={{...buttonStyle,padding:"6px 8px",background:"#175cd3",color:"#fff",whiteSpace:"nowrap"}}>Create application</button></td>
               </tr>)}
             </tbody>
           </>}
@@ -221,11 +267,11 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
     </div>}
 
-    {editingApplication && <div onClick={()=>!savingApplication&&setEditingApplication(null)} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(15,23,42,.58)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+    {(editingApplication || creatingDeal) && <div onClick={()=>!savingApplication&&(setEditingApplication(null),setCreatingDeal(null))} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(15,23,42,.58)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
       <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:14,width:"min(760px,100%)",maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 70px rgba(0,0,0,.25)"}}>
         <div style={{padding:"18px 22px",borderBottom:"1px solid #e5eaf0",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-          <div><div style={{fontSize:10,fontWeight:800,letterSpacing:".1em",color:"#64748b"}}>DNO APPLICATION</div><h2 style={{margin:"4px 0 0",fontSize:20,color:"#172033"}}>{editingApplication.deals?.customer_name || "Application details"}</h2><div style={{fontSize:12,color:"#667085"}}>{editingApplication.deals?.contract_number || ""}</div></div>
-          <button onClick={()=>setEditingApplication(null)} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Close</button>
+          <div><div style={{fontSize:10,fontWeight:800,letterSpacing:".1em",color:"#64748b"}}>{creatingDeal?"NEW DNO APPLICATION":"DNO APPLICATION"}</div><h2 style={{margin:"4px 0 0",fontSize:20,color:"#172033"}}>{creatingDeal?.customer_name || editingApplication?.deals?.customer_name || "Application details"}</h2><div style={{fontSize:12,color:"#667085"}}>{creatingDeal?.contract_number || editingApplication?.deals?.contract_number || ""}</div></div>
+          <button onClick={()=>{setEditingApplication(null);setCreatingDeal(null)}} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Close</button>
         </div>
 <div style={{padding:22,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
           <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Application type<select value={applicationForm.application_type} onChange={e=>setApplicationForm(f=>({...f,application_type:e.target.value}))} style={inputStyle}><option value="">Select type</option><option value="G98">G98</option><option value="G99">G99</option></select></label>
@@ -240,8 +286,8 @@ export default function DNOApplications({ onSelectDeal }) {
           <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Decision date<input type="date" value={applicationForm.decision_date} onChange={e=>setApplicationForm(f=>({...f,decision_date:e.target.value}))} style={inputStyle}/></label>
         </div>
         <div style={{padding:"14px 22px",borderTop:"1px solid #e5eaf0",display:"flex",justifyContent:"flex-end",gap:8}}>
-          <button onClick={()=>setEditingApplication(null)} disabled={savingApplication} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Cancel</button>
-          <button onClick={saveEditedApplication} disabled={savingApplication} style={{...buttonStyle,background:"#175cd3",color:"#fff"}}>{savingApplication?"Saving…":"Save changes"}</button>
+          <button onClick={()=>{setEditingApplication(null);setCreatingDeal(null)}} disabled={savingApplication} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Cancel</button>
+          <button onClick={creatingDeal?saveCreatedApplication:saveEditedApplication} disabled={savingApplication} style={{...buttonStyle,background:"#175cd3",color:"#fff"}}>{savingApplication?"Saving…":creatingDeal?"Create application":"Save changes"}</button>
         </div>
       </div>
     </div>}
