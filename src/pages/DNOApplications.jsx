@@ -249,10 +249,7 @@ export default function DNOApplications({ onSelectDeal }) {
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
         <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to decision</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded decision date</div></div>
-        <div style={{display:"flex",gap:14,fontSize:11,color:"#475467"}}>
-          <span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:9,height:9,borderRadius:3,background:"#16a34a"}}/>G98</span>
-          <span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:9,height:9,borderRadius:3,background:"#2563eb"}}/>G99</span>
-        </div>
+
       </div>
       {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
       decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and decision date yet.</div> : (() => {
@@ -266,7 +263,8 @@ export default function DNOApplications({ onSelectDeal }) {
         const plotWidth=width-left-right,plotHeight=height-top-bottom
         const x=i=>months.length===1?left+plotWidth/2:left+i*plotWidth/(months.length-1)
         const y=value=>top+plotHeight-(value/maxDays)*plotHeight
-        const colors={G98:"#16a34a",G99:"#2563eb"}
+        const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
+        const colors=Object.fromEntries(series.map((item,index)=>[item.key,palette[index%palette.length]]))
         return <div>
           <div style={{width:"100%",overflowX:"auto"}}>
             <svg viewBox={"0 0 "+width+" "+height} role="img" aria-label="Line chart of average decision turnaround by month" style={{width:"100%",minWidth:Math.max(560,months.length*58),height:"auto",display:"block"}}>
@@ -279,9 +277,9 @@ export default function DNOApplications({ onSelectDeal }) {
                 const points=item.values.map((value,i)=>value?{x:x(i),y:y(value.average),value}:null).filter(Boolean)
                 const path=points.map((point,i)=>(i?"L":"M")+point.x+" "+point.y).join(" ")
                 return <g key={item.key}>
-                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.type]} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}
+                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}
                   {points.map((point,i)=><g key={i}>
-                    <circle cx={point.x} cy={point.y} r="4.5" fill={colors[item.type]} stroke="#fff" strokeWidth="1.5">
+                    <circle cx={point.x} cy={point.y} r="4.5" fill={colors[item.key]} stroke="#fff" strokeWidth="1.5">
                       <title>{item.method} · {item.type} · {months.find((m,index)=>x(index)===point.x)}: {point.value.average.toFixed(1)} days ({point.value.count} applications)</title>
                     </circle>
                   </g>)}
@@ -291,7 +289,7 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:"7px 16px",marginTop:8}}>
             {series.map(item=><div key={item.key} style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#475467",minWidth:0}}>
-              <span style={{width:18,height:3,background:colors[item.type],borderRadius:3,flexShrink:0}}/>
+              <span style={{width:18,height:3,background:colors[item.key],borderRadius:3,flexShrink:0}}/>
               <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.method} · {item.type}</span>
             </div>)}
           </div>
