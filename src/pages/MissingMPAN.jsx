@@ -1,11 +1,152 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCw, Search, Zap, AlertCircle } from "lucide-react"
 import { supabase } from "../lib/supabase"
+import { jsPDF } from "jspdf"
 
 const PAGE_SIZE = 50
 const money = value => Number(value) ? Number(value).toLocaleString("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }) : "—"
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
 const isValidMpan = value => /^\\d{13}$/.test(String(value || "").replace(/\\s+/g, ""))
+
+
+const formatPdfDate = value => {
+  if (!value) return ""
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB")
+}
+
+const downloadG98Form = deal => {
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+  const left = 17
+  const right = 193
+  const width = right - left
+  const calc = deal.current_epvs_calculation?.data || {}
+  const hardware = calc.openSolar?.hardware || calc.openSolar?.openSolar?.hardware || {}
+  const inverter = hardware.inverters?.[0] || {}
+  const inverterManufacturer = inverter.manufacturer || calc.inverterManufacturer || ""
+  const inverterModel = inverter.model || calc.inverterModel || ""
+  const inverterCapacity = inverter.capacity || calc.inverterCapacity || ""
+  const inverterQuantity = inverter.quantity || calc.inverterQuantity || 1
+  const inverterRef = [inverterManufacturer, inverterModel].filter(Boolean).join(" ")
+  const installedDate = formatPdfDate(deal.installation_completion_date)
+  const customerAddress = [deal.address, deal.postcode].filter(Boolean).join(", ")
+  const field = (label, value, y, labelWidth = 64) => {
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(8); pdf.text(label, left, y)
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(9)
+    pdf.text(String(value || ""), left + labelWidth, y, { maxWidth: width - labelWidth })
+    pdf.setDrawColor(185); pdf.line(left + labelWidth, y + 1.5, right, y + 1.5)
+  }
+  const heading = (text, y) => {
+    pdf.setFillColor(235, 240, 246); pdf.rect(left, y - 5, width, 7, "F")
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(10); pdf.setTextColor(25, 45, 70); pdf.text(text, left + 2, y)
+    pdf.setTextColor(0, 0, 0)
+  }
+  const pageHeader = page => {
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.text("ENA Engineering Recommendation G98", left, 13)
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.text("Issue 1 Amendment 4 2019", left, 18)
+    pdf.text(`Page ${page}`, right, 18, { align: "right" })
+    pdf.setDrawColor(80); pdf.line(left, 22, right, 22)
+  }
+  pageHeader(1)
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(13)
+  pdf.text("Form B: Installation Document for connection under G98", left, 31)
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(8)
+  pdf.text("Please complete and provide this document for each premises, once Micro-generator installation is complete.", left, 37, { maxWidth: width })
+  field("To", deal.dno_provider, 48, 18)
+  heading("Customer Details:", 61)
+  field("Customer (name)", deal.customer_name, 70)
+  field("Address", deal.address, 79)
+  field("Post Code", deal.postcode, 88)
+  field("Contact person (if different from Customer)", "", 97, 80)
+  field("Telephone number", deal.phone, 106)
+  field("E-mail address", deal.email, 115)
+  field("Customer signature", "", 124)
+  heading("Installer Details:", 138)
+  field("Installer", "HOMESHIELD SCOTLAND LTD", 147)
+  field("Accreditation / Qualification", "NAP-67361", 156)
+  field("Address", "515 LAWMOOR STREET", 165)
+  field("Post Code", "G5 0TT", 174)
+  field("Contact person", "IAN GILLESPIE", 183)
+  field("Telephone Number", "0141 611 8118", 192)
+  field("E-mail address", "INFO@HOMESHIELD.LTD", 201)
+  field("Installer signature", "", 210)
+  heading("Installation details", 224)
+  field("Address", customerAddress, 233)
+  field("Post Code", deal.postcode, 242)
+  field("MPAN(s)", deal.mpan, 251)
+  field("Location within Customer’s Installation", "", 260, 82)
+  field("Location of Lockable Isolation Switch", "", 269, 82)
+
+  pdf.addPage()
+  pageHeader(2)
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(11)
+  pdf.text("Details of Micro-generators", left, 33)
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(8)
+  pdf.text("Use a separate line for new and existing installations and for different technology type. Use PH 1 column for single phase supply.", left, 39, { maxWidth: width })
+  const cols = [left, 43, 61, 86, 131, 145, 157, 169, 181, 193]
+  const top = 51
+  const headers = [
+    ["Manufacturer", 26], ["Date of", 18], ["Technology type /", 25],
+    ["Manufacturer’s", 45], ["3-phase", 14], ["3-phase", 12],
+    ["Single phase", 12], ["Single phase", 12], ["Single phase", 12]
+  ]
+  pdf.setFillColor(235,240,246); pdf.rect(left, top, width, 24, "F")
+  pdf.setFont("helvetica","bold"); pdf.setFontSize(6.5)
+  pdf.text("Manufacturer", cols[0]+1, top+7)
+  pdf.text("Date of", cols[1]+1, top+6); pdf.text("Installation", cols[1]+1, top+11)
+  pdf.text("Technology type /", cols[2]+1, top+5); pdf.text("Primary energy", cols[2]+1, top+9); pdf.text("source code", cols[2]+1, top+13)
+  pdf.text("Manufacturer’s ref no.", cols[3]+1, top+5); pdf.text("(ENA Type Test Product ID)", cols[3]+1, top+10)
+  pdf.text("3-Phase", cols[4]+1, top+7); pdf.text("Units", cols[4]+1, top+12)
+  pdf.text("3-Phase", cols[5]+1, top+7); pdf.text("Units", cols[5]+1, top+12)
+  pdf.text("PH1", cols[6]+1, top+10); pdf.text("PH2", cols[7]+1, top+10); pdf.text("PH3", cols[8]+1, top+10)
+  pdf.setFontSize(7)
+  pdf.text("Power factor", cols[9]-1, top+7)
+  pdf.setDrawColor(150)
+  for (const x of cols) pdf.line(x, top, x, top+42)
+  pdf.line(left, top, right, top); pdf.line(left, top+24, right, top+24); pdf.line(left, top+42, right, top+42)
+  pdf.setFont("helvetica","normal"); pdf.setFontSize(7)
+  pdf.text(String(inverterManufacturer).slice(0,24), cols[0]+1, top+31)
+  pdf.text(installedDate, cols[1]+1, top+31)
+  pdf.text("1", cols[2]+1, top+31)
+  pdf.text(String(inverterRef).slice(0,42), cols[3]+1, top+29)
+  pdf.text("Solar PV", cols[2]+1, top+36)
+  if (inverterCapacity) pdf.text(`${Number(inverterCapacity).toFixed(2)} kW`, cols[6]+1, top+31)
+  pdf.text(String(inverterQuantity || 1), cols[6]+1, top+37)
+  pdf.setFont("helvetica","normal"); pdf.setFontSize(8)
+  pdf.text("Declaration – to be completed by Installer for Micro-generators Tested to EREC G98", left, 112)
+  pdf.setFontSize(8)
+  const declaration = "I declare that the relevant Micro-generators and the installation which together form a Micro-generating Plant within the scope of EREC G98 at the above address, conform to the requirements of EREC G98. This declaration of compliance is confined to Micro-generating Plant tested to EREC G98 or EREC G83 as applicable at the time of commissioning."
+  pdf.text(pdf.splitTextToSize(declaration, width), left, 121)
+  pdf.setFont("helvetica","bold"); pdf.text("Signature:", left, 150)
+  pdf.setFont("helvetica","normal"); pdf.line(left+22, 151, 115, 151)
+  pdf.text("Date:", 130, 150); pdf.line(143, 151, right, 151)
+  pdf.setFontSize(8); pdf.text("Installer name: IAN GILLESPIE", left, 161)
+
+  pdf.addPage()
+  pageHeader(3)
+  pdf.setFont("helvetica","bold"); pdf.setFontSize(10); pdf.text("Primary Energy Source Code", left, 34)
+  const codes = [
+    ["Solar PV","1","Wind","2"],["Hydro (run of river)","3","Hydro (reservoir)","4"],
+    ["Biomass","5","Other Renewable","6"],["Fossil gas","7","Waste","8"],
+    ["Fossil coal gas","9","Fossil oil","10"],["Fossil oil shale","11","Fossil peat","12"],
+    ["Geothermal","13","Fossil brown coal/lignite","14"],["Fossil hard coal","15","Hydro pumped storage","16"],
+    ["Marine","17","Nuclear","18"],["Offshore wind","19","Other","20"],
+    ["Other – battery storage","21","Other – storage - not battery","22"]
+  ]
+  let y = 44
+  pdf.setFillColor(235,240,246); pdf.rect(left, y-6, width, 8, "F")
+  pdf.setFont("helvetica","bold"); pdf.setFontSize(8)
+  pdf.text("Primary Energy Source", left+2, y); pdf.text("Code", 87, y)
+  pdf.text("Primary Energy Source", 108, y); pdf.text("Code", right-2, y, {align:"right"})
+  pdf.setFont("helvetica","normal")
+  codes.forEach((row,i)=>{
+    y += 12
+    if (i%2===0) { pdf.setFillColor(248,250,252); pdf.rect(left,y-6,width,9,"F") }
+    pdf.text(row[0], left+2, y); pdf.text(row[1], 87, y)
+    pdf.text(row[2], 108, y); pdf.text(row[3], right-2, y, {align:"right"})
+  })
+  pdf.save(`G98-Form-B-${String(deal.contract_number || deal.customer_name || "Solar").replace(/[^a-z0-9-]/gi,"-")}.pdf`)
+}
 
 export default function MissingMPAN({ onSelectDeal }) {
   const [rows,setRows] = useState([])
@@ -24,7 +165,7 @@ export default function MissingMPAN({ onSelectDeal }) {
     setLoading(true); setError("")
     try {
       const { data, error: queryError } = await supabase.from("deals")
-        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,export_mpan,dno_provider,dno_application_type")
+        .select("id,contract_number,customer_name,phone,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,export_mpan,dno_provider,dno_application_type,current_epvs_calculation")
         .ilike("product","%solar%")
         .order("sale_date",{ascending:false})
         .limit(5000)
@@ -126,10 +267,10 @@ export default function MissingMPAN({ onSelectDeal }) {
         {error&&<div style={{padding:14,color:"#b42318",fontSize:12,display:"flex",gap:8,alignItems:"center"}}><AlertCircle size={15}/>{error}</div>}
         {saveMessage&&<div style={{padding:"8px 14px",fontSize:11,color:saveMessage.includes("Unable")?"#b42318":"#166534"}}>{saveMessage}</div>}
         <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals with missing MPAN details`}</div>
-        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1280}}>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1380}}>
           <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","Export MPAN","DNO provider","DNO application","Net value"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
           <tbody>
-            {loading&&rows.length===0?<tr><td colSpan={11} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={11} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+            {loading&&rows.length===0?<tr><td colSpan={12} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={11} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:12,fontWeight:700}}>{d.customer_name||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.contract_number||"—"}</td>
@@ -145,6 +286,7 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{money(d.net_value)}</td>
+              <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{d.dno_application_type === "G98" ? <button type="button" onClick={()=>downloadG98Form(d)} style={{padding:"7px 10px",border:0,borderRadius:6,background:"#1d4ed8",color:"#fff",fontSize:10,fontWeight:700,cursor:"pointer"}}>Download G98</button> : "—"}</td>
             </tr>)}
           </tbody>
         </table></div>
