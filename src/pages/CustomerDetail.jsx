@@ -672,13 +672,18 @@ function CustomerDetail({
       setDocumentError("")
       const savePromise = (async () => {
         const { data: userData } = await supabase.auth.getUser()
+        const answersToSave = { ...surveyAnswers, mpan: String(surveyAnswers.mpan || "").trim() }
         const { error } = await supabase.from("deal_survey_answers").upsert({
           deal_id: deal.id,
-          answers: surveyAnswers,
+          answers: answersToSave,
           updated_by: userData?.user?.id || null,
           updated_at: new Date().toISOString(),
         }, { onConflict: "deal_id" })
         if (error) throw error
+        const { error: dealMpanError } = await supabase.from("deals").update({
+          mpan: answersToSave.mpan || null,
+        }).eq("id", deal.id)
+        if (dealMpanError) throw dealMpanError
       })()
       checklistSavePromiseRef.current = savePromise
       try {
