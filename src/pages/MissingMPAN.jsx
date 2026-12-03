@@ -15,7 +15,7 @@ const formatPdfDate = value => {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB")
 }
 
-const downloadG98Form = async deal => {
+export const downloadG98Form = async deal => {
   let downloaderName = ""
   try {
     const { data: authData } = await supabase.auth.getUser()
@@ -296,7 +296,6 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{money(d.net_value)}</td>
-              <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{d.dno_application_type === "G98" ? <button type="button" onClick={()=>downloadG98Form(d)} style={{padding:"7px 10px",border:0,borderRadius:6,background:"#1d4ed8",color:"#fff",fontSize:10,fontWeight:700,cursor:"pointer"}}>Download G98</button> : "—"}</td>
             </tr>)}
           </tbody>
         </table></div>
