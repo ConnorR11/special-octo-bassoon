@@ -270,7 +270,7 @@ export default function MissingMPAN({ onSelectDeal }) {
     const matchesSearch = !q || [d.customer_name,d.contract_number,d.postcode,d.address,d.salesperson_name,d.pipedrive_stage].some(v=>String(v||"").toLowerCase().includes(q))
     const hasCompletionDate = Boolean(d.installation_completion_date)
     const hasValidDnoProvider = Boolean(String(d.dno_provider || "").trim()) && !String(d.dno_provider || "").startsWith("Unrecognised distributor ID")
-    return matchesType && matchesSearch && (!completedOnly || hasCompletionDate) && (!invalidDnoOnly || !hasValidDnoProvider)
+    return Number(d.net_value || 0) > 0 && matchesType && matchesSearch && (!completedOnly || hasCompletionDate) && (!invalidDnoOnly || !hasValidDnoProvider)
   }),[rows,filter,search,completedOnly,invalidDnoOnly])
   const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE))
   const visible=filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
