@@ -34,6 +34,7 @@ export default function UnitWork() {
   const [tablePage,setTablePage]=useState(0)
   const [lastUpdated,setLastUpdated]=useState(null)
   const [dealRecords,setDealRecords]=useState([])
+  const [missingSurveyCostingRecords,setMissingSurveyCostingRecords]=useState([])
   const [dealContractMap,setDealContractMap]=useState({})
   const [dealsLoading,setDealsLoading]=useState(false)
   const [dealsError,setDealsError]=useState("")
@@ -107,6 +108,16 @@ export default function UnitWork() {
         const contractMap={}
         byId.forEach((matches,id)=>{contractMap[id]={count:matches.length,contracts:[...new Set(matches.map(d=>String(d.contract_number||"").trim()).filter(Boolean))],deal:matches.length===1?matches[0]:null,customerNames:[...new Set(matches.map(d=>String(d.customer_name||"").trim()).filter(Boolean))]}})
         setDealContractMap(contractMap)
+        const unitStats=new Map()
+        orderedUnits.forEach(unit=>{
+          const id=String(unit.appointment_id||"").trim()
+          if(!id)return
+          if(!unitStats.has(id))unitStats.set(id,{unitCount:0,costedCount:0,totalNetCost:0,orderedDate:unit.ordered_date})
+          const stats=unitStats.get(id)
+          stats.unitCount++
+          if(Number(unit.net_product_cost)>0){stats.costedCount++;stats.totalNetCost+=Number(unit.net_product_cost)}
+          if(unit.ordered_date&&new Date(unit.ordered_date)>new Date(stats.orderedDate||0))stats.orderedDate=unit.ordered_date
+        })
         const grouped=new Map()
         orderedUnits.forEach(unit=>{
           const id=String(unit.appointment_id).trim(),dealMatches=byId.get(id)||[],deal=dealMatches.length===1?dealMatches[0]:null
@@ -117,6 +128,13 @@ export default function UnitWork() {
           if(new Date(unit.ordered_date)>new Date(item.orderedDate))item.orderedDate=unit.ordered_date
         })
         setDealRecords([...grouped.values()].map(item=>({...item,dealContractNumber:byId.get(item.key)?.[0]?.contract_number||""})).sort((a,b)=>new Date(b.orderedDate)-new Date(a.orderedDate)))
+        const missingCostingRows=deals.flatMap(deal=>{
+          const id=String(deal.appointment_row_id||"").trim()
+          const stats=unitStats.get(id)
+          if(String(deal.product||"").trim().toLowerCase()!=="windows"||deal.survey_costing!=null||!stats||stats.unitCount===0||stats.costedCount!==stats.unitCount)return []
+          return [{key:`${id}::${deal.contract_number||deal.customer_name||"deal"}`,appointmentId:id,customerName:deal.customer_name||"Unnamed customer",dealContractNumber:deal.contract_number||"",netValue:Number(deal.net_value)||0,saleDate:deal.sale_date,stage:deal.pipedrive_stage,salesperson:deal.salesperson_name,...stats}]
+        }).sort((a,b)=>new Date(b.orderedDate)-new Date(a.orderedDate))
+        setMissingSurveyCostingRecords(missingCostingRows)
       }catch(err){if(!cancelled){setDealsError(err?.message||"Unable to load deals.");setDealRecords([])}}
       finally{if(!cancelled)setDealsLoading(false)}
     }
@@ -124,7 +142,7 @@ export default function UnitWork() {
     return()=>{cancelled=true}
   },[rows])
   const matchingDeals=dealRecords.filter(d=>d.costedCount<d.unitCount).filter(d=>!dealSearch.trim()||[d.customerName,d.key].join(" ").toLowerCase().includes(dealSearch.trim().toLowerCase()))
-  const missingSurveyCostingDeals=dealRecords.filter(d=>String(d.product||"").trim().toLowerCase()==="windows"&&(d.costing==null||String(d.costing).trim()==="")&&d.unitCount>0&&d.costedCount===d.unitCount).filter(d=>!dealSearch.trim()||[d.customerName,d.dealContractNumber,d.key,d.stage].join(" ").toLowerCase().includes(dealSearch.trim().toLowerCase()))
+  const missingSurveyCostingDeals=missingSurveyCostingRecords.filter(d=>!dealSearch.trim()||[d.customerName,d.dealContractNumber,d.key,d.stage].join(" ").toLowerCase().includes(dealSearch.trim().toLowerCase()))
   const DEAL_PAGE_SIZE=10
   const visibleDeals=matchingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE)
   const surveyUnits=rows.filter(r=>label(r.department).toUpperCase()==="SURVEY")
@@ -266,7 +284,7 @@ export default function UnitWork() {
         <div style={{padding:"10px 15px",fontSize:11,color:"#718096"}}>{dealsLoading?"Loading deals…":`${count(missingSurveyCostingDeals.length)} matching Windows deals`}</div>
         {dealsError&&<div style={{padding:12,color:"#b42318",fontSize:12}}>{dealsError}</div>}
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1000}}><thead><tr>{["Latest ordered","Customer","Contract","Sale date","Stage","Salesperson","Survey units","Units with net costs","Total net unit cost"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:9,color:"#687782",textTransform:"uppercase",background:"#fafbfc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>
-          {dealsLoading&&dealRecords.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>Loading deals…</td></tr>:missingSurveyCostingDeals.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>No Windows deals match these conditions.</td></tr>:missingSurveyCostingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE).map(deal=><tr key={deal.key}><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(deal.orderedDate)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.customerName}</td><td style={{padding:12,fontSize:11,fontWeight:700,borderBottom:"1px solid #edf1f5"}}>{deal.dealContractNumber||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(deal.saleDate)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.stage||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.salesperson||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{count(deal.unitCount)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{count(deal.costedCount)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{money(deal.totalNetCost||0)}</td></tr>)}
+          {dealsLoading&&missingSurveyCostingRecords.length===0&&dealsLoading?<tr><td colSpan={9} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>Loading deals…</td></tr>:missingSurveyCostingDeals.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",fontSize:12,color:"#8793a0"}}>No Windows deals match these conditions.</td></tr>:missingSurveyCostingDeals.slice(dealPage*DEAL_PAGE_SIZE,(dealPage+1)*DEAL_PAGE_SIZE).map(deal=><tr key={deal.key}><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(deal.orderedDate)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.customerName}</td><td style={{padding:12,fontSize:11,fontWeight:700,borderBottom:"1px solid #edf1f5"}}>{deal.dealContractNumber||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{dateLabel(deal.saleDate)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.stage||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{deal.salesperson||"—"}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{count(deal.unitCount)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5"}}>{count(deal.costedCount)}</td><td style={{padding:12,fontSize:11,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}>{money(deal.totalNetCost||0)}</td></tr>)}
         </tbody></table></div>
         <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><span style={{fontSize:11,color:"#718096"}}>Showing {missingSurveyCostingDeals.length?dealPage*DEAL_PAGE_SIZE+1:0}–{Math.min((dealPage+1)*DEAL_PAGE_SIZE,missingSurveyCostingDeals.length)} of {count(missingSurveyCostingDeals.length)}</span><div style={{display:"flex",gap:8}}><button disabled={dealPage===0} onClick={()=>setDealPage(p=>Math.max(0,p-1))} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Previous</button><button disabled={(dealPage+1)*DEAL_PAGE_SIZE>=missingSurveyCostingDeals.length} onClick={()=>setDealPage(p=>p+1)} style={{padding:"7px 12px",border:"1px solid #dce3ea",borderRadius:7,background:"#fff",fontSize:11}}>Next</button></div></div>
       </div> : <div style={{...panel,padding:0,overflow:"hidden"}}>
