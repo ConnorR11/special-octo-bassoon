@@ -1,0 +1,139 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { Search, RefreshCw, FileText, Sun, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react"
+import { supabase } from "../lib/supabase"
+
+const PAGE_SIZE = 30
+const OPEN_STATUSES = ["Draft", "Submitted", "More Information Required"]
+const inputStyle = { padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:13,background:"#fff",width:"100%",boxSizing:"border-box" }
+const buttonStyle = { border:0,borderRadius:8,padding:"9px 12px",fontWeight:650,fontSize:12,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:7 }
+const cardStyle = { background:"#fff",border:"1px solid #e5eaf0",borderRadius:12,overflow:"hidden" }
+const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
+const clean = value => String(value || "").trim()
+
+export default function DNOApplications({ onSelectDeal }) {
+  const [tab,setTab] = useState("open")
+  const [openRows,setOpenRows] = useState([])
+  const [missingRows,setMissingRows] = useState([])
+  const [openSearch,setOpenSearch] = useState("")
+  const [missingSearch,setMissingSearch] = useState("")
+  const [openPage,setOpenPage] = useState(0)
+  const [missingPage,setMissingPage] = useState(0)
+  const [loading,setLoading] = useState(true)
+  const [error,setError] = useState("")
+  const [refreshKey,setRefreshKey] = useState(0)
+
+  const load = useCallback(async () => {
+    if (!supabase) return
+    setLoading(true); setError("")
+    try {
+      const [appsResult, solarResult] = await Promise.all([
+        supabase.from("dno_applications")
+          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,decision_date,created_at,updated_at,deals(id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,export_mpan,dno_provider,dno_application_type,net_value)")
+          .in("status",OPEN_STATUSES)
+          .order("updated_at",{ascending:false})
+          .limit(5000),
+        supabase.from("deals")
+          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,export_mpan,dno_provider,dno_application_type,net_value")
+          .ilike("product","%solar%")
+          .order("sale_date",{ascending:false})
+          .limit(5000)
+      ])
+      if (appsResult.error) throw appsResult.error
+      if (solarResult.error) throw solarResult.error
+      const appRows = appsResult.data || []
+      const appliedDealIds = new Set(appRows.map(row=>row.deal_id))
+      setOpenRows(appRows)
+      setMissingRows((solarResult.data || []).filter(deal=>!appliedDealIds.has(deal.id)))
+      setOpenPage(0); setMissingPage(0)
+    } catch (e) {
+      setError(e.message || "Unable to load DNO applications.")
+      setOpenRows([]); setMissingRows([])
+    } finally { setLoading(false) }
+  },[refreshKey])
+
+  useEffect(()=>{load()},[load])
+
+  const filteredOpen = useMemo(()=>{
+    const term=openSearch.trim().toLowerCase()
+    if(!term) return openRows
+    return openRows.filter(row=>{
+      const d=row.deals || {}
+      return [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,row.status].some(v=>clean(v).toLowerCase().includes(term))
+    })
+  },[openRows,openSearch])
+
+  const filteredMissing = useMemo(()=>{
+    const term=missingSearch.trim().toLowerCase()
+    if(!term) return missingRows
+    return missingRows.filter(d=>[d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
+  },[missingRows,missingSearch])
+
+  const currentRows = tab==="open" ? filteredOpen : filteredMissing
+  const currentPage = tab==="open" ? openPage : missingPage
+  const setCurrentPage = tab==="open" ? setOpenPage : setMissingPage
+  const totalPages = Math.max(1,Math.ceil(currentRows.length/PAGE_SIZE))
+  const visibleRows = currentRows.slice(currentPage*PAGE_SIZE,(currentPage+1)*PAGE_SIZE)
+
+  const openDeal = row => {
+    const deal = row.deals
+    if(deal && onSelectDeal) onSelectDeal(deal)
+  }
+
+  return <section style={{maxWidth:1500,margin:"0 auto",padding:"8px 0 32px"}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:14,flexWrap:"wrap",marginBottom:18}}>
+      <div><h1 style={{margin:0,fontSize:23,color:"#172033"}}>DNO Applications</h1><p style={{margin:"5px 0 0",fontSize:12,color:"#7b8794"}}>Track G98 and G99 applications and identify solar deals that still need an application.</p></div>
+      <button onClick={()=>setRefreshKey(v=>v+1)} style={{...buttonStyle,background:"#eef2f6",color:"#344054"}}><RefreshCw size={15}/> Refresh</button>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:16}}>
+      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Open applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{openRows.length}</div></div>
+      <div style={{...cardStyle,padding:15}}><div style={{fontSize:11,color:"#667085"}}>Solar deals without applications</div><div style={{fontSize:25,fontWeight:750,color:"#172033",marginTop:5}}>{missingRows.length}</div></div>
+    </div>
+    {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
+    <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
+      {[["open","Open applications",openRows.length],["missing","Solar deals without applications",missingRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}<span style={{marginLeft:7,background:tab===key?"#eff6ff":"#f2f4f7",borderRadius:20,padding:"2px 7px"}}>{count}</span></button>)}
+    </div>
+    <div style={cardStyle}>
+      <div style={{padding:14,borderBottom:"1px solid #edf0f4"}}>
+        <div style={{position:"relative",maxWidth:480}}>
+          <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
+          <input value={tab==="open"?openSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
+        </div>
+      </div>
+      <div style={{overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:tab==="open"?1050:1000}}>
+          {tab==="open" ? <>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","Type","DNO provider","DNO reference","Status","Submitted","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <tbody>
+              {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
+              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>No open applications found.</td></tr>:
+              visibleRows.map(row=>{const d=row.deals||{};return <tr key={row.id} style={{borderTop:"1px solid #edf0f4"}}>
+                <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
+                <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
+                <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td>
+                <td style={{padding:"12px"}}>{row.status}</td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
+                <td style={{padding:"12px"}}><button onClick={()=>openDeal(row)} disabled={!d.id} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal <ExternalLink size={12}/></button></td>
+              </tr>})}
+            </tbody>
+          </> : <>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Export MPAN","Sale date","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <tbody>
+              {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading solar deals…</td></tr>:
+              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><Sun size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>All matching solar deals currently have an application.</td></tr>:
+              visibleRows.map(d=><tr key={d.id} style={{borderTop:"1px solid #edf0f4"}}>
+                <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
+                <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}>{d.dno_provider||"—"}</td>
+                <td style={{padding:"12px"}}>{d.dno_application_type||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{d.mpan||"—"}</td>
+                <td style={{padding:"12px",fontFamily:"monospace"}}>{d.export_mpan||"—"}</td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
+                <td style={{padding:"12px"}}><button onClick={()=>onSelectDeal&&onSelectDeal(d)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Open deal <ExternalLink size={12}/></button></td>
+              </tr>)}
+            </tbody>
+          </>}
+        </table>
+      </div>
+      <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid #edf0f4",fontSize:11,color:"#667085"}}>
+        <span>{currentRows.length===0?0:currentPage*PAGE_SIZE+1}–{Math.min((currentPage+1)*PAGE_SIZE,currentRows.length)} of {currentRows.length}</span>
+        <div style={{display:"flex",gap:7,alignItems:"center"}}><button disabled={currentPage===0||loading} onClick={()=>setCurrentPage(p=>Math.max(0,p-1))} style={{...buttonStyle,background:"#f2f4f7",color:"#344054",opacity:currentPage===0?.45:1}}><ChevronLeft size={14}/> Previous</button><span>Page {currentPage+1} of {totalPages}</span><button disabled={currentPage+1>=totalPages||loading} onClick={()=>setCurrentPage(p=>p+1)} style={{...buttonStyle,background:"#f2f4f7",color:"#344054",opacity:currentPage+1>=totalPages?.45:1}}>Next <ChevronRight size={14}/></button></div>
+      </div>
+    </div>
+  </section>
+}
