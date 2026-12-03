@@ -4,7 +4,7 @@ import {
   Wrench, PoundSterling, CreditCard, Headphones, Settings, Target, ClipboardCheck,
   Megaphone, Phone, Handshake, Trophy, AlertTriangle, Receipt, UserRound,
   MessageCircle, UserCog, FileCheck, LogOut, ClipboardList, Lock, KanbanSquare,
-  Presentation, Clipboard, Calculator, ShoppingCart, Building2, Search, Database, Star, Sun, Map, Boxes, Link2, RefreshCw, BriefcaseBusiness, Globe,
+  Presentation, Clipboard, Calculator, ShoppingCart, Building2, Search, Database, Star, Sun, Zap, Map, Boxes, Link2, RefreshCw, BriefcaseBusiness, Globe,
 } from "lucide-react"
 import CallLog from "../pages/CallLog"
 import PhoneDialer from "./PhoneDialer"
