@@ -34,7 +34,7 @@ export default function DNOApplications({ onSelectDeal }) {
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
-          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value")
+          .select("id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value,installation_completion_date,current_epvs_calculation")
           .ilike("product","%solar%")
           .order("sale_date",{ascending:false})
           .limit(5000)
