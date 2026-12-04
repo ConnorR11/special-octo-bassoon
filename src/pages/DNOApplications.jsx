@@ -289,27 +289,27 @@ export default function DNOApplications({ onSelectDeal }) {
           return {key,method,type,values:months.map(month=>decisionStats.find(item=>item.month===month&&item.method===method&&item.type===type)||null)}
         })
         const maxDays=Math.max(10,...decisionStats.map(item=>item.average))
-        const width=900,height=290,left=54,right=18,top=18,bottom=48
+        const width=900,height=190,left=48,right=12,top=12,bottom=34
         const plotWidth=width-left-right,plotHeight=height-top-bottom
         const x=i=>months.length===1?left+plotWidth/2:left+i*plotWidth/(months.length-1)
         const y=value=>top+plotHeight-(value/maxDays)*plotHeight
         const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
         const colors=Object.fromEntries(series.map((item,index)=>[item.key,palette[index%palette.length]]))
         return <div>
-          <div style={{width:"100%",overflowX:"auto"}}>
+          <div style={{width:"100%",maxWidth:980,margin:"0 auto",overflowX:"auto"}}>
             <svg viewBox={"0 0 "+width+" "+height} role="img" aria-label="Line chart of average decision turnaround by month" style={{width:"100%",minWidth:Math.max(560,months.length*58),height:"auto",display:"block"}}>
               {[0,0.25,0.5,0.75,1].map(fraction=><g key={fraction}>
                 <line x1={left} x2={width-right} y1={y(maxDays*fraction)} y2={y(maxDays*fraction)} stroke="#e9edf2" strokeDasharray="3 4"/>
                 <text x={left-9} y={y(maxDays*fraction)+4} textAnchor="end" fontSize="10" fill="#667085">{Math.round(maxDays*fraction)}d</text>
               </g>)}
-              {months.map((month,i)=><text key={month} x={x(i)} y={height-18} textAnchor="middle" fontSize="10" fill="#667085">{new Date(month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
+              {months.map((month,i)=><text key={month} x={x(i)} y={height-10} textAnchor="middle" fontSize="9" fill="#667085">{new Date(month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
               {series.map(item=>{
                 const points=item.values.map((value,i)=>value?{x:x(i),y:y(value.average),value}:null).filter(Boolean)
                 const path=points.map((point,i)=>(i?"L":"M")+point.x+" "+point.y).join(" ")
                 return <g key={item.key}>
-                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2.5" strokeDasharray={item.method.toLowerCase()==="email"?"7 5":undefined} strokeLinecap="round" strokeLinejoin="round"/>}
+                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2" strokeDasharray={item.method.toLowerCase()==="email"?"7 5":undefined} strokeLinecap="round" strokeLinejoin="round"/>}
                   {points.map((point,i)=><g key={i}>
-                    <circle cx={point.x} cy={point.y} r="4.5" fill={colors[item.key]} stroke="#fff" strokeWidth="1.5">
+                    <circle cx={point.x} cy={point.y} r="3.5" fill={colors[item.key]} stroke="#fff" strokeWidth="1.5">
                       <title>{item.method} · {item.type} · {months.find((m,index)=>x(index)===point.x)}: {point.value.average.toFixed(1)} days ({point.value.count} applications)</title>
                     </circle>
                   </g>)}
@@ -317,8 +317,8 @@ export default function DNOApplications({ onSelectDeal }) {
               })}
             </svg>
           </div>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:"7px 16px",marginTop:8}}>
-            {series.map(item=><div key={item.key} style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#475467",minWidth:0}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:"5px 12px",marginTop:5}}>
+            {series.map(item=><div key={item.key} style={{display:"flex",alignItems:"center",gap:7,fontSize:10,color:"#475467",minWidth:0}}>
               <span style={{width:18,height:0,borderTop:"3px "+(item.method.toLowerCase()==="email"?"dashed":"solid")+" "+colors[item.key],flexShrink:0}}/>
               <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.method} · {item.type}</span>
             </div>)}
