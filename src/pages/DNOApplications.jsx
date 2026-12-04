@@ -124,7 +124,7 @@ export default function DNOApplications({ onSelectDeal }) {
   },[completeRows,completeSearch])
 
   const filteredMissing = useMemo(()=>{
-    const eligible = includeCompletedDeals ? missingRows : missingRows.filter(d=>!d.installation_completion_date)
+    const eligible = includeCompletedDeals ? missingRows.filter(d=>!!d.installation_completion_date) : missingRows
     const term=missingSearch.trim().toLowerCase()
     if(!term) return eligible
     return eligible.filter(d=>[d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
