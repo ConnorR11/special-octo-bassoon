@@ -11,6 +11,8 @@ const buttonStyle = { border:0,borderRadius:8,padding:"9px 12px",fontWeight:650,
 const cardStyle = { background:"#fff",border:"1px solid #e5eaf0",borderRadius:12,overflow:"hidden" }
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
 const clean = value => String(value || "").trim()
+const isSsenNorthScotland = value => clean(value).toLowerCase() === "scottish and southern electricity networks - north scotland"
+const SSEN_CUSTOMER_DIRECT = "SSEN - Customer Direct"
 const missingApplicationFields = row => [
   ["Application type", row.application_type], ["DNO provider", row.dno_provider || row.deals?.dno_provider],
   ["Import MPAN", row.import_mpan || row.deals?.mpan], ["DNO reference", row.dno_reference],
@@ -218,7 +220,7 @@ export default function DNOApplications({ onSelectDeal }) {
       application_type: deal.dno_application_type || "",
       dno_provider: deal.dno_provider || "",
       import_mpan: deal.mpan || "",
-      export_mpan: "",
+      export_mpan: isSsenNorthScotland(deal.dno_provider) ? SSEN_CUSTOMER_DIRECT : "",
       submitted_at: "",
       submission_method: "",
       submitted_by: "",
@@ -235,7 +237,7 @@ export default function DNOApplications({ onSelectDeal }) {
       application_type: row.application_type || "",
       dno_provider: row.dno_provider || row.deals?.dno_provider || "",
       import_mpan: row.import_mpan || row.deals?.mpan || "",
-      export_mpan: row.export_mpan || "",
+      export_mpan: isSsenNorthScotland(row.dno_provider || row.deals?.dno_provider) && (!clean(row.export_mpan) || clean(row.export_mpan).toUpperCase() === "N/A") ? SSEN_CUSTOMER_DIRECT : row.export_mpan || "",
       submitted_at: row.submitted_at ? String(row.submitted_at).slice(0,10) : "",
       submission_method: row.submission_method || "",
       submitted_by: row.submitted_by || "",
@@ -488,7 +490,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <div style={{fontSize:13,fontWeight:800,color:"#175cd3",marginBottom:12,paddingBottom:8,borderBottom:"1px solid #e5eaf0"}}>Application info</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Application type<select value={applicationForm.application_type} onChange={e=>setApplicationForm(f=>({...f,application_type:e.target.value}))} style={inputStyle}><option value="">Select type</option><option value="G98">G98</option><option value="G99">G99</option></select></label>
-              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO provider<input value={applicationForm.dno_provider} onChange={e=>setApplicationForm(f=>({...f,dno_provider:e.target.value}))} style={inputStyle}/></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO provider<input value={applicationForm.dno_provider} onChange={e=>setApplicationForm(f=>({...f,dno_provider:e.target.value,export_mpan:isSsenNorthScotland(e.target.value)?SSEN_CUSTOMER_DIRECT:f.export_mpan}))} style={inputStyle}/></label>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Import MPAN<input value={applicationForm.import_mpan} onChange={e=>setApplicationForm(f=>({...f,import_mpan:e.target.value}))} style={inputStyle}/></label>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>DNO reference<input value={applicationForm.dno_reference} onChange={e=>setApplicationForm(f=>({...f,dno_reference:e.target.value}))} style={inputStyle}/></label>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Submission method<input value={applicationForm.submission_method} onChange={e=>setApplicationForm(f=>({...f,submission_method:e.target.value}))} style={inputStyle}/></label>
