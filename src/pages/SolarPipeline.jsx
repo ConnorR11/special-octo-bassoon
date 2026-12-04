@@ -119,7 +119,7 @@ export default function SolarPipeline({ onSelectDeal }) {
         const appointment = appointmentById.get(String(deal.appointment_row_id || "")) || null
         const units = (unitsResult.data || []).filter(u => (deal.contract_number && u.contract_number === deal.contract_number) || (deal.appointment_row_id && u.appointment_id === deal.appointment_row_id))
         const progress = progressFor(deal, docs, answers, epvs, appointment, units)
-        return { ...deal, docs, answers, epvs, appointment, progress, hasEpvsApplication: Boolean(epvs), hasDnoApplication: dnoDealIds.has(String(deal.id)), hasApprovedDnoApplication: approvedDnoDealIds.has(String(deal.id)), branch: deal.branch || appointment?.branch || "Unassigned" }
+        return { ...deal, docs, answers, epvs, appointment, progress, hasEpvsApplication: Boolean(epvs), hasRegisteredValidatedEpvs: Boolean(epvs && (String(epvs.status || "").trim().toLowerCase().includes("validat") || String(epvs.status || "").trim().toLowerCase() === "registered")), hasDnoApplication: dnoDealIds.has(String(deal.id)), hasApprovedDnoApplication: approvedDnoDealIds.has(String(deal.id)), branch: deal.branch || appointment?.branch || "Unassigned" }
       })
       setRows(mapped)
       setLastUpdated(new Date())
@@ -132,11 +132,11 @@ export default function SolarPipeline({ onSelectDeal }) {
   useEffect(() => { load() }, [load])
 
   const branches = useMemo(() => [...new Set(rows.map(r => r.branch).filter(Boolean))].sort(), [rows])
-  const complianceMissing = rows.filter(row => !row.hasEpvsApplication || !row.hasApprovedDnoApplication)
+  const complianceMissing = rows.filter(row => !row.hasRegisteredValidatedEpvs || !row.hasApprovedDnoApplication)
   const filtered = useMemo(() => rows.filter(row => {
     const q = search.trim().toLowerCase()
     const matchesSearch = !q || [row.customer_name, row.postcode, row.address, row.contract_number, row.salesperson_name, row.salesperson].some(v => String(v || "").toLowerCase().includes(q))
-    const matchesTab = pipelineTab === "all" || (!row.hasEpvsApplication || !row.hasApprovedDnoApplication)
+    const matchesTab = pipelineTab === "all" || (!row.hasRegisteredValidatedEpvs || !row.hasApprovedDnoApplication)
     return matchesTab && matchesSearch && (branch === "all" || row.branch === branch) && (progressFilter === "all" || row.progress.current === progressFilter) && (stageFilter === "all" || row.progress.stage === stageFilter) && (balanceFilter === "all" || row.progress.balanceStatus === balanceFilter)
   }), [rows, search, branch, progressFilter, stageFilter, balanceFilter, pipelineTab])
   const stages = useMemo(() => [...new Set(rows.map(r => r.progress.stage).filter(Boolean))].sort(), [rows])
@@ -196,7 +196,7 @@ export default function SolarPipeline({ onSelectDeal }) {
                 <div style={{fontSize:10,color:"#64748b",marginTop:3}}>{row.contract_number||"No contract number"}</div>
               </td>
               {pipelineTab==="missingApplications" ? <>
-                <td style={td}><StatusPill state={row.hasEpvsApplication?"done":"empty"} label={row.epvs?.status || (row.hasEpvsApplication?"Application recorded":"Missing application")} detail={row.epvs?"An EPVS submission is linked to this deal":"No EPVS submission is linked to this deal"}/></td>
+                <td style={td}><StatusPill state={row.hasRegisteredValidatedEpvs?"done":row.hasEpvsApplication?"partial":"empty"} label={row.epvs?.status || "Not submitted"} detail={row.hasRegisteredValidatedEpvs?"EPVS application is registered or validated":row.epvs?"EPVS application exists but is not registered or validated":"No EPVS submission is linked to this deal"}/></td>
                 <td style={td}><StatusPill state={row.hasApprovedDnoApplication?"done":"empty"} label={row.hasApprovedDnoApplication?"Approved":"Not approved"} detail={row.hasApprovedDnoApplication?"An approved DNO application is linked to this deal":"No approved DNO application is linked to this deal"}/></td>
               </> : <>
                 {row.progress.cells.filter(c=>["survey","epvs","product","scaffold","confirmation"].includes(c.key)).map(cell=><td key={cell.key} style={{...td,padding:"8px 10px",verticalAlign:"middle"}}>{cell.key==="survey" ? <div style={{display:"grid",gap:5,width:"100%",minWidth:0}}>{cell.parts.map(part=><div key={part.label} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:5}}><span style={{fontSize:9,color:"#475569"}}>{part.label}</span><StatusPill state={part.complete?"done":part.partial?"partial":"empty"} label={part.count || (part.complete?"Complete":"Missing")}/></div>)}</div> : cell.key==="epvs" ? <div style={{display:"grid",gap:5,width:"100%",minWidth:0}}><StatusPill state={cell.state} label={row.epvs?.status || "Not Submitted"}/>{row.epvs && <><div style={{fontSize:9,color:"#475569"}}>Submitted: {dateTimeLabel(cell.submittedAt)}</div><div style={{fontSize:9,color:"#475569"}}>Last updated: {dateTimeLabel(cell.updatedAt)}</div><div style={{fontSize:9,color:"#64748b"}}>{cell.lastActivityType || "No recent activity detail"}</div></>}</div> : <StatusPill state={cell.state} label={cell.key==="product"?(cell.state==="done"?"Ordered":"Not Ordered"):cell.key==="scaffold"?"Not Tracked":(cell.state==="done"?"Complete":cell.state==="partial"?"Booked":"Not Booked")} detail={cell.detail}/>}</td>)}
