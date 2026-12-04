@@ -362,18 +362,18 @@ export default function DNOApplications({ onSelectDeal }) {
             angle=next
             return slice
           })
-          return <div style={{display:"grid",gridTemplateColumns:"minmax(150px,0.9fr) minmax(0,1.1fr)",alignItems:"center",gap:8,marginTop:10}}>
-            <svg viewBox="0 0 220 200" role="img" aria-label="Pie chart showing completed applications by DNO supplier" style={{width:"100%",maxWidth:230,height:"auto",display:"block",margin:"0 auto"}}>
+          return <div style={{display:"grid",gridTemplateColumns:"minmax(135px,0.8fr) minmax(0,1.2fr)",alignItems:"center",gap:14,marginTop:14}}>
+            <svg viewBox="0 0 220 200" role="img" aria-label="Pie chart showing completed applications by DNO supplier" style={{width:"100%",maxWidth:190,height:"auto",display:"block",margin:"0 auto"}}>
               {slices.map(item=><path key={item.supplier} d={item.path} fill={item.color} stroke="#fff" strokeWidth="2"><title>{item.supplier}: {item.count} applications, {item.average.toFixed(1)} average days</title></path>)}
-              <text x="110" y="96" textAnchor="middle" fontSize="21" fontWeight="800" fill="#1d2939">{total}</text>
-              <text x="110" y="113" textAnchor="middle" fontSize="9" fill="#667085">applications</text>
+              <text x="110" y="96" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1d2939">{total}</text>
+              <text x="110" y="112" textAnchor="middle" fontSize="10" fill="#667085">total apps</text>
             </svg>
             <div style={{display:"grid",gap:8,minWidth:0}}>
-              {slices.map(item=><div key={item.supplier} style={{display:"grid",gridTemplateColumns:"8px minmax(0,1fr)",gap:"2px 7px",alignItems:"start"}}>
-                <span style={{width:8,height:8,borderRadius:2,background:item.color,marginTop:3}}/>
+              {slices.map(item=><div key={item.supplier} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr)",gap:"3px 8px",alignItems:"start"}}>
+                <span style={{width:10,height:10,borderRadius:3,background:item.color,marginTop:4}}/>
                 <div style={{minWidth:0}}>
-                  <div style={{fontSize:10,fontWeight:700,color:"#344054",lineHeight:1.25,overflowWrap:"anywhere"}}>{item.supplier} <span style={{fontWeight:500,color:"#98a2b3"}}>({item.share.toFixed(0)}%)</span></div>
-                  <div style={{fontSize:10,color:"#667085",marginTop:2}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
+                  <div style={{fontSize:12,fontWeight:700,color:"#344054",lineHeight:1.4,overflowWrap:"anywhere"}}>{item.supplier} <span style={{fontWeight:500,color:"#98a2b3"}}>({item.share.toFixed(0)}%)</span></div>
+                  <div style={{fontSize:11,color:"#667085",marginTop:3}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
                 </div>
               </div>)}
             </div>
