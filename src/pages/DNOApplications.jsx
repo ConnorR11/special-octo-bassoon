@@ -48,6 +48,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
   const [includeCompletedDeals,setIncludeCompletedDeals] = useState(false)
+  const [includeInstallationStartDeals,setIncludeInstallationStartDeals] = useState(false)
   const [openPage,setOpenPage] = useState(0)
   const [completePage,setCompletePage] = useState(0)
   const [missingPage,setMissingPage] = useState(0)
@@ -65,7 +66,7 @@ export default function DNOApplications({ onSelectDeal }) {
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
-          .select("id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value,installation_completion_date,current_epvs_calculation")
+          .select("id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value,installation_completion_date,installation_start_date,current_epvs_calculation")
           .ilike("product","%solar%")
           .order("sale_date",{ascending:false})
           .limit(5000),
@@ -177,7 +178,9 @@ export default function DNOApplications({ onSelectDeal }) {
   },[completeRows,completeSearch])
 
   const filteredMissing = useMemo(()=>{
-    const eligible = includeCompletedDeals ? missingRows.filter(d=>!!d.installation_completion_date) : missingRows
+    let eligible = missingRows
+    if(includeCompletedDeals) eligible = eligible.filter(d=>!!d.installation_completion_date)
+    if(includeInstallationStartDeals) eligible = eligible.filter(d=>!!d.installation_start_date)
     const term=missingSearch.trim().toLowerCase()
     return eligible.filter(d=>!term || [d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
       .sort((a,b)=>{
@@ -186,7 +189,7 @@ export default function DNOApplications({ onSelectDeal }) {
         if(!b.sale_date) return -1
         return new Date(a.sale_date).getTime() - new Date(b.sale_date).getTime()
       })
-  },[missingRows,missingSearch,includeCompletedDeals])
+  },[missingRows,missingSearch,includeCompletedDeals,includeInstallationStartDeals])
 
   const filteredApprovedMissing = useMemo(()=>{
     const term=completeSearch.trim().toLowerCase()
@@ -441,10 +444,16 @@ export default function DNOApplications({ onSelectDeal }) {
           <input value={tab==="open"?openSearch:tab==="complete"?completeSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):tab==="complete"?setCompleteSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"||tab==="complete"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
         </div>
         {tab==="open" && <select value={openStatusFilter} onChange={e=>{setOpenStatusFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by status" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:170,color:"#344054"}}><option>All statuses</option>{OPEN_STATUSES.map(status=><option key={status} value={status}>{status}</option>)}</select>}
-        {tab==="missing" && <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
-          <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
-          Include deals with completion dates
-        </label>}
+        {tab==="missing" && <div style={{display:"flex",alignItems:"center",gap:18,flexWrap:"wrap"}}>
+          <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
+            <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
+            Include deals with completion dates
+          </label>
+          <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
+            <input type="checkbox" checked={includeInstallationStartDeals} onChange={e=>{setIncludeInstallationStartDeals(e.target.checked);setMissingPage(0)}}/>
+            Include deals with installation start dates
+          </label>
+        </div>}
       </div>
       <div style={{overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:tab==="open"?1050:1000}}>
