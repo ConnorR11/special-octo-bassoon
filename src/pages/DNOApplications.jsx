@@ -11,6 +11,12 @@ const buttonStyle = { border:0,borderRadius:8,padding:"9px 12px",fontWeight:650,
 const cardStyle = { background:"#fff",border:"1px solid #e5eaf0",borderRadius:12,overflow:"hidden" }
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
 const clean = value => String(value || "").trim()
+const pieSlicePath = (cx,cy,r,startAngle,endAngle) => {
+  const point = angle => ({x:cx+r*Math.cos(angle),y:cy+r*Math.sin(angle)})
+  const start=point(startAngle), end=point(endAngle)
+  const largeArc=endAngle-startAngle>Math.PI?1:0
+  return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y} Z`
+}
 
 export default function DNOApplications({ onSelectDeal }) {
   const [tab,setTab] = useState("open")
@@ -25,6 +31,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [savingApplication,setSavingApplication] = useState(false)
   const [profiles,setProfiles] = useState([])
   const [decisionStats,setDecisionStats] = useState([])
+  const [dnoSupplierStats,setDnoSupplierStats] = useState([])
   const [openSearch,setOpenSearch] = useState("")
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
   const [completeSearch,setCompleteSearch] = useState("")
@@ -75,6 +82,20 @@ export default function DNOApplications({ onSelectDeal }) {
         group.count += 1
       })
       setDecisionStats([...monthlyGroups.values()].map(group=>({...group,average:group.total/group.count})).sort((a,b)=>a.month.localeCompare(b.month) || a.method.localeCompare(b.method) || a.type.localeCompare(b.type)))
+      const supplierGroups = new Map()
+      allAppRows.forEach(row => {
+        if (!row.submitted_at || !row.export_mpan_received_at) return
+        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
+        const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
+        const days = (received.getTime() - submitted.getTime()) / 86400000
+        if (!Number.isFinite(days) || days < 0) return
+        const supplier = String(row.dno_provider || "").trim() || "Not specified"
+        if (!supplierGroups.has(supplier)) supplierGroups.set(supplier,{supplier,totalDays:0,count:0})
+        const group = supplierGroups.get(supplier)
+        group.totalDays += days
+        group.count += 1
+      })
+      setDnoSupplierStats([...supplierGroups.values()].map(group=>({...group,average:group.totalDays/group.count})).sort((a,b)=>b.count-a.count))
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
       if (dealIds.length) {
@@ -260,28 +281,29 @@ export default function DNOApplications({ onSelectDeal }) {
       <button onClick={()=>setRefreshKey(v=>v+1)} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
-    <div style={{...cardStyle,padding:18,marginBottom:16}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
-        <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to export MPAN received</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded export MPAN received date</div></div>
-        {(() => {
-          const totals = decisionStats.reduce((acc,item) => {
-            if (!acc[item.method]) acc[item.method] = {count:0,totalDays:0}
-            acc[item.method].count += item.count
-            acc[item.method].totalDays += item.average * item.count
-            return acc
-          },{})
-          const methods = Object.entries(totals).sort(([a],[b]) => a.localeCompare(b))
-          const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
-          return <div style={{display:"flex",gap:8,alignItems:"center",justifyContent:"flex-end",flexWrap:"wrap"}}>
-            {methods.map(([method,stats],index)=><div key={method} style={{padding:"7px 10px",border:"1px solid #e5eaf0",borderRadius:9,background:"#fbfcfe",minWidth:105}}>
-              <div style={{display:"flex",alignItems:"center",gap:6,fontSize:10,fontWeight:800,color:"#475467",textTransform:"uppercase",letterSpacing:".04em"}}><span style={{width:7,height:7,borderRadius:"50%",background:palette[index%palette.length]}}/>{method}</div>
-              <div style={{fontSize:13,fontWeight:800,color:"#1d2939",marginTop:3}}>{stats.count} <span style={{fontSize:10,fontWeight:500,color:"#667085"}}>total</span></div>
-              <div style={{fontSize:11,color:"#667085",marginTop:1}}>{(stats.totalDays/stats.count).toFixed(1)} avg days</div>
-            </div>)}
-          </div>
-        })()}
-      </div>
-      {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
+    <div style={{...cardStyle,padding:18,marginBottom:16,display:"grid",gridTemplateColumns:"minmax(0,1.65fr) minmax(300px,1fr)",gap:20,alignItems:"stretch"}}>
+      <div style={{minWidth:0}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:10}}>
+          <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to export MPAN received</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded export MPAN received date</div></div>
+          {(() => {
+            const totals = decisionStats.reduce((acc,item) => {
+              if (!acc[item.method]) acc[item.method] = {count:0,totalDays:0}
+              acc[item.method].count += item.count
+              acc[item.method].totalDays += item.average * item.count
+              return acc
+            },{})
+            const methods = Object.entries(totals).sort(([a],[b]) => a.localeCompare(b))
+            const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
+            return <div style={{display:"flex",gap:6,alignItems:"center",justifyContent:"flex-end",flexWrap:"wrap"}}>
+              {methods.map(([method,stats],index)=><div key={method} style={{padding:"6px 8px",border:"1px solid #e5eaf0",borderRadius:8,background:"#fbfcfe",minWidth:90}}>
+                <div style={{display:"flex",alignItems:"center",gap:5,fontSize:9,fontWeight:800,color:"#475467",textTransform:"uppercase"}}><span style={{width:6,height:6,borderRadius:"50%",background:palette[index%palette.length]}}/>{method}</div>
+                <div style={{fontSize:12,fontWeight:800,color:"#1d2939",marginTop:2}}>{stats.count} <span style={{fontSize:9,fontWeight:500,color:"#667085"}}>total</span></div>
+                <div style={{fontSize:10,color:"#667085"}}>{(stats.totalDays/stats.count).toFixed(1)} avg days</div>
+              </div>)}
+            </div>
+          })()}
+        </div>
+              {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
       decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and export MPAN received date yet.</div> : (() => {
         const months=[...new Set(decisionStats.map(item=>item.month))].sort()
         const series=[...new Set(decisionStats.map(item=>item.method+"||"+item.type))].map(key=>{
@@ -325,6 +347,39 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
         </div>
       })()}
+
+      </div>
+      <div style={{borderLeft:"1px solid #edf0f4",paddingLeft:18,minWidth:0}}>
+        <div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Average turnaround by DNO</div>
+        <div style={{fontSize:11,color:"#667085",marginTop:3}}>Share of completed applications and average days to receive export MPAN</div>
+        {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading DNO breakdown…</div> : dnoSupplierStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No completed applications with a DNO supplier recorded.</div> : (()=>{
+          const palette=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c","#64748b"]
+          const total=dnoSupplierStats.reduce((sum,item)=>sum+item.count,0)
+          let angle=-Math.PI/2
+          const slices=dnoSupplierStats.map((item,index)=>{
+            const next=angle+(item.count/total)*Math.PI*2
+            const slice={...item,color:palette[index%palette.length],path:pieSlicePath(110,100,78,angle,next),share:item.count/total*100}
+            angle=next
+            return slice
+          })
+          return <div style={{display:"grid",gridTemplateColumns:"minmax(150px,0.9fr) minmax(0,1.1fr)",alignItems:"center",gap:8,marginTop:10}}>
+            <svg viewBox="0 0 220 200" role="img" aria-label="Pie chart showing completed applications by DNO supplier" style={{width:"100%",maxWidth:230,height:"auto",display:"block",margin:"0 auto"}}>
+              {slices.map(item=><path key={item.supplier} d={item.path} fill={item.color} stroke="#fff" strokeWidth="2"><title>{item.supplier}: {item.count} applications, {item.average.toFixed(1)} average days</title></path>)}
+              <text x="110" y="96" textAnchor="middle" fontSize="21" fontWeight="800" fill="#1d2939">{total}</text>
+              <text x="110" y="113" textAnchor="middle" fontSize="9" fill="#667085">applications</text>
+            </svg>
+            <div style={{display:"grid",gap:8,minWidth:0}}>
+              {slices.map(item=><div key={item.supplier} style={{display:"grid",gridTemplateColumns:"8px minmax(0,1fr)",gap:"2px 7px",alignItems:"start"}}>
+                <span style={{width:8,height:8,borderRadius:2,background:item.color,marginTop:3}}/>
+                <div style={{minWidth:0}}>
+                  <div style={{fontSize:10,fontWeight:700,color:"#344054",lineHeight:1.25,overflowWrap:"anywhere"}}>{item.supplier} <span style={{fontWeight:500,color:"#98a2b3"}}>({item.share.toFixed(0)}%)</span></div>
+                  <div style={{fontSize:10,color:"#667085",marginTop:2}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
+                </div>
+              </div>)}
+            </div>
+          </div>
+        })()}
+      </div>
     </div>
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
       {[["mpan","Missing MPAN",missingMpanCount],["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["complete","Complete Applications",completeRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
