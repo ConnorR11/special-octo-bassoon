@@ -295,41 +295,41 @@ export default function DNOApplications({ onSelectDeal }) {
       <button onClick={()=>setRefreshKey(v=>v+1)} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
-    <div style={{...cardStyle,padding:18,marginBottom:16,display:"grid",gridTemplateColumns:"minmax(0,1.65fr) minmax(300px,1fr)",gap:20,alignItems:"stretch"}}>
-      <div style={{minWidth:0}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:10}}>
-          <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to export MPAN received</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded export MPAN received date</div></div>
-          {(() => {
-            const totals = decisionStats.reduce((acc,item) => {
-              if (!acc[item.method]) acc[item.method] = {count:0,totalDays:0}
-              acc[item.method].count += item.count
-              acc[item.method].totalDays += item.average * item.count
+    <div style={{...cardStyle,padding:20,marginBottom:16,display:"grid",gridTemplateColumns:"124px minmax(0,1.75fr) minmax(320px,1.05fr)",gap:20,alignItems:"stretch"}}>
+      <div style={{display:"flex",flexDirection:"column",gap:10,justifyContent:"center",paddingRight:4}}>
+        <div style={{fontSize:10,fontWeight:800,color:"#667085",letterSpacing:".08em",textTransform:"uppercase",marginBottom:1}}>90-day average</div>
+        {["G98","G99"].map(type=>{
+          const stat=recentTypeAverages[type]
+          const accent=type==="G98"?"#2563eb":"#16a34a"
+          return <div key={type} style={{padding:"13px 10px",border:"1px solid #e5eaf0",borderLeft:"3px solid "+accent,borderRadius:10,background:"#f8fafc"}}>
+            <div style={{fontSize:11,fontWeight:800,color:"#475467",letterSpacing:".04em"}}>{type}</div>
+            <div style={{fontSize:25,fontWeight:800,lineHeight:1.1,color:"#1d2939",marginTop:6}}>{loading?"—":stat?stat.average.toFixed(1):"—"}<span style={{fontSize:10,fontWeight:650,color:"#667085",marginLeft:3}}>days</span></div>
+            <div style={{fontSize:9,color:"#667085",marginTop:5}}>{loading?"Loading…":stat?(stat.count+" completed"):"No completed apps"}</div>
+          </div>
+        })}
+      </div>
+      <div style={{minWidth:0,paddingRight:2}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:12}}>
+          <div><div style={{fontSize:15,fontWeight:750,color:"#1d2939",letterSpacing:"-.01em"}}>Monthly average days to export MPAN</div><div style={{fontSize:11,color:"#667085",marginTop:4}}>Submission month to export MPAN received · completed applications only</div></div>
+          {(()=>{
+            const totals=decisionStats.reduce((acc,item)=>{
+              if(!acc[item.method])acc[item.method]={count:0,totalDays:0}
+              acc[item.method].count+=item.count
+              acc[item.method].totalDays+=item.average*item.count
               return acc
             },{})
-            const methods = Object.entries(totals).sort(([a],[b]) => a.localeCompare(b))
+            const methods=Object.entries(totals).sort(([a],[b])=>a.localeCompare(b))
             const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
-            return <div style={{display:"flex",gap:6,alignItems:"center",justifyContent:"flex-end",flexWrap:"wrap"}}>
-              {methods.map(([method,stats],index)=><div key={method} style={{padding:"6px 8px",border:"1px solid #e5eaf0",borderRadius:8,background:"#fbfcfe",minWidth:90}}>
-                <div style={{display:"flex",alignItems:"center",gap:5,fontSize:9,fontWeight:800,color:"#475467",textTransform:"uppercase"}}><span style={{width:6,height:6,borderRadius:"50%",background:palette[index%palette.length]}}/>{method}</div>
-                <div style={{fontSize:12,fontWeight:800,color:"#1d2939",marginTop:2}}>{stats.count} <span style={{fontSize:9,fontWeight:500,color:"#667085"}}>total</span></div>
-                <div style={{fontSize:10,color:"#667085"}}>{(stats.totalDays/stats.count).toFixed(1)} avg days</div>
+            return <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+              {methods.map(([method,stats],index)=><div key={method} style={{padding:"6px 9px",border:"1px solid #e8edf3",borderRadius:8,background:"#fff",minWidth:84}}>
+                <div style={{display:"flex",alignItems:"center",gap:5,fontSize:9,fontWeight:800,color:"#667085",textTransform:"uppercase"}}><span style={{width:6,height:6,borderRadius:"50%",background:palette[index%palette.length]}}/>{method}</div>
+                <div style={{fontSize:13,fontWeight:800,color:"#1d2939",marginTop:3}}>{(stats.totalDays/stats.count).toFixed(1)} <span style={{fontSize:9,fontWeight:500,color:"#667085"}}>days</span></div>
+                <div style={{fontSize:9,color:"#98a2b3"}}>{stats.count} applications</div>
               </div>)}
             </div>
           })()}
         </div>
-        <div style={{display:"grid",gridTemplateColumns:"125px minmax(0,1fr)",gap:12,alignItems:"center",marginTop:6}}>
-          <div style={{display:"grid",gridTemplateColumns:"1fr",gap:10}}>
-            {["G98","G99"].map(type=>{
-              const stat=recentTypeAverages[type]
-              return <div key={type} style={{padding:"12px 10px",border:"1px solid #e5eaf0",borderRadius:10,background:"#fbfcfe",textAlign:"center"}}>
-                <div style={{fontSize:11,fontWeight:800,color:"#475467",letterSpacing:".04em"}}>{type} · 90 DAYS</div>
-                <div style={{fontSize:25,fontWeight:800,lineHeight:1.15,color:"#1d2939",marginTop:5}}>{loading?"—":stat?stat.average.toFixed(1):"—"} <span style={{fontSize:11,fontWeight:600,color:"#667085"}}>days</span></div>
-                <div style={{fontSize:9,color:"#667085",marginTop:3}}>{loading?"Loading…":stat?(stat.count+" apps"):"No completed apps"}</div>
-              </div>
-            })}
-          </div>
-          <div style={{minWidth:0}}>
-              {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
+                      {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
       decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and export MPAN received date yet.</div> : (() => {
         const months=[...new Set(decisionStats.map(item=>item.month))].sort()
         const series=[...new Set(decisionStats.map(item=>item.method+"||"+item.type))].map(key=>{
@@ -373,13 +373,11 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
         </div>
       })()}
-          </div>
-        </div>
       </div>
-      <div style={{borderLeft:"1px solid #edf0f4",paddingLeft:18,minWidth:0}}>
-        <div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Average turnaround by DNO</div>
-        <div style={{fontSize:11,color:"#667085",marginTop:3}}>Share of completed applications and average days to receive export MPAN</div>
-        {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading DNO breakdown…</div> : dnoSupplierStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No completed applications with a DNO supplier recorded.</div> : (()=>{
+      <div style={{borderLeft:"1px solid #edf0f4",paddingLeft:20,minWidth:0}}>
+        <div style={{fontSize:15,fontWeight:750,color:"#1d2939",letterSpacing:"-.01em"}}>Turnaround by DNO supplier</div>
+        <div style={{fontSize:11,color:"#667085",marginTop:4}}>Share of completed applications and average days to MPAN received</div>
+                {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading DNO breakdown…</div> : dnoSupplierStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No completed applications with a DNO supplier recorded.</div> : (()=>{
           const palette=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c","#64748b"]
           const total=dnoSupplierStats.reduce((sum,item)=>sum+item.count,0)
           let angle=-Math.PI/2
