@@ -317,16 +317,18 @@ export default function DNOApplications({ onSelectDeal }) {
             </div>
           })()}
         </div>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,margin:"4px 0 12px"}}>
-          {["G98","G99"].map(type=>{
-            const stat=recentTypeAverages[type]
-            return <div key={type} style={{padding:"12px 14px",border:"1px solid #e5eaf0",borderRadius:10,background:"#fbfcfe"}}>
-              <div style={{fontSize:11,fontWeight:800,color:"#475467",letterSpacing:".04em"}}>{type} · LAST 90 DAYS</div>
-              <div style={{fontSize:28,fontWeight:800,lineHeight:1.15,color:"#1d2939",marginTop:5}}>{loading?"—":stat?stat.average.toFixed(1):"—"} <span style={{fontSize:12,fontWeight:600,color:"#667085"}}>days</span></div>
-              <div style={{fontSize:10,color:"#667085",marginTop:3}}>{loading?"Loading…":stat?(stat.count+" completed applications"):"No completed applications"}</div>
-            </div>
-          })}
-        </div>
+        <div style={{display:"grid",gridTemplateColumns:"125px minmax(0,1fr)",gap:12,alignItems:"center",marginTop:6}}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr",gap:10}}>
+            {["G98","G99"].map(type=>{
+              const stat=recentTypeAverages[type]
+              return <div key={type} style={{padding:"12px 10px",border:"1px solid #e5eaf0",borderRadius:10,background:"#fbfcfe",textAlign:"center"}}>
+                <div style={{fontSize:11,fontWeight:800,color:"#475467",letterSpacing:".04em"}}>{type} · 90 DAYS</div>
+                <div style={{fontSize:25,fontWeight:800,lineHeight:1.15,color:"#1d2939",marginTop:5}}>{loading?"—":stat?stat.average.toFixed(1):"—"} <span style={{fontSize:11,fontWeight:600,color:"#667085"}}>days</span></div>
+                <div style={{fontSize:9,color:"#667085",marginTop:3}}>{loading?"Loading…":stat?(stat.count+" apps"):"No completed apps"}</div>
+              </div>
+            })}
+          </div>
+          <div style={{minWidth:0}}>
               {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
       decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and export MPAN received date yet.</div> : (() => {
         const months=[...new Set(decisionStats.map(item=>item.month))].sort()
@@ -371,7 +373,8 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
         </div>
       })()}
-
+          </div>
+        </div>
       </div>
       <div style={{borderLeft:"1px solid #edf0f4",paddingLeft:18,minWidth:0}}>
         <div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Average turnaround by DNO</div>
