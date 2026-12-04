@@ -25,7 +25,6 @@ export default function DNOApplications({ onSelectDeal }) {
   const [savingApplication,setSavingApplication] = useState(false)
   const [profiles,setProfiles] = useState([])
   const [decisionStats,setDecisionStats] = useState([])
-  const [chartGroupBy,setChartGroupBy] = useState("dno")
   const [openSearch,setOpenSearch] = useState("")
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
@@ -59,7 +58,6 @@ export default function DNOApplications({ onSelectDeal }) {
       setProfiles(profilesResult.data || [])
       const allAppRows = appsResult.data || []
       const solarDeals = solarResult.data || []
-      const profileNames = new Map((profilesResult.data || []).map(profile=>[profile.id,profile.display_name || profile.full_name || "Unnamed user"]))
       const monthlyGroups = new Map()
       allAppRows.forEach(row => {
         if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
@@ -68,21 +66,14 @@ export default function DNOApplications({ onSelectDeal }) {
         const days = (decided.getTime() - submitted.getTime()) / 86400000
         if (!Number.isFinite(days) || days < 0) return
         const month = String(row.submitted_at).slice(0,7)
-        const groupLabel = chartGroupBy === "submitted_by"
-          ? (profileNames.get(row.submitted_by) || "Not specified")
-          : chartGroupBy === "submission_method"
-            ? (String(row.submission_method || "").trim() || "Not specified")
-            : chartGroupBy === "application_type"
-              ? row.application_type
-              : (String(row.dno_provider || "").trim() || "Not specified")
-        const seriesType = chartGroupBy === "application_type" ? "All application types" : row.application_type
-        const key = month + "||" + groupLabel + "||" + seriesType
-        if (!monthlyGroups.has(key)) monthlyGroups.set(key,{month,group:groupLabel,type:seriesType,total:0,count:0})
+        const method = String(row.submission_method || "").trim() || "Not specified"
+        const key = month + "||" + method + "||" + row.application_type
+        if (!monthlyGroups.has(key)) monthlyGroups.set(key,{month,method,type:row.application_type,total:0,count:0})
         const group = monthlyGroups.get(key)
         group.total += days
         group.count += 1
       })
-      setDecisionStats([...monthlyGroups.values()].map(group=>({...group,average:group.total/group.count})).sort((a,b)=>a.month.localeCompare(b.month) || a.group.localeCompare(b.group) || a.type.localeCompare(b.type)))
+      setDecisionStats([...monthlyGroups.values()].map(group=>({...group,average:group.total/group.count})).sort((a,b)=>a.month.localeCompare(b.month) || a.method.localeCompare(b.method) || a.type.localeCompare(b.type)))
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
       if (dealIds.length) {
@@ -110,7 +101,7 @@ export default function DNOApplications({ onSelectDeal }) {
       setError(e.message || "Unable to load DNO applications.")
       setOpenRows([]); setCompleteRows([]); setMissingRows([])
     } finally { setLoading(false) }
-  },[refreshKey,chartGroupBy])
+  },[refreshKey])
 
   useEffect(()=>{load()},[load])
 
@@ -265,19 +256,18 @@ export default function DNOApplications({ onSelectDeal }) {
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
         <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to export MPAN received</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded export MPAN received date</div></div>
-        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,fontWeight:700,color:"#344054",whiteSpace:"nowrap"}}>Group by <select value={chartGroupBy} onChange={e=>setChartGroupBy(e.target.value)} style={{padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontSize:12,fontWeight:650,color:"#344054"}}><option value="dno">DNO</option><option value="submitted_by">Submitted by</option><option value="submission_method">Submission Method</option><option value="application_type">Application Type</option></select></label>
         {(() => {
           const totals = decisionStats.reduce((acc,item) => {
-            if (!acc[item.group]) acc[item.group] = {count:0,totalDays:0}
-            acc[item.group].count += item.count
-            acc[item.group].totalDays += item.average * item.count
+            if (!acc[item.method]) acc[item.method] = {count:0,totalDays:0}
+            acc[item.method].count += item.count
+            acc[item.method].totalDays += item.average * item.count
             return acc
           },{})
           const methods = Object.entries(totals).sort(([a],[b]) => a.localeCompare(b))
           const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
           return <div style={{display:"flex",gap:8,alignItems:"center",justifyContent:"flex-end",flexWrap:"wrap"}}>
-            {methods.map(([group,stats],index)=><div key={group} style={{padding:"7px 10px",border:"1px solid #e5eaf0",borderRadius:9,background:"#fbfcfe",minWidth:105}}>
-              <div style={{display:"flex",alignItems:"center",gap:6,fontSize:10,fontWeight:800,color:"#475467",textTransform:"uppercase",letterSpacing:".04em"}}><span style={{width:7,height:7,borderRadius:"50%",background:palette[index%palette.length]}}/>{group}</div>
+            {methods.map(([method,stats],index)=><div key={method} style={{padding:"7px 10px",border:"1px solid #e5eaf0",borderRadius:9,background:"#fbfcfe",minWidth:105}}>
+              <div style={{display:"flex",alignItems:"center",gap:6,fontSize:10,fontWeight:800,color:"#475467",textTransform:"uppercase",letterSpacing:".04em"}}><span style={{width:7,height:7,borderRadius:"50%",background:palette[index%palette.length]}}/>{method}</div>
               <div style={{fontSize:13,fontWeight:800,color:"#1d2939",marginTop:3}}>{stats.count} <span style={{fontSize:10,fontWeight:500,color:"#667085"}}>total</span></div>
               <div style={{fontSize:11,color:"#667085",marginTop:1}}>{(stats.totalDays/stats.count).toFixed(1)} avg days</div>
             </div>)}
@@ -287,9 +277,9 @@ export default function DNOApplications({ onSelectDeal }) {
       {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
       decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and export MPAN received date yet.</div> : (() => {
         const months=[...new Set(decisionStats.map(item=>item.month))].sort()
-        const series=[...new Set(decisionStats.map(item=>item.group+"||"+item.type))].map(key=>{
-          const [group,type]=key.split("||")
-          return {key,group,type,values:months.map(month=>decisionStats.find(item=>item.month===month&&item.group===group&&item.type===type)||null)}
+        const series=[...new Set(decisionStats.map(item=>item.method+"||"+item.type))].map(key=>{
+          const [method,type]=key.split("||")
+          return {key,method,type,values:months.map(month=>decisionStats.find(item=>item.month===month&&item.method===method&&item.type===type)||null)}
         })
         const maxDays=Math.max(10,...decisionStats.map(item=>item.average))
         const width=900,height=290,left=54,right=18,top=18,bottom=48
@@ -310,10 +300,10 @@ export default function DNOApplications({ onSelectDeal }) {
                 const points=item.values.map((value,i)=>value?{x:x(i),y:y(value.average),value}:null).filter(Boolean)
                 const path=points.map((point,i)=>(i?"L":"M")+point.x+" "+point.y).join(" ")
                 return <g key={item.key}>
-                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}
+                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2.5" strokeDasharray={item.method.toLowerCase()==="email"?"7 5":undefined} strokeLinecap="round" strokeLinejoin="round"/>}
                   {points.map((point,i)=><g key={i}>
                     <circle cx={point.x} cy={point.y} r="4.5" fill={colors[item.key]} stroke="#fff" strokeWidth="1.5">
-                      <title>{item.group} · {item.type} · {months.find((m,index)=>x(index)===point.x)}: {point.value.average.toFixed(1)} days ({point.value.count} applications)</title>
+                      <title>{item.method} · {item.type} · {months.find((m,index)=>x(index)===point.x)}: {point.value.average.toFixed(1)} days ({point.value.count} applications)</title>
                     </circle>
                   </g>)}
                 </g>
@@ -322,8 +312,8 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:"7px 16px",marginTop:8}}>
             {series.map(item=><div key={item.key} style={{display:"flex",alignItems:"center",gap:7,fontSize:11,color:"#475467",minWidth:0}}>
-              <span style={{width:18,height:0,borderTop:"3px solid "+colors[item.key],flexShrink:0}}/>
-              <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.group} · {item.type}</span>
+              <span style={{width:18,height:0,borderTop:"3px "+(item.method.toLowerCase()==="email"?"dashed":"solid")+" "+colors[item.key],flexShrink:0}}/>
+              <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.method} · {item.type}</span>
             </div>)}
           </div>
         </div>
