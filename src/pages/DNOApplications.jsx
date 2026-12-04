@@ -12,8 +12,8 @@ const cardStyle = { background:"#fff",border:"1px solid #e5eaf0",borderRadius:12
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
 const clean = value => String(value || "").trim()
 const missingApplicationFields = row => [
-  ["Application type", row.application_type], ["DNO provider", row.dno_provider],
-  ["Import MPAN", row.import_mpan], ["DNO reference", row.dno_reference],
+  ["Application type", row.application_type], ["DNO provider", row.dno_provider || row.deals?.dno_provider],
+  ["Import MPAN", row.import_mpan || row.deals?.mpan], ["DNO reference", row.dno_reference],
   ["Submission method", row.submission_method], ["Submitted by", row.submitted_by],
   ["Submitted date", row.submitted_at], ["Export MPAN", row.export_mpan],
   ["Export MPAN received", row.export_mpan_received_at]
@@ -295,6 +295,7 @@ export default function DNOApplications({ onSelectDeal }) {
       const updatedRow = { ...editingApplication, ...payload }
       setOpenRows(rows => COMPLETE_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : OPEN_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
       setCompleteRows(rows => OPEN_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : COMPLETE_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
+      setApprovedMissingRows(rows => payload.status === "Approved" && missingApplicationFields(updatedRow).length > 0 ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows.filter(row=>row.id!==editingApplication.id))
       setEditingApplication(null)
     } catch (e) {
       setError(e.message || "Unable to save DNO application.")
