@@ -179,8 +179,13 @@ export default function DNOApplications({ onSelectDeal }) {
   const filteredMissing = useMemo(()=>{
     const eligible = includeCompletedDeals ? missingRows.filter(d=>!!d.installation_completion_date) : missingRows
     const term=missingSearch.trim().toLowerCase()
-    if(!term) return eligible
-    return eligible.filter(d=>[d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
+    return eligible.filter(d=>!term || [d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
+      .sort((a,b)=>{
+        if(!a.sale_date && !b.sale_date) return 0
+        if(!a.sale_date) return 1
+        if(!b.sale_date) return -1
+        return new Date(a.sale_date).getTime() - new Date(b.sale_date).getTime()
+      })
   },[missingRows,missingSearch,includeCompletedDeals])
 
   const filteredApprovedMissing = useMemo(()=>{
