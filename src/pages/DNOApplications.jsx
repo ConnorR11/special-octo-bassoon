@@ -70,9 +70,14 @@ export default function DNOApplications({ onSelectDeal }) {
         const month = String(row.submitted_at).slice(0,7)
         const groupLabel = chartGroupBy === "submitted_by"
           ? (profileNames.get(row.submitted_by) || "Not specified")
-          : (String(row.dno_provider || "").trim() || "Not specified")
-        const key = month + "||" + groupLabel + "||" + row.application_type
-        if (!monthlyGroups.has(key)) monthlyGroups.set(key,{month,group:groupLabel,type:row.application_type,total:0,count:0})
+          : chartGroupBy === "submission_method"
+            ? (String(row.submission_method || "").trim() || "Not specified")
+            : chartGroupBy === "application_type"
+              ? row.application_type
+              : (String(row.dno_provider || "").trim() || "Not specified")
+        const seriesType = chartGroupBy === "application_type" ? "All application types" : row.application_type
+        const key = month + "||" + groupLabel + "||" + seriesType
+        if (!monthlyGroups.has(key)) monthlyGroups.set(key,{month,group:groupLabel,type:seriesType,total:0,count:0})
         const group = monthlyGroups.get(key)
         group.total += days
         group.count += 1
@@ -260,7 +265,7 @@ export default function DNOApplications({ onSelectDeal }) {
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:14}}>
         <div><div style={{fontSize:14,fontWeight:750,color:"#1d2939"}}>Monthly average days from submission to export MPAN received</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>Average turnaround by submission month, including only applications with a recorded export MPAN received date</div></div>
-        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,fontWeight:700,color:"#344054",whiteSpace:"nowrap"}}>Group by <select value={chartGroupBy} onChange={e=>setChartGroupBy(e.target.value)} style={{padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontSize:12,fontWeight:650,color:"#344054"}}><option value="dno">DNO provider</option><option value="submitted_by">Submitted by</option></select></label>
+        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,fontWeight:700,color:"#344054",whiteSpace:"nowrap"}}>Group by <select value={chartGroupBy} onChange={e=>setChartGroupBy(e.target.value)} style={{padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontSize:12,fontWeight:650,color:"#344054"}}><option value="dno">DNO</option><option value="submitted_by">Submitted by</option><option value="submission_method">Submission Method</option><option value="application_type">Application Type</option></select></label>
         {(() => {
           const totals = decisionStats.reduce((acc,item) => {
             if (!acc[item.group]) acc[item.group] = {count:0,totalDays:0}
