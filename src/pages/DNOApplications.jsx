@@ -26,6 +26,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [profiles,setProfiles] = useState([])
   const [decisionStats,setDecisionStats] = useState([])
   const [openSearch,setOpenSearch] = useState("")
+  const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
   const [includeCompletedDeals,setIncludeCompletedDeals] = useState(false)
@@ -107,12 +108,18 @@ export default function DNOApplications({ onSelectDeal }) {
 
   const filteredOpen = useMemo(()=>{
     const term=openSearch.trim().toLowerCase()
-    if(!term) return openRows
     return openRows.filter(row=>{
       const d=row.deals || {}
-      return [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,row.status].some(v=>clean(v).toLowerCase().includes(term))
+      const matchesSearch = !term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,row.status].some(v=>clean(v).toLowerCase().includes(term))
+      const matchesStatus = openStatusFilter === "All statuses" || row.status === openStatusFilter
+      return matchesSearch && matchesStatus
+    }).sort((a,b)=>{
+      if(!a.submitted_at && !b.submitted_at) return 0
+      if(!a.submitted_at) return 1
+      if(!b.submitted_at) return -1
+      return new Date(a.submitted_at).getTime() - new Date(b.submitted_at).getTime()
     })
-  },[openRows,openSearch])
+  },[openRows,openSearch,openStatusFilter])
 
   const filteredComplete = useMemo(()=>{
     const term=completeSearch.trim().toLowerCase()
@@ -328,6 +335,7 @@ export default function DNOApplications({ onSelectDeal }) {
           <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
           <input value={tab==="open"?openSearch:tab==="complete"?completeSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):tab==="complete"?setCompleteSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"||tab==="complete"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
         </div>
+        {tab==="open" && <select value={openStatusFilter} onChange={e=>{setOpenStatusFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by status" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:170,color:"#344054"}}><option>All statuses</option>{OPEN_STATUSES.map(status=><option key={status} value={status}>{status}</option>)}</select>}
         {tab==="missing" && <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
           <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
           Include deals with completion dates
@@ -344,7 +352,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
                 <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{row.export_mpan||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td>
-                <td style={{padding:"12px"}}>{row.status}</td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
+                <td style={{padding:"12px"}}><span style={{display:"inline-flex",alignItems:"center",padding:"4px 9px",borderRadius:999,fontSize:10,fontWeight:750,whiteSpace:"nowrap",background:row.status==="Draft"?"#f2f4f7":row.status==="Submitted"?"#dbeafe":row.status==="More Information Required"?"#fef3c7":row.status==="Approved"?"#dcfce7":"#fee4e2",color:row.status==="Draft"?"#475467":row.status==="Submitted"?"#1d4ed8":row.status==="More Information Required"?"#92400e":row.status==="Approved"?"#166534":"#b42318"}}>{row.status}</span></td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>editApplication(row)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Edit application</button></td>
               </tr>})}
             </tbody>
