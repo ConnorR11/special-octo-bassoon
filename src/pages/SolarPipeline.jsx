@@ -76,6 +76,7 @@ export default function SolarPipeline({ onSelectDeal }) {
   const [progressFilter, setProgressFilter] = useState("all")
   const [stageFilter, setStageFilter] = useState("all")
   const [balanceFilter, setBalanceFilter] = useState("all")
+  const [pipelineTab, setPipelineTab] = useState("all")
   const [page, setPage] = useState(0)
   const [lastUpdated, setLastUpdated] = useState(null)
 
@@ -90,14 +91,15 @@ export default function SolarPipeline({ onSelectDeal }) {
       const solarDeals = (deals || []).filter(deal => isSolar(deal) && Number(deal.balance_outstanding) > 0 && !/customer\s+cancelled|decline/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || "")))
       const ids = solarDeals.map(d => String(d.id))
       const appointmentIds = [...new Set(solarDeals.map(d => String(d.appointment_row_id || "")).filter(Boolean))]
-      const [docsResult, answersResult, epvsResult, appointmentsResult, unitsResult] = await Promise.all([
+      const [docsResult, answersResult, epvsResult, dnoResult, appointmentsResult, unitsResult] = await Promise.all([
         ids.length ? supabase.from("deal_documents").select("deal_id,category,file_name,survey_section,created_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
         ids.length ? supabase.from("deal_survey_answers").select("deal_id,answers,updated_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
         ids.length ? supabase.from("epvs_submissions").select("linked_deal_id,status,epvs_validation_id,validation_status_id,epvs_created_at,epvs_updated_at,last_activity_at,raw_payload").in("linked_deal_id", ids) : Promise.resolve({ data: [], error: null }),
+        ids.length ? supabase.from("dno_applications").select("deal_id").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
         appointmentIds.length ? supabase.from("appointments").select("appointment_row_id,contract_number,signature_path,express_fit_signature_path,seg_disclaimer_signature_path,customer_signed_at,branch,job_type,product").in("appointment_row_id", appointmentIds) : Promise.resolve({ data: [], error: null }),
         ids.length ? supabase.from("units").select("UUID,appointment_id,contract_number,supplier,ordered_date,unit_type").in("contract_number", solarDeals.map(d => d.contract_number).filter(Boolean)) : Promise.resolve({ data: [], error: null }),
       ])
-      for (const result of [docsResult, answersResult, epvsResult, appointmentsResult, unitsResult]) if (result.error) throw result.error
+      for (const result of [docsResult, answersResult, epvsResult, dnoResult, appointmentsResult, unitsResult]) if (result.error) throw result.error
       const byDeal = new Map()
       for (const doc of docsResult.data || []) { const id = String(doc.deal_id); if (!byDeal.has(id)) byDeal.set(id, []); byDeal.get(id).push(doc) }
       const answerByDeal = new Map((answersResult.data || []).map(x => [String(x.deal_id), x.answers || {}]))
@@ -107,6 +109,7 @@ export default function SolarPipeline({ onSelectDeal }) {
         const existing = epvsByDeal.get(id)
         if (!existing || String(item.last_activity_at || item.epvs_created_at || "") > String(existing.last_activity_at || existing.epvs_created_at || "")) epvsByDeal.set(id, item)
       }
+      const dnoDealIds = new Set((dnoResult.data || []).map(x => String(x.deal_id)))
       const appointmentById = new Map((appointmentsResult.data || []).map(x => [String(x.appointment_row_id), x]))
       const mapped = solarDeals.map(deal => {
         const docs = byDeal.get(String(deal.id)) || []
@@ -115,7 +118,7 @@ export default function SolarPipeline({ onSelectDeal }) {
         const appointment = appointmentById.get(String(deal.appointment_row_id || "")) || null
         const units = (unitsResult.data || []).filter(u => (deal.contract_number && u.contract_number === deal.contract_number) || (deal.appointment_row_id && u.appointment_id === deal.appointment_row_id))
         const progress = progressFor(deal, docs, answers, epvs, appointment, units)
-        return { ...deal, docs, answers, epvs, appointment, progress, branch: deal.branch || appointment?.branch || "Unassigned" }
+        return { ...deal, docs, answers, epvs, appointment, progress, hasEpvsApplication: Boolean(epvs), hasDnoApplication: dnoDealIds.has(String(deal.id)), branch: deal.branch || appointment?.branch || "Unassigned" }
       })
       setRows(mapped)
       setLastUpdated(new Date())
@@ -128,11 +131,13 @@ export default function SolarPipeline({ onSelectDeal }) {
   useEffect(() => { load() }, [load])
 
   const branches = useMemo(() => [...new Set(rows.map(r => r.branch).filter(Boolean))].sort(), [rows])
+  const complianceMissing = rows.filter(row => !row.hasEpvsApplication || !row.hasDnoApplication)
   const filtered = useMemo(() => rows.filter(row => {
     const q = search.trim().toLowerCase()
     const matchesSearch = !q || [row.customer_name, row.postcode, row.address, row.contract_number, row.salesperson_name, row.salesperson].some(v => String(v || "").toLowerCase().includes(q))
-    return matchesSearch && (branch === "all" || row.branch === branch) && (progressFilter === "all" || row.progress.current === progressFilter) && (stageFilter === "all" || row.progress.stage === stageFilter) && (balanceFilter === "all" || row.progress.balanceStatus === balanceFilter)
-  }), [rows, search, branch, progressFilter])
+    const matchesTab = pipelineTab === "all" || (!row.hasEpvsApplication || !row.hasDnoApplication)
+    return matchesTab && matchesSearch && (branch === "all" || row.branch === branch) && (progressFilter === "all" || row.progress.current === progressFilter) && (stageFilter === "all" || row.progress.stage === stageFilter) && (balanceFilter === "all" || row.progress.balanceStatus === balanceFilter)
+  }), [rows, search, branch, progressFilter, stageFilter, balanceFilter, pipelineTab])
   const stages = useMemo(() => [...new Set(rows.map(r => r.progress.stage).filter(Boolean))].sort(), [rows])
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
@@ -154,6 +159,10 @@ export default function SolarPipeline({ onSelectDeal }) {
         <button onClick={() => { setRefreshing(true); load() }} disabled={loading} style={{ height: 38, border: "1px solid rgba(255,255,255,.35)", borderRadius: 8, background: "rgba(255,255,255,.12)", color: "#fff", padding: "0 13px", display: "inline-flex", alignItems: "center", gap: 7, cursor: "pointer", fontWeight: 700, fontSize: 11 }}><RefreshCw size={14}/> Refresh</button>
       </div>
 
+      <div style={{ display:"flex", gap:8, borderBottom:"1px solid #e1e7ee", marginBottom:14 }}>
+        {[["all","All solar jobs",rows.length],["missingApplications","Missing EPVS / DNO application",complianceMissing.length]].map(([key,label,count])=><button key={key} onClick={()=>{setPipelineTab(key);setPage(0)}} style={{border:0,borderBottom:pipelineTab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"11px 14px",fontSize:12,fontWeight:750,color:pipelineTab===key?"#175cd3":"#64748b",cursor:"pointer"}}>{label}<span style={{marginLeft:7,background:key==="missingApplications"?"#b42318":"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span></button>)}
+      </div>
+
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 12, marginBottom: 16 }}>
         {[
           ["Solar jobs", totals.jobs, Sun], ["Outstanding balance", money(totals.value), Zap], ["Installation scheduled", totals.scheduled, CalendarDays], ["Installation activity", totals.onSite, HardHat], ["Survey incomplete", totals.awaitingSurvey, ClipboardCheck],
@@ -170,7 +179,7 @@ export default function SolarPipeline({ onSelectDeal }) {
       </div>
 
       <div style={{ ...panel, overflow: "hidden" }}>
-        <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #e8edf2" }}><strong style={{ fontSize: 13 }}>Solar jobs</strong><span style={{ color: "#64748b", fontSize: 11 }}>{filtered.length.toLocaleString("en-GB")} jobs · Page {Math.min(page + 1, pages)} of {pages}</span></div>
+        <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #e8edf2" }}><strong style={{ fontSize: 13 }}>{pipelineTab==="missingApplications"?"Solar jobs missing EPVS or DNO application":"Solar jobs"}</strong><span style={{ color: "#64748b", fontSize: 11 }}>{filtered.length.toLocaleString("en-GB")} jobs · Page {Math.min(page + 1, pages)} of {pages}</span></div>
         {error && <div style={{ margin: 14, padding: 12, borderRadius: 8, background: "#fff1f2", color: "#b42318", fontSize: 12 }}><AlertCircle size={14} style={{ verticalAlign: "middle", marginRight: 6 }}/>{error}</div>}
         {loading ? <div style={{ padding: 35, textAlign: "center", color: "#64748b", fontSize: 12 }}>Loading solar jobs…</div> : visible.length === 0 ? <div style={{ padding: 35, textAlign: "center", color: "#64748b", fontSize: 12 }}>No solar jobs match these filters.</div> : <div style={{ overflowX: "auto" }}>
           <table style={{ width:"100%", minWidth:1850, borderCollapse:"collapse", tableLayout:"fixed" }}>
