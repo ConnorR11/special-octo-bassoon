@@ -32,6 +32,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [profiles,setProfiles] = useState([])
   const [decisionStats,setDecisionStats] = useState([])
   const [dnoSupplierStats,setDnoSupplierStats] = useState([])
+  const [recentTypeAverages,setRecentTypeAverages] = useState({G98:null,G99:null})
   const [openSearch,setOpenSearch] = useState("")
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
   const [completeSearch,setCompleteSearch] = useState("")
@@ -82,6 +83,19 @@ export default function DNOApplications({ onSelectDeal }) {
         group.count += 1
       })
       setDecisionStats([...monthlyGroups.values()].map(group=>({...group,average:group.total/group.count})).sort((a,b)=>a.month.localeCompare(b.month) || a.method.localeCompare(b.method) || a.type.localeCompare(b.type)))
+      const cutoff90 = new Date()
+      cutoff90.setDate(cutoff90.getDate()-90)
+      const recentGroups = {G98:{total:0,count:0},G99:{total:0,count:0}}
+      allAppRows.forEach(row => {
+        if (!row.submitted_at || !row.export_mpan_received_at || !recentGroups[row.application_type]) return
+        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
+        const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
+        const days = (received.getTime()-submitted.getTime())/86400000
+        if (!Number.isFinite(days) || days<0 || received<cutoff90 || received>new Date()) return
+        recentGroups[row.application_type].total += days
+        recentGroups[row.application_type].count += 1
+      })
+      setRecentTypeAverages(Object.fromEntries(Object.entries(recentGroups).map(([type,group])=>[type,group.count?{average:group.total/group.count,count:group.count}:null])))
       const supplierGroups = new Map()
       allAppRows.forEach(row => {
         if (!row.submitted_at || !row.export_mpan_received_at) return
@@ -302,6 +316,16 @@ export default function DNOApplications({ onSelectDeal }) {
               </div>)}
             </div>
           })()}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,margin:"4px 0 12px"}}>
+          {["G98","G99"].map(type=>{
+            const stat=recentTypeAverages[type]
+            return <div key={type} style={{padding:"12px 14px",border:"1px solid #e5eaf0",borderRadius:10,background:"#fbfcfe"}}>
+              <div style={{fontSize:11,fontWeight:800,color:"#475467",letterSpacing:".04em"}}>{type} · LAST 90 DAYS</div>
+              <div style={{fontSize:28,fontWeight:800,lineHeight:1.15,color:"#1d2939",marginTop:5}}>{loading?"—":stat?stat.average.toFixed(1):"—"} <span style={{fontSize:12,fontWeight:600,color:"#667085"}}>days</span></div>
+              <div style={{fontSize:10,color:"#667085",marginTop:3}}>{loading?"Loading…":stat?(stat.count+" completed applications"):"No completed applications"}</div>
+            </div>
+          })}
         </div>
               {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
       decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and export MPAN received date yet.</div> : (() => {
