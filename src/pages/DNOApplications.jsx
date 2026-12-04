@@ -11,6 +11,13 @@ const buttonStyle = { border:0,borderRadius:8,padding:"9px 12px",fontWeight:650,
 const cardStyle = { background:"#fff",border:"1px solid #e5eaf0",borderRadius:12,overflow:"hidden" }
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") : "—"
 const clean = value => String(value || "").trim()
+const missingApplicationFields = row => [
+  ["Application type", row.application_type], ["DNO provider", row.dno_provider],
+  ["Import MPAN", row.import_mpan], ["DNO reference", row.dno_reference],
+  ["Submission method", row.submission_method], ["Submitted by", row.submitted_by],
+  ["Submitted date", row.submitted_at], ["Export MPAN", row.export_mpan],
+  ["Export MPAN received", row.export_mpan_received_at]
+].filter(([, value]) => !clean(value)).map(([label]) => label)
 const pieSlicePath = (cx,cy,r,startAngle,endAngle) => {
   const point = angle => ({x:cx+r*Math.cos(angle),y:cy+r*Math.sin(angle)})
   const start=point(startAngle), end=point(endAngle)
@@ -22,6 +29,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [tab,setTab] = useState("open")
   const [openRows,setOpenRows] = useState([])
   const [completeRows,setCompleteRows] = useState([])
+  const [approvedMissingRows,setApprovedMissingRows] = useState([])
   const [missingRows,setMissingRows] = useState([])
   const [missingMpanCount,setMissingMpanCount] = useState(0)
   const [saving,setSaving] = useState({})
@@ -125,6 +133,7 @@ export default function DNOApplications({ onSelectDeal }) {
       const appliedDealIds = new Set(allAppRows.map(row=>row.deal_id))
       setOpenRows(appRows.filter(row=>OPEN_STATUSES.includes(row.status)))
       setCompleteRows(appRows.filter(row=>COMPLETE_STATUSES.includes(row.status)))
+      setApprovedMissingRows(appRows.filter(row=>row.status === "Approved" && missingApplicationFields(row).length > 0))
       setMissingRows(solarDeals.filter(deal => {
         const stage = String(deal.pipedrive_stage || "").trim().toLowerCase()
         return !appliedDealIds.has(deal.id)
@@ -135,7 +144,7 @@ export default function DNOApplications({ onSelectDeal }) {
       setOpenPage(0); setCompletePage(0); setMissingPage(0)
     } catch (e) {
       setError(e.message || "Unable to load DNO applications.")
-      setOpenRows([]); setCompleteRows([]); setMissingRows([])
+      setOpenRows([]); setCompleteRows([]); setApprovedMissingRows([]); setMissingRows([])
     } finally { setLoading(false) }
   },[refreshKey])
 
@@ -172,9 +181,17 @@ export default function DNOApplications({ onSelectDeal }) {
     return eligible.filter(d=>[d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
   },[missingRows,missingSearch,includeCompletedDeals])
 
-  const currentRows = tab==="open" ? filteredOpen : tab==="complete" ? filteredComplete : filteredMissing
+  const filteredApprovedMissing = useMemo(()=>{
+    const term=completeSearch.trim().toLowerCase()
+    return approvedMissingRows.filter(row=>{
+      const d=row.deals || {}
+      return !term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,...missingApplicationFields(row)].some(v=>clean(v).toLowerCase().includes(term))
+    })
+  },[approvedMissingRows,completeSearch])
+
+  const currentRows = tab==="open" ? filteredOpen : tab==="complete" ? filteredComplete : tab==="approvedMissing" ? filteredApprovedMissing : filteredMissing
   const currentPage = tab==="open" ? openPage : tab==="complete" ? completePage : missingPage
-  const setCurrentPage = tab==="open" ? setOpenPage : tab==="complete" ? setCompletePage : setMissingPage
+  const setCurrentPage = tab==="open" ? setOpenPage : tab==="complete" || tab==="approvedMissing" ? setCompletePage : setMissingPage
   const totalPages = Math.max(1,Math.ceil(currentRows.length/PAGE_SIZE))
   const visibleRows = currentRows.slice(currentPage*PAGE_SIZE,(currentPage+1)*PAGE_SIZE)
 
@@ -407,7 +424,7 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
     </div>
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
-      {[["mpan","Missing MPAN",missingMpanCount],["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["complete","Complete Applications",completeRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
+      {[["mpan","Missing MPAN",missingMpanCount],["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["complete","Complete Applications",completeRows.length],["approvedMissing","Approved – Information Missing",approvedMissingRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
     </div>
     {tab==="mpan" ? <MissingMPAN onSelectDeal={onSelectDeal}/> : <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
@@ -423,15 +440,15 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
       <div style={{overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:tab==="open"?1050:1000}}>
-          {tab==="open" || tab==="complete" ? <>
-            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","Type","DNO provider","Export MPAN","DNO reference","Status","Submitted","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+          {tab==="open" || tab==="complete" || tab==="approvedMissing" ? <>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{(tab==="approvedMissing" ? ["Customer / Contract","Postcode","Type","DNO provider","Missing information","Status","Submitted","Deal stage",""] : ["Customer / Contract","Postcode","Type","DNO provider","Export MPAN","DNO reference","Status","Submitted","Deal stage",""]).map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
-              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>{tab==="open"?"No open applications found.":"No complete applications found."}</td></tr>:
+              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>{tab==="open"?"No open applications found.":tab==="approvedMissing"?"No approved applications have missing information.":"No complete applications found."}</td></tr>:
               visibleRows.map(row=>{const d=row.deals||{};return <tr key={row.id} onClick={()=>editApplication(row)} style={{borderTop:"1px solid #edf0f4",cursor:"pointer"}}>
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
-                <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{row.export_mpan||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td>
+                <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td>{tab==="approvedMissing" ? <td style={{padding:"12px",color:"#b54708",fontWeight:650}}>{missingApplicationFields(row).join(", ")}</td> : <><td style={{padding:"12px",fontFamily:"monospace"}}>{row.export_mpan||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td></>}
                 <td style={{padding:"12px"}}><span style={{display:"inline-flex",alignItems:"center",padding:"4px 9px",borderRadius:999,fontSize:10,fontWeight:750,whiteSpace:"nowrap",background:row.status==="Draft"?"#f2f4f7":row.status==="Submitted"?"#ffedd5":row.status==="More Information Required"?"#fef3c7":row.status==="Approved"?"#dcfce7":"#fee4e2",color:row.status==="Draft"?"#475467":row.status==="Submitted"?"#c2410c":row.status==="More Information Required"?"#92400e":row.status==="Approved"?"#166534":"#b42318"}}>{row.status}</span></td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>editApplication(row)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Edit application</button></td>
               </tr>})}
