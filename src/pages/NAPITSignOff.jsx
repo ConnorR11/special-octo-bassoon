@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { RefreshCw, Search, ClipboardCheck } from "lucide-react"
+import { RefreshCw, Search, ClipboardCheck, Plus, X } from "lucide-react"
 import { supabase } from "../lib/supabase"
 
 const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:12,boxShadow:"0 2px 8px rgba(15,23,42,.04)"}
@@ -16,6 +16,10 @@ export default function NAPITSignOff({onSelectDeal}) {
  const [error,setError]=useState("")
  const [tab,setTab]=useState("without")
  const [search,setSearch]=useState("")
+ const [editing,setEditing]=useState(null)
+ const [form,setForm]=useState({note:"",traffic_light:"Green",sign_off_date:new Date().toISOString().slice(0,10)})
+ const [saving,setSaving]=useState(false)
+ const [formError,setFormError]=useState("")
  const load=useCallback(async()=>{
   setLoading(true);setError("")
   try {
@@ -43,6 +47,8 @@ export default function NAPITSignOff({onSelectDeal}) {
   return Boolean(r.signoff)&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
  const fmt=v=>v?new Date(v+"T00:00:00").toLocaleDateString("en-GB"):"—"
+ const openSignoff=(r,e)=>{e?.stopPropagation();setEditing(r);setForm({note:r.signoff?.note||"",traffic_light:r.signoff?.traffic_light||"Green",sign_off_date:r.signoff?.sign_off_date||new Date().toISOString().slice(0,10)});setFormError("")}
+ const saveSignoff=async()=>{if(!editing)return;setSaving(true);setFormError("");try{const payload={deal_id:editing.id,note:form.note.trim(),traffic_light:form.traffic_light,sign_off_date:form.sign_off_date||null,updated_at:new Date().toISOString()};const {error}=await supabase.from("solar_technical_signoffs").upsert(payload,{onConflict:"deal_id"});if(error)throw error;setEditing(null);await load()}catch(e){setFormError(e?.message||"Unable to save sign-off.")}finally{setSaving(false)}}
  const pill=(value)=>{const key=String(value||"").toLowerCase();const colors={green:["#dcfce7","#16803c"],amber:["#ffedd5","#c56a12"],red:["#fee2e2","#dc2626"]};const [bg,color]=colors[key]||["#f2f4f7","#667085"];return <span style={{background:bg,color,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:750}}>{value||"Not set"}</span>}
  return <section style={{display:"grid",gap:14}}>
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
@@ -62,14 +68,28 @@ export default function NAPITSignOff({onSelectDeal}) {
    {error&&<div style={{padding:12,color:"#b42318",fontSize:12}}>{error}</div>}
    {loading?<div style={{padding:30,textAlign:"center",color:"#667085"}}>Loading sign-off records…</div>:filtered.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No deals in this tab.</div>:
    <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}>
-    <thead><tr>{["Customer / Contract","Postcode","Installation start","Salesperson","Technical note","Traffic light","Sign Off Date"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
+    <thead><tr>{["Customer / Contract","Postcode","Installation start","Salesperson","Technical note","Traffic light","Sign Off Date","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
     <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
      <td style={td}><strong>{r.customer_name||"Unnamed customer"}</strong><div style={{fontSize:10,color:"#667085",marginTop:3}}>{r.contract_number||"No contract number"}</div></td>
      <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmt(r.installation_start_date)}</td><td style={td}>{r.salesperson_name||r.salesperson||"—"}</td>
-     <td style={{...td,maxWidth:360,whiteSpace:"normal"}}>{r.signoff?.note||"—"}</td><td style={td}>{pill(r.signoff?.traffic_light)}</td><td style={td}>{r.signoff?.updated_at?new Date(r.signoff.updated_at).toLocaleDateString("en-GB"):"—"}</td>
+     <td style={{...td,maxWidth:360,whiteSpace:"normal"}}>{r.signoff?.note||"—"}</td><td style={td}>{pill(r.signoff?.traffic_light)}</td><td style={td}>{fmt(r.signoff?.sign_off_date)}</td><td style={td}>{tab!=="complete"&&<button onClick={e=>openSignoff(r,e)} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}><Plus size={13}/>{r.signoff?"Complete sign off":"Create sign off"}</button>}</td>
     </tr>)}</tbody>
    </table></div>}
   </div>
   <div style={{fontSize:10,color:"#98a2b3",display:"flex",alignItems:"center",gap:6}}><ClipboardCheck size={13}/> Select a deal to open its CRM record.</div>
+  {editing&&<div onClick={()=>!saving&&setEditing(null)} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(15,23,42,.48)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+   <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:14,padding:20,width:"min(520px,100%)",boxShadow:"0 20px 60px rgba(0,0,0,.22)"}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}><h2 style={{margin:0,fontSize:18,color:"#172b4d"}}>{editing.signoff?"Complete NAPIT sign off":"Create NAPIT sign off"}</h2><button onClick={()=>setEditing(null)} disabled={saving} style={{border:0,background:"transparent",cursor:"pointer",color:"#667085"}}><X size={19}/></button></div>
+    <div style={{fontSize:12,color:"#667085",marginBottom:16}}>{editing.customer_name||"Unnamed customer"} · {editing.contract_number||"No contract number"}</div>
+    <label style={{display:"block",fontSize:12,fontWeight:700,color:"#344054",marginBottom:6}}>Sign Off Date</label>
+    <input type="date" value={form.sign_off_date} onChange={e=>setForm(v=>({...v,sign_off_date:e.target.value}))} style={{width:"100%",boxSizing:"border-box",padding:10,border:"1px solid #d0d5dd",borderRadius:8,marginBottom:14}}/>
+    <label style={{display:"block",fontSize:12,fontWeight:700,color:"#344054",marginBottom:6}}>Technical note</label>
+    <textarea value={form.note} onChange={e=>setForm(v=>({...v,note:e.target.value}))} rows={5} placeholder="Enter technical sign-off notes…" style={{width:"100%",boxSizing:"border-box",padding:10,border:"1px solid #d0d5dd",borderRadius:8,resize:"vertical",marginBottom:14,fontFamily:"inherit"}}/>
+    <label style={{display:"block",fontSize:12,fontWeight:700,color:"#344054",marginBottom:6}}>Traffic light</label>
+    <select value={form.traffic_light} onChange={e=>setForm(v=>({...v,traffic_light:e.target.value}))} style={{width:"100%",padding:10,border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",marginBottom:14}}><option value="Green">Green</option><option value="Amber">Amber</option><option value="Red">Red</option></select>
+    {formError&&<div style={{color:"#b42318",fontSize:12,marginBottom:12}}>{formError}</div>}
+    <div style={{display:"flex",justifyContent:"flex-end",gap:8}}><button onClick={()=>setEditing(null)} disabled={saving} style={{padding:"9px 13px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",cursor:"pointer"}}>Cancel</button><button onClick={saveSignoff} disabled={saving||!form.note.trim()||!form.sign_off_date} style={{padding:"9px 14px",border:0,borderRadius:8,background:"#174ea6",color:"#fff",fontWeight:750,cursor:"pointer",opacity:(saving||!form.note.trim()||!form.sign_off_date)?0.6:1}}>{saving?"Saving…":"Save sign off"}</button></div>
+   </div>
+  </div>}
  </section>
 }
