@@ -1,0 +1,75 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { RefreshCw, Search, ClipboardCheck } from "lucide-react"
+import { supabase } from "../lib/supabase"
+
+const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:12,boxShadow:"0 2px 8px rgba(15,23,42,.04)"}
+const th={padding:"11px 13px",textAlign:"left",color:"#64748b",fontSize:10,textTransform:"uppercase",letterSpacing:".04em",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}
+const td={padding:"10px 12px",borderBottom:"1px solid #edf1f5",fontSize:12}
+const tabs=[
+ {key:"without",label:"Deals without Sign Off",tone:"#dc2626",bg:"#fee2e2"},
+ {key:"incomplete",label:"Deal with Incomplete Sign Off",tone:"#c56a12",bg:"#ffedd5"},
+ {key:"complete",label:"Deal with Sign Off",tone:"#16803c",bg:"#dcfce7"}
+]
+export default function NAPITSignOff({onSelectDeal}) {
+ const [rows,setRows]=useState([])
+ const [loading,setLoading]=useState(true)
+ const [error,setError]=useState("")
+ const [tab,setTab]=useState("without")
+ const [search,setSearch]=useState("")
+ const load=useCallback(async()=>{
+  setLoading(true);setError("")
+  try {
+   const deals=[];let from=0
+   while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,product,salesperson_name,salesperson").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
+   const ids=deals.map(d=>d.id)
+   const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("solar_technical_signoffs").select("id,deal_id,note,traffic_light,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
+   const byDeal=new Map(signoffs.map(s=>[String(s.deal_id),s]))
+   setRows(deals.map(d=>({...d,signoff:byDeal.get(String(d.id))||null})))
+  } catch(e){setError(e?.message||"Unable to load NAPIT sign-offs.");setRows([])}
+  finally{setLoading(false)}
+ },[])
+ useEffect(()=>{load()},[load])
+ const counts=useMemo(()=>({
+  without:rows.filter(r=>!r.signoff).length,
+  incomplete:rows.filter(r=>r.signoff&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))).length,
+  complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length
+ }),[rows])
+ const filtered=useMemo(()=>rows.filter(r=>{
+  const q=search.trim().toLowerCase()
+  const match=!q||[r.customer_name,r.contract_number,r.postcode,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q))
+  if(!match)return false
+  if(tab==="without")return !r.signoff
+  if(tab==="incomplete")return Boolean(r.signoff)&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))
+  return Boolean(r.signoff)&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())
+ }),[rows,tab,search])
+ const fmt=v=>v?new Date(v+"T00:00:00").toLocaleDateString("en-GB"):"—"
+ const pill=(value)=>{const key=String(value||"").toLowerCase();const colors={green:["#dcfce7","#16803c"],amber:["#ffedd5","#c56a12"],red:["#fee2e2","#dc2626"]};const [bg,color]=colors[key]||["#f2f4f7","#667085"];return <span style={{background:bg,color,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:750}}>{value||"Not set"}</span>}
+ return <section style={{display:"grid",gap:14}}>
+  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+   <div><h1 style={{margin:0,fontSize:22,fontWeight:800,color:"#172b4d"}}>NAPIT Sign Off</h1><p style={{margin:"5px 0 0",fontSize:12,color:"#667085"}}>Technical sign-off records for solar installations</p></div>
+   <button onClick={load} disabled={loading} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontWeight:700,color:"#344054",cursor:"pointer"}}><RefreshCw size={15}/>{loading?"Refreshing…":"Refresh"}</button>
+  </div>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:10}}>
+   {tabs.map(t=><button key={t.key} onClick={()=>setTab(t.key)} style={{...panel,padding:"13px 14px",textAlign:"left",cursor:"pointer",border:tab===t.key?"2px solid "+t.tone:"1px solid #e1e7ee",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+    <span style={{fontSize:12,fontWeight:750,color:tab===t.key?"#172b4d":"#475467"}}>{t.label}</span><span style={{background:t.bg,color:t.tone,borderRadius:20,padding:"5px 11px",fontSize:13,fontWeight:850,minWidth:34,textAlign:"center"}}>{counts[t.key]}</span>
+   </button>)}
+  </div>
+  <div style={{...panel,overflow:"hidden"}}>
+   <div style={{padding:13,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+    <strong style={{fontSize:13,color:"#344054"}}>{tabs.find(t=>t.key===tab)?.label} ({filtered.length})</strong>
+    <div style={{position:"relative",minWidth:230}}><Search size={15} style={{position:"absolute",left:10,top:10,color:"#98a2b3"}}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" style={{width:"100%",boxSizing:"border-box",padding:"8px 10px 8px 32px",border:"1px solid #d0d5dd",borderRadius:8,fontSize:12}}/></div>
+   </div>
+   {error&&<div style={{padding:12,color:"#b42318",fontSize:12}}>{error}</div>}
+   {loading?<div style={{padding:30,textAlign:"center",color:"#667085"}}>Loading sign-off records…</div>:filtered.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No deals in this tab.</div>:
+   <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}>
+    <thead><tr>{["Customer / Contract","Postcode","Installation start","Salesperson","Technical note","Traffic light"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
+    <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
+     <td style={td}><strong>{r.customer_name||"Unnamed customer"}</strong><div style={{fontSize:10,color:"#667085",marginTop:3}}>{r.contract_number||"No contract number"}</div></td>
+     <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmt(r.installation_start_date)}</td><td style={td}>{r.salesperson_name||r.salesperson||"—"}</td>
+     <td style={{...td,maxWidth:360,whiteSpace:"normal"}}>{r.signoff?.note||"—"}</td><td style={td}>{pill(r.signoff?.traffic_light)}</td>
+    </tr>)}</tbody>
+   </table></div>}
+  </div>
+  <div style={{fontSize:10,color:"#98a2b3",display:"flex",alignItems:"center",gap:6}}><ClipboardCheck size={13}/> Select a deal to open its CRM record.</div>
+ </section>
+}
