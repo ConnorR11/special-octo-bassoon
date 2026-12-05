@@ -26,7 +26,7 @@ export default function NAPITSignOff({onSelectDeal}) {
    const deals=[];let from=0
    while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,product,salesperson_name,salesperson").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
    const ids=deals.map(d=>d.id)
-   const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("solar_technical_signoffs").select("id,deal_id,note,traffic_light,created_at,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
+   const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("napit_signoffs").select("id,deal_id,note,traffic_light,created_at,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
    const byDeal=new Map(signoffs.map(s=>[String(s.deal_id),s]))
    setRows(deals.map(d=>({...d,signoff:byDeal.get(String(d.id))||null})))
   } catch(e){setError(e?.message||"Unable to load NAPIT sign-offs.");setRows([])}
@@ -48,7 +48,7 @@ export default function NAPITSignOff({onSelectDeal}) {
  }),[rows,tab,search])
  const fmt=v=>v?new Date(v+"T00:00:00").toLocaleDateString("en-GB"):"—"
  const openSignoff=(r,e)=>{e?.stopPropagation();setEditing(r);setForm({note:r.signoff?.note||"",traffic_light:r.signoff?.traffic_light||"Green",sign_off_date:r.signoff?.sign_off_date||new Date().toISOString().slice(0,10)});setFormError("")}
- const saveSignoff=async()=>{if(!editing)return;setSaving(true);setFormError("");try{const payload={deal_id:editing.id,note:form.note.trim(),traffic_light:form.traffic_light,sign_off_date:form.sign_off_date||null,updated_at:new Date().toISOString()};const {error}=await supabase.from("solar_technical_signoffs").upsert(payload,{onConflict:"deal_id"});if(error)throw error;setEditing(null);await load()}catch(e){setFormError(e?.message||"Unable to save sign-off.")}finally{setSaving(false)}}
+ const saveSignoff=async()=>{if(!editing)return;setSaving(true);setFormError("");try{const payload={deal_id:editing.id,note:form.note.trim(),traffic_light:form.traffic_light,sign_off_date:form.sign_off_date||null,updated_at:new Date().toISOString()};const {error}=await supabase.from("napit_signoffs").upsert(payload,{onConflict:"deal_id"});if(error)throw error;setEditing(null);await load()}catch(e){setFormError(e?.message||"Unable to save sign-off.")}finally{setSaving(false)}}
  const pill=(value)=>{const key=String(value||"").toLowerCase();const colors={green:["#dcfce7","#16803c"],amber:["#ffedd5","#c56a12"],red:["#fee2e2","#dc2626"]};const [bg,color]=colors[key]||["#f2f4f7","#667085"];return <span style={{background:bg,color,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:750}}>{value||"Not set"}</span>}
  return <section style={{display:"grid",gap:14}}>
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
