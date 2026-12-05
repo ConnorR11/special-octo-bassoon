@@ -437,7 +437,7 @@ export default function DNOApplications({ onSelectDeal }) {
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
       {[["mpan","Missing MPAN",missingMpanCount],["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["approvedMissing","Approved – Information Missing",approvedMissingRows.length],["complete","Complete Applications",completeRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:key==="approvedMissing"?"#b42318":key==="complete"?"#166534":"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
     </div>
-    {tab==="mpan" ? <MissingMPAN onSelectDeal={onSelectDeal}/> : <div style={cardStyle}>
+    {tab==="mpan" ? <MissingMPAN onSelectDeal={onSelectDeal} onCreateApplication={createApplication}/> : <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <div style={{position:"relative",maxWidth:480,flex:"1 1 300px"}}>
           <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
