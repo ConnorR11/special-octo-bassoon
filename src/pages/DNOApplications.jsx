@@ -138,9 +138,9 @@ export default function DNOApplications({ onSelectDeal }) {
       setApprovedMissingRows(appRows.filter(row=>row.status === "Approved" && missingApplicationFields(row).length > 0))
       setMissingRows(solarDeals.filter(deal => {
         const stage = String(deal.pipedrive_stage || "").trim().toLowerCase()
-        return !appliedDealIds.has(deal.id)
+        return Number(deal.net_value || 0) > 0
+          && !appliedDealIds.has(deal.id)
           && !["customer cancelled","decline"].includes(stage)
-          && (String(deal.mpan || "").trim().length > 0 || Number(deal.net_value || 0) > 0)
       }))
       setOpenPage(0); setCompletePage(0); setMissingPage(0)
     } catch (e) {
