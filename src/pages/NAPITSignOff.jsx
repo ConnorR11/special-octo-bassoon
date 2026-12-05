@@ -22,7 +22,7 @@ export default function NAPITSignOff({onSelectDeal}) {
    const deals=[];let from=0
    while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,product,salesperson_name,salesperson").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
    const ids=deals.map(d=>d.id)
-   const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("solar_technical_signoffs").select("id,deal_id,note,traffic_light,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
+   const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("solar_technical_signoffs").select("id,deal_id,note,traffic_light,created_at,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
    const byDeal=new Map(signoffs.map(s=>[String(s.deal_id),s]))
    setRows(deals.map(d=>({...d,signoff:byDeal.get(String(d.id))||null})))
   } catch(e){setError(e?.message||"Unable to load NAPIT sign-offs.");setRows([])}
@@ -62,11 +62,11 @@ export default function NAPITSignOff({onSelectDeal}) {
    {error&&<div style={{padding:12,color:"#b42318",fontSize:12}}>{error}</div>}
    {loading?<div style={{padding:30,textAlign:"center",color:"#667085"}}>Loading sign-off records…</div>:filtered.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No deals in this tab.</div>:
    <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}>
-    <thead><tr>{["Customer / Contract","Postcode","Installation start","Salesperson","Technical note","Traffic light"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
+    <thead><tr>{["Customer / Contract","Postcode","Installation start","Salesperson","Technical note","Traffic light","Sign Off Date"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
     <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
      <td style={td}><strong>{r.customer_name||"Unnamed customer"}</strong><div style={{fontSize:10,color:"#667085",marginTop:3}}>{r.contract_number||"No contract number"}</div></td>
      <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmt(r.installation_start_date)}</td><td style={td}>{r.salesperson_name||r.salesperson||"—"}</td>
-     <td style={{...td,maxWidth:360,whiteSpace:"normal"}}>{r.signoff?.note||"—"}</td><td style={td}>{pill(r.signoff?.traffic_light)}</td>
+     <td style={{...td,maxWidth:360,whiteSpace:"normal"}}>{r.signoff?.note||"—"}</td><td style={td}>{pill(r.signoff?.traffic_light)}</td><td style={td}>{r.signoff?.updated_at?new Date(r.signoff.updated_at).toLocaleDateString("en-GB"):"—"}</td>
     </tr>)}</tbody>
    </table></div>}
   </div>
