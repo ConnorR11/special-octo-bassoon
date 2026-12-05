@@ -198,13 +198,19 @@ export default function MissingMPAN({ onSelectDeal, onCreateApplication }) {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
     setLoading(true); setError("")
     try {
-      const { data, error: queryError } = await supabase.from("deals")
-        .select("id,contract_number,customer_name,phone,email,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,dno_provider,dno_application_type,current_epvs_calculation")
-        .ilike("product","%solar%")
-        .order("sale_date",{ascending:false})
-        .limit(5000)
+      const [{ data, error: queryError }, { data: applicationRows, error: applicationsError }] = await Promise.all([
+        supabase.from("deals")
+          .select("id,contract_number,customer_name,phone,email,postcode,address,product,sale_date,pipedrive_stage,salesperson_name,net_value,installation_completion_date,mpan,dno_provider,dno_application_type,current_epvs_calculation")
+          .ilike("product","%solar%")
+          .order("sale_date",{ascending:false})
+          .limit(5000),
+        supabase.from("dno_applications").select("deal_id").not("deal_id","is",null).limit(10000)
+      ])
       if (queryError) throw queryError
+      if (applicationsError) throw applicationsError
+      const dealsWithApplications = new Set((applicationRows || []).map(row => String(row.deal_id)))
       setRows((data || []).filter(d => {
+        if (dealsWithApplications.has(String(d.id))) return false
         const stage = String(d.pipedrive_stage || "").trim().toLowerCase()
         const hasMpan = Boolean(String(d.mpan || "").trim())
         const provider = String(d.dno_provider || "").trim()
