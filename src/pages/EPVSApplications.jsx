@@ -31,6 +31,7 @@ export default function EPVSApplications() {
   const [soldYear, setSoldYear] = React.useState("all")
   const [loading, setLoading] = React.useState(true)
   const [importing, setImporting] = React.useState(false)
+  const [batchMatching, setBatchMatching] = React.useState(false)
   const [error, setError] = React.useState("")
   const [message, setMessage] = React.useState("")
   const [linkingId, setLinkingId] = React.useState(null)
@@ -184,6 +185,70 @@ export default function EPVSApplications() {
     }
   }
 
+  async function batchMatchByEmail() {
+    setBatchMatching(true)
+    setError("")
+    setMessage("")
+    try {
+      const fetchAll = async (query) => {
+        const result = []
+        let from = 0
+        while (true) {
+          const { data, error: queryError } = await query.range(from, from + 999)
+          if (queryError) throw queryError
+          result.push(...(data || []))
+          if (!data || data.length < 1000) break
+          from += 1000
+        }
+        return result
+      }
+      const [applications, deals] = await Promise.all([
+        fetchAll(supabase.from("epvs_submissions").select("id,customer_email,linked_deal_id").order("epvs_created_at", { ascending: false })),
+        fetchAll(supabase.from("deals").select("id,email"))
+      ])
+      const normalizeEmail = value => String(value || "").trim().toLowerCase()
+      const unlinkedByEmail = new Map()
+      for (const application of applications.filter(row => !row.linked_deal_id)) {
+        const email = normalizeEmail(application.customer_email)
+        if (!email) continue
+        if (!unlinkedByEmail.has(email)) unlinkedByEmail.set(email, [])
+        unlinkedByEmail.get(email).push(application)
+      }
+      const dealsByEmail = new Map()
+      for (const deal of deals) {
+        const email = normalizeEmail(deal.email)
+        if (!email) continue
+        if (!dealsByEmail.has(email)) dealsByEmail.set(email, [])
+        dealsByEmail.get(email).push(deal)
+      }
+      const alreadyLinkedDealIds = new Set(applications.filter(row => row.linked_deal_id).map(row => String(row.linked_deal_id)))
+      const matches = []
+      for (const [email, appRows] of unlinkedByEmail) {
+        const candidates = dealsByEmail.get(email) || []
+        if (appRows.length !== 1 || candidates.length !== 1) continue
+        const deal = candidates[0]
+        if (alreadyLinkedDealIds.has(String(deal.id))) continue
+        matches.push({ application: appRows[0], deal })
+      }
+      let linked = 0
+      for (const match of matches) {
+        const { error: updateError } = await supabase.from("epvs_submissions")
+          .update({ linked_deal_id: match.deal.id, updated_at: new Date().toISOString() })
+          .eq("id", match.application.id)
+          .is("linked_deal_id", null)
+        if (updateError) throw updateError
+        linked += 1
+      }
+      setMessage(`Batch email matching complete: ${linked} applications linked. Only unique exact email matches were applied; ambiguous or already-linked deals were skipped.`)
+      setPage(0)
+      await loadRows()
+    } catch (e) {
+      setError(e?.message || "Could not batch match EPVS applications by email.")
+    } finally {
+      setBatchMatching(false)
+    }
+  }
+
   async function searchDeals(value) {
     setDealSearch(value)
     if (value.trim().length < 2) { setDealResults([]); return }
@@ -221,9 +286,14 @@ export default function EPVSApplications() {
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}><div style={{ width: 42, height: 42, borderRadius: 10, background: "#f15a24", color: "#fff", display: "grid", placeItems: "center", fontSize: 25, fontWeight: 800 }}>e</div><div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 750, color: "#182230" }}>EPVS Applications</h1><div style={{ marginTop: 2, color: "#f15a24", fontSize: 11, fontWeight: 750, letterSpacing: ".08em", textTransform: "uppercase" }}>Validation Hub</div></div></div>
         <p style={{ margin: "6px 0 0", color: "#667085", fontSize: 14 }}>Import existing Validation Hub applications and link each one to its CRM deal.</p>
       </div>
-      <button type="button" onClick={importExisting} disabled={importing} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 15px", border: 0, borderRadius: 9, background: importing ? "#98a2b3" : "#f15a24", color: "#fff", fontWeight: 700, cursor: importing ? "wait" : "pointer" }}>
-        {importing ? <RefreshCw size={16} /> : <Download size={16} />}{importing ? "Importing applications…" : "Import existing EPVS applications"}
-      </button>
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+        <button type="button" onClick={batchMatchByEmail} disabled={batchMatching || importing} style={{ display:"inline-flex",alignItems:"center",gap:8,padding:"11px 15px",border:"1px solid #f15a24",borderRadius:9,background:"#fff",color:"#c4471d",fontWeight:700,cursor:batchMatching?"wait":"pointer" }}>
+          {batchMatching ? <RefreshCw size={16}/> : <Link2 size={16}/ >}{batchMatching ? "Matching by email…" : "Batch match by email"}
+        </button>
+        <button type="button" onClick={importExisting} disabled={importing || batchMatching} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 15px", border: 0, borderRadius: 9, background: importing ? "#98a2b3" : "#f15a24", color: "#fff", fontWeight: 700, cursor: importing ? "wait" : "pointer" }}>
+          {importing ? <RefreshCw size={16} /> : <Download size={16} />}{importing ? "Importing applications…" : "Import existing EPVS applications"}
+        </button>
+      </div>
     </div>
 
     <div style={{ display: "flex", gap: 6, borderBottom: "1px solid #e4e7ec", marginBottom: 16 }}>
