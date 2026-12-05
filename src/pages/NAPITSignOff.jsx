@@ -17,7 +17,7 @@ export default function NAPITSignOff({onSelectDeal}) {
  const [tab,setTab]=useState("without")
  const [search,setSearch]=useState("")
  const [editing,setEditing]=useState(null)
- const [form,setForm]=useState({note:"",traffic_light:"Green",sign_off_date:new Date().toISOString().slice(0,10)})
+ const [form,setForm]=useState({note:"",traffic_light:"Green",sign_off_date:localDateTime()})
  const [saving,setSaving]=useState(false)
  const [formError,setFormError]=useState("")
  const load=useCallback(async()=>{
@@ -46,7 +46,8 @@ export default function NAPITSignOff({onSelectDeal}) {
   if(tab==="incomplete")return Boolean(r.signoff)&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))
   return Boolean(r.signoff)&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
- const fmt=v=>v?new Date(v+"T00:00:00").toLocaleDateString("en-GB"):"—"
+ const fmt=v=>v?new Date(v).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}):"—"
+ const localDateTime=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
  const openSignoff=(r,e)=>{e?.stopPropagation();setEditing(r);setForm({note:r.signoff?.note||"",traffic_light:r.signoff?.traffic_light||"Green",sign_off_date:r.signoff?.sign_off_date||new Date().toISOString().slice(0,10)});setFormError("")}
  const saveSignoff=async()=>{if(!editing)return;setSaving(true);setFormError("");try{const payload={deal_id:editing.id,note:form.note.trim(),traffic_light:form.traffic_light,sign_off_date:form.sign_off_date||null,updated_at:new Date().toISOString()};const {error}=await supabase.from("napit_signoffs").upsert(payload,{onConflict:"deal_id"});if(error)throw error;setEditing(null);await load()}catch(e){setFormError(e?.message||"Unable to save sign-off.")}finally{setSaving(false)}}
  const pill=(value)=>{const key=String(value||"").toLowerCase();const colors={green:["#dcfce7","#16803c"],amber:["#ffedd5","#c56a12"],red:["#fee2e2","#dc2626"]};const [bg,color]=colors[key]||["#f2f4f7","#667085"];return <span style={{background:bg,color,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:750}}>{value||"Not set"}</span>}
@@ -82,7 +83,7 @@ export default function NAPITSignOff({onSelectDeal}) {
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}><h2 style={{margin:0,fontSize:18,color:"#172b4d"}}>{editing.signoff?"Complete NAPIT sign off":"Create NAPIT sign off"}</h2><button onClick={()=>setEditing(null)} disabled={saving} style={{border:0,background:"transparent",cursor:"pointer",color:"#667085"}}><X size={19}/></button></div>
     <div style={{fontSize:12,color:"#667085",marginBottom:16}}>{editing.customer_name||"Unnamed customer"} · {editing.contract_number||"No contract number"}</div>
     <label style={{display:"block",fontSize:12,fontWeight:700,color:"#344054",marginBottom:6}}>Sign Off Date</label>
-    <input type="date" value={form.sign_off_date} onChange={e=>setForm(v=>({...v,sign_off_date:e.target.value}))} style={{width:"100%",boxSizing:"border-box",padding:10,border:"1px solid #d0d5dd",borderRadius:8,marginBottom:14}}/>
+    <input type="datetime-local" value={form.sign_off_date} onChange={e=>setForm(v=>({...v,sign_off_date:e.target.value}))} style={{width:"100%",boxSizing:"border-box",padding:10,border:"1px solid #d0d5dd",borderRadius:8,marginBottom:14}}/>
     <label style={{display:"block",fontSize:12,fontWeight:700,color:"#344054",marginBottom:6}}>Technical note</label>
     <textarea value={form.note} onChange={e=>setForm(v=>({...v,note:e.target.value}))} rows={5} placeholder="Enter technical sign-off notes…" style={{width:"100%",boxSizing:"border-box",padding:10,border:"1px solid #d0d5dd",borderRadius:8,resize:"vertical",marginBottom:14,fontFamily:"inherit"}}/>
     <label style={{display:"block",fontSize:12,fontWeight:700,color:"#344054",marginBottom:6}}>Traffic light</label>
