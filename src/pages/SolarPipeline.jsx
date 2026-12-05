@@ -137,12 +137,21 @@ export default function SolarPipeline({ onSelectDeal }) {
 
   const branches = useMemo(() => [...new Set(rows.map(r => r.branch).filter(Boolean))].sort(), [rows])
   const complianceMissing = rows.filter(row => !row.hasRegisteredValidatedEpvs || !row.hasApprovedDnoApplication)
-  const filtered = useMemo(() => rows.filter(row => {
-    const q = search.trim().toLowerCase()
-    const matchesSearch = !q || [row.customer_name, row.postcode, row.address, row.contract_number, row.salesperson_name, row.salesperson].some(v => String(v || "").toLowerCase().includes(q))
-    const matchesTab = pipelineTab === "all" || (!row.hasRegisteredValidatedEpvs || !row.hasApprovedDnoApplication)
-    return matchesTab && matchesSearch && (branch === "all" || row.branch === branch) && (progressFilter === "all" || row.progress.current === progressFilter) && (stageFilter === "all" || row.progress.stage === stageFilter) && (balanceFilter === "all" || row.progress.balanceStatus === balanceFilter)
-  }), [rows, search, branch, progressFilter, stageFilter, balanceFilter, pipelineTab])
+  const filtered = useMemo(() => {
+    const result = rows.filter(row => {
+      const q = search.trim().toLowerCase()
+      const matchesSearch = !q || [row.customer_name, row.postcode, row.address, row.contract_number, row.salesperson_name, row.salesperson].some(v => String(v || "").toLowerCase().includes(q))
+      const matchesTab = pipelineTab === "all" || (!row.hasRegisteredValidatedEpvs || !row.hasApprovedDnoApplication)
+      return matchesTab && matchesSearch && (branch === "all" || row.branch === branch) && (progressFilter === "all" || row.progress.current === progressFilter) && (stageFilter === "all" || row.progress.stage === stageFilter) && (balanceFilter === "all" || row.progress.balanceStatus === balanceFilter)
+    })
+    if (pipelineTab === "missingApplications") result.sort((a,b) => {
+      if (!a.installation_start_date && !b.installation_start_date) return 0
+      if (!a.installation_start_date) return 1
+      if (!b.installation_start_date) return -1
+      return new Date(a.installation_start_date).getTime() - new Date(b.installation_start_date).getTime()
+    })
+    return result
+  }, [rows, search, branch, progressFilter, stageFilter, balanceFilter, pipelineTab])
   const stages = useMemo(() => [...new Set(rows.map(r => r.progress.stage).filter(Boolean))].sort(), [rows])
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
