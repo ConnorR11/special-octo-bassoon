@@ -95,7 +95,7 @@ export default function SolarPipeline({ onSelectDeal }) {
         ids.length ? supabase.from("deal_documents").select("deal_id,category,file_name,survey_section,created_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
         ids.length ? supabase.from("deal_survey_answers").select("deal_id,answers,updated_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
         ids.length ? supabase.from("epvs_submissions").select("linked_deal_id,status,epvs_validation_id,validation_status_id,epvs_created_at,epvs_updated_at,last_activity_at,raw_payload").in("linked_deal_id", ids) : Promise.resolve({ data: [], error: null }),
-        ids.length ? supabase.from("dno_applications").select("deal_id,status,updated_at,submitted_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
+        ids.length ? supabase.from("dno_applications").select("deal_id,status,application_type,updated_at,submitted_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
         appointmentIds.length ? supabase.from("appointments").select("appointment_row_id,contract_number,signature_path,express_fit_signature_path,seg_disclaimer_signature_path,customer_signed_at,branch,job_type,product").in("appointment_row_id", appointmentIds) : Promise.resolve({ data: [], error: null }),
         ids.length ? supabase.from("units").select("UUID,appointment_id,contract_number,supplier,ordered_date,unit_type").in("contract_number", solarDeals.map(d => d.contract_number).filter(Boolean)) : Promise.resolve({ data: [], error: null }),
       ])
@@ -111,9 +111,9 @@ export default function SolarPipeline({ onSelectDeal }) {
       }
       const dnoDealIds = new Set((dnoResult.data || []).map(x => String(x.deal_id)))
       const approvedDnoDealIds = new Set((dnoResult.data || []).filter(x => String(x.status || "").trim().toLowerCase() === "approved").map(x => String(x.deal_id)))
-      const latestDnoStatusByDeal = new Map()
+      const latestDnoApplicationByDeal = new Map()
       for (const application of [...(dnoResult.data || [])].sort((a,b)=>String(a.updated_at || a.submitted_at || "").localeCompare(String(b.updated_at || b.submitted_at || "")))) {
-        latestDnoStatusByDeal.set(String(application.deal_id), application.status || "Draft")
+        latestDnoApplicationByDeal.set(String(application.deal_id), application)
       }
       const appointmentById = new Map((appointmentsResult.data || []).map(x => [String(x.appointment_row_id), x]))
       const mapped = solarDeals.map(deal => {
@@ -123,7 +123,7 @@ export default function SolarPipeline({ onSelectDeal }) {
         const appointment = appointmentById.get(String(deal.appointment_row_id || "")) || null
         const units = (unitsResult.data || []).filter(u => (deal.contract_number && u.contract_number === deal.contract_number) || (deal.appointment_row_id && u.appointment_id === deal.appointment_row_id))
         const progress = progressFor(deal, docs, answers, epvs, appointment, units)
-        return { ...deal, docs, answers, epvs, appointment, progress, hasEpvsApplication: Boolean(epvs), hasRegisteredValidatedEpvs: Boolean(epvs && (String(epvs.status || "").trim().toLowerCase().includes("validat") || String(epvs.status || "").trim().toLowerCase() === "registered")), hasDnoApplication: dnoDealIds.has(String(deal.id)), hasApprovedDnoApplication: approvedDnoDealIds.has(String(deal.id)), dnoApplicationStatus: latestDnoStatusByDeal.get(String(deal.id)) || "Not submitted", branch: deal.branch || appointment?.branch || "Unassigned" }
+        return { ...deal, docs, answers, epvs, appointment, progress, hasEpvsApplication: Boolean(epvs), hasRegisteredValidatedEpvs: Boolean(epvs && (String(epvs.status || "").trim().toLowerCase().includes("validat") || String(epvs.status || "").trim().toLowerCase() === "registered")), hasDnoApplication: dnoDealIds.has(String(deal.id)), hasApprovedDnoApplication: approvedDnoDealIds.has(String(deal.id)), dnoApplicationStatus: latestDnoApplicationByDeal.get(String(deal.id))?.status || "Not submitted", dnoApplicationType: latestDnoApplicationByDeal.get(String(deal.id))?.application_type || "—", branch: deal.branch || appointment?.branch || "Unassigned" }
       })
       setRows(mapped)
       setLastUpdated(new Date())
@@ -187,11 +187,11 @@ export default function SolarPipeline({ onSelectDeal }) {
         <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #e8edf2" }}><strong style={{ fontSize: 13 }}>{pipelineTab==="missingApplications"?"Solar jobs missing EPVS or DNO application":"Solar jobs"}</strong><span style={{ color: "#64748b", fontSize: 11 }}>{filtered.length.toLocaleString("en-GB")} jobs · Page {Math.min(page + 1, pages)} of {pages}</span></div>
         {error && <div style={{ margin: 14, padding: 12, borderRadius: 8, background: "#fff1f2", color: "#b42318", fontSize: 12 }}><AlertCircle size={14} style={{ verticalAlign: "middle", marginRight: 6 }}/>{error}</div>}
         {loading ? <div style={{ padding: 35, textAlign: "center", color: "#64748b", fontSize: 12 }}>Loading solar jobs…</div> : visible.length === 0 ? <div style={{ padding: 35, textAlign: "center", color: "#64748b", fontSize: 12 }}>No solar jobs match these filters.</div> : <div style={{ overflowX: "auto" }}>
-          <table style={{ width:"100%", minWidth:pipelineTab==="missingApplications"?760:1850, borderCollapse:"collapse", tableLayout:"fixed" }}>
-            <colgroup>{(pipelineTab==="missingApplications"?[260,240,240]:[260,185,185,145,145,145,145,145,145]).map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup>
+          <table style={{ width:"100%", minWidth:pipelineTab==="missingApplications"?940:1850, borderCollapse:"collapse", tableLayout:"fixed" }}>
+            <colgroup>{(pipelineTab==="missingApplications"?[260,210,220,220]:[260,185,185,145,145,145,145,145,145]).map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup>
             <thead><tr>
               <th style={{...th,position:"sticky",left:0,zIndex:3,background:"#f8fafc",minWidth:260,width:260}}>Date / Name / Contract Number</th>
-              {(pipelineTab==="missingApplications"?["EPVS application","DNO application"]:["Survey","EPVS","Ordered","Scaff","DNO","Install","Balance","Stage"]).map(label=><th key={label} style={{...th,minWidth:125,whiteSpace:"normal"}}>{label}</th>)}
+              {(pipelineTab==="missingApplications"?["Installation start","EPVS application","DNO application"]:["Survey","EPVS","Ordered","Scaff","DNO","Install","Balance","Stage"]).map(label=><th key={label} style={{...th,minWidth:125,whiteSpace:"normal"}}>{label}</th>)}
             </tr></thead>
             <tbody>{visible.map(row=><tr key={row.id} onClick={()=>onSelectDeal?.(row)} style={{cursor:onSelectDeal?"pointer":"default"}}>
               <td style={{...td,position:"sticky",left:0,zIndex:1,background:"#fff",minWidth:260}}>
@@ -200,8 +200,9 @@ export default function SolarPipeline({ onSelectDeal }) {
                 <div style={{fontSize:10,color:"#64748b",marginTop:3}}>{row.contract_number||"No contract number"}</div>
               </td>
               {pipelineTab==="missingApplications" ? <>
+                <td style={td}>{dateLabel(row.installation_start_date)}</td>
                 <td style={td}><StatusPill state={row.hasRegisteredValidatedEpvs?"done":row.hasEpvsApplication?"partial":"empty"} label={row.epvs?.status || "Not submitted"} detail={row.hasRegisteredValidatedEpvs?"EPVS application is registered or validated":row.epvs?"EPVS application exists but is not registered or validated":"No EPVS submission is linked to this deal"}/></td>
-                <td style={td}><StatusPill state={row.hasApprovedDnoApplication?"done":row.hasDnoApplication?"partial":"empty"} label={row.dnoApplicationStatus} detail={row.hasDnoApplication?"Latest linked DNO application status":"No DNO application has been submitted"}/></td>
+                <td style={td}><div style={{display:"grid",gap:5,justifyItems:"start"}}><strong style={{fontSize:11,color:"#344054"}}>{row.dnoApplicationType}</strong><StatusPill state={row.hasApprovedDnoApplication?"done":row.hasDnoApplication?"partial":"empty"} label={row.dnoApplicationStatus} detail={row.hasDnoApplication?"Latest linked DNO application status":"No DNO application has been submitted"}/></div></td>
               </> : <>
                 {row.progress.cells.filter(c=>["survey","epvs","product","scaffold","confirmation"].includes(c.key)).map(cell=><td key={cell.key} style={{...td,padding:"8px 10px",verticalAlign:"middle"}}>{cell.key==="survey" ? <div style={{display:"grid",gap:5,width:"100%",minWidth:0}}>{cell.parts.map(part=><div key={part.label} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:5}}><span style={{fontSize:9,color:"#475569"}}>{part.label}</span><StatusPill state={part.complete?"done":part.partial?"partial":"empty"} label={part.count || (part.complete?"Complete":"Missing")}/></div>)}</div> : cell.key==="epvs" ? <div style={{display:"grid",gap:5,width:"100%",minWidth:0}}><StatusPill state={cell.state} label={row.epvs?.status || "Not Submitted"}/>{row.epvs && <><div style={{fontSize:9,color:"#475569"}}>Submitted: {dateTimeLabel(cell.submittedAt)}</div><div style={{fontSize:9,color:"#475569"}}>Last updated: {dateTimeLabel(cell.updatedAt)}</div><div style={{fontSize:9,color:"#64748b"}}>{cell.lastActivityType || "No recent activity detail"}</div></>}</div> : <StatusPill state={cell.state} label={cell.key==="product"?(cell.state==="done"?"Ordered":"Not Ordered"):cell.key==="scaffold"?"Not Tracked":(cell.state==="done"?"Complete":cell.state==="partial"?"Booked":"Not Booked")} detail={cell.detail}/>}</td>)}
                 <td style={td}><StatusPill state={row.hasDnoApplication?"done":"empty"} label={row.hasDnoApplication?"Application recorded":"Missing application"} detail={row.hasDnoApplication?"A DNO application record is linked to this deal":"No DNO application record is linked to this deal"}/></td>
