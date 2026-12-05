@@ -143,7 +143,7 @@ export default function DNOApplications({ onSelectDeal }) {
           && String(deal.mpan || "").trim().length > 0
           && !["customer cancelled","decline"].includes(stage)
       }))
-      setMissingMpanCount(solarDeals.filter(deal=>!String(deal.mpan||"").trim() && Number(deal.net_value||0)>0 && !["customer cancelled","decline"].includes(String(deal.pipedrive_stage||"").trim().toLowerCase())).length)
+      setMissingMpanCount(solarDeals.filter(deal=>!String(deal.mpan||"").trim() && Number(deal.net_value||0)>0 && !appliedDealIds.has(deal.id) && !["customer cancelled","decline"].includes(String(deal.pipedrive_stage||"").trim().toLowerCase())).length)
       setOpenPage(0); setCompletePage(0); setMissingPage(0)
     } catch (e) {
       setError(e.message || "Unable to load DNO applications.")
