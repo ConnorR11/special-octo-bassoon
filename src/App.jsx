@@ -312,6 +312,8 @@ function App() {
     pageContent = <DigitalTeam permissionLevel={effectivePermissionLevel} onOpenAppointment={handleAppointmentSelect}/>
   } else if (page === "dno-applications") {
     pageContent = <DNOApplications onSelectDeal={deal => handleDealSelect(deal, page)}/>
+  } else if (page === "napit-sign-off") {
+    pageContent = <NAPITSignOff onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "quotes-to-work") {
     pageContent = <SolarRework quotesOnly previewUser={previewUser} onSelectAppointment={handleAppointmentSelect}/>
   } else if (page === "epvs-applications") {
