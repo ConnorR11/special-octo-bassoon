@@ -183,7 +183,7 @@ export const downloadG98Form = async deal => {
   pdf.save(`G98-Form-B-${String(deal.contract_number || deal.customer_name || "Solar").replace(/[^a-z0-9-]/gi,"-")}.pdf`)
 }
 
-export default function MissingMPAN({ onSelectDeal }) {
+export default function MissingMPAN({ onSelectDeal, onCreateApplication }) {
   const [rows,setRows] = useState([])
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState("")
@@ -288,9 +288,9 @@ export default function MissingMPAN({ onSelectDeal }) {
         {saveMessage&&<div style={{padding:"8px 14px",fontSize:11,color:saveMessage.includes("Unable")?"#b42318":"#166534"}}>{saveMessage}</div>}
         <div style={{padding:"10px 14px",fontSize:11,color:"#64748b"}}>{loading?"Loading solar deals…":`Showing ${filtered.length.toLocaleString("en-GB")} deals missing an MPAN or DNO provider`}</div>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:1120}}>
-          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","DNO provider"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Sale date","Customer","Contract","Postcode","Stage","Salesperson","Import MPAN","DNO provider","Application"].map(h=><th key={h} style={{padding:"11px 12px",textAlign:"left",fontSize:10,color:"#64748b",textTransform:"uppercase",background:"#f8fafc",borderBottom:"1px solid #e8edf2",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
           <tbody>
-            {loading&&rows.length===0?<tr><td colSpan={8} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={8} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+            {loading&&rows.length===0?<tr><td colSpan={9} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>Loading…</td></tr>:visible.length===0?<tr><td colSpan={8} style={{padding:28,textAlign:"center",color:"#64748b",fontSize:12}}>No solar deals match this filter.</td></tr>:visible.map(d=><tr key={d.id} onClick={()=>onSelectDeal?.(d)} style={{cursor:onSelectDeal?"pointer":"default"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:12,fontWeight:700}}>{d.customer_name||"—"}</td>
               <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11}}>{d.contract_number||"—"}</td>
@@ -300,7 +300,7 @@ export default function MissingMPAN({ onSelectDeal }) {
               <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11}}>
                 <input aria-label={`Import MPAN for ${d.customer_name || d.contract_number}`} defaultValue={d.mpan || ""} key={`${d.id}-mpan-${d.mpan || ""}`} onBlur={e=>{if(e.target.value.trim().replace(/\s+/g,"") !== String(d.mpan || "")) saveMpan(d.id,e.target.value)}} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} placeholder="Enter import MPAN" disabled={(!!d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")) || !!saving[`${d.id}:mpan`]} title={d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID") ? `Locked — DNO identified: ${d.dno_provider}` : "Enter or correct import MPAN"} style={{width:150,boxSizing:"border-box",padding:"7px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,color:"#17212b",background:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"#f1f5f9":saving[`${d.id}:mpan`]?"#f1f5f9":"#fff",cursor:d.dno_provider && !String(d.dno_provider).startsWith("Unrecognised distributor ID")?"not-allowed":"text"}}/>
               </td>
-              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>
+              <td style={{padding:11,borderBottom:"1px solid #edf1f5",fontSize:11,minWidth:190}}>{d.dno_provider || "—"}</td>\n              <td onClick={e=>e.stopPropagation()} style={{padding:8,borderBottom:"1px solid #edf1f5",whiteSpace:"nowrap"}}><button type="button" onClick={()=>onCreateApplication?.(d)} style={{padding:"7px 9px",border:0,borderRadius:7,background:"#175cd3",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer"}}>Create application</button></td>
             </tr>)}
           </tbody>
         </table></div>
