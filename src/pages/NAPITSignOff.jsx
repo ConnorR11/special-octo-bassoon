@@ -110,14 +110,24 @@ export default function NAPITSignOff({onSelectDeal}) {
    </div>
    {error&&<div style={{padding:12,color:"#b42318",fontSize:12}}>{error}</div>}
    {loading?<div style={{padding:30,textAlign:"center",color:"#667085"}}>Loading sign-off records…</div>:filtered.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No deals in this tab.</div>:
-   <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}>
-    <thead><tr>{["Name","Contract number","Postcode","Start date","Completion date","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
-    <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
-     <td style={td}><strong>{r.customer_name||"Unnamed customer"}</strong></td>
-     <td style={td}>{r.signoff?.contract_number||r.contract_number||"—"}</td>
-     <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmt(r.installation_start_date)}</td><td style={td}>{fmt(r.installation_completion_date)}</td>
-     <td style={td}><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{r.signoff&&<button onClick={e=>openSignoff(r,e)} style={{padding:"6px 9px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}>Edit latest</button>}<button onClick={e=>openSignoff(r,e,true)} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}><Plus size={13}/>New sign off</button></div></td>
-    </tr>)}</tbody>
+   <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:tab==="without"?760:1200}}>
+    {tab==="without"?<>
+     <thead><tr>{["Name","Contract number","Postcode","Start date","Completion date","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
+     <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
+      <td style={td}><strong>{r.customer_name||"Unnamed customer"}</strong></td>
+      <td style={td}>{r.contract_number||"—"}</td>
+      <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmt(r.installation_start_date)}</td><td style={td}>{fmt(r.installation_completion_date)}</td>
+      <td style={td}><button onClick={e=>openSignoff(r,e,true)} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}><Plus size={13}/>New sign off</button></td>
+     </tr>)}</tbody>
+    </>:<>
+     <thead><tr>{["Customer / Contract","Postcode","Installation start","Salesperson","Signed Off By","Technical note","Traffic light","Sign Off Date","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
+     <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
+      <td style={td}><strong>{r.customer_name||"Unnamed customer"}</strong><div style={{fontSize:10,color:"#667085",marginTop:3}}>{r.signoff?.contract_number||r.contract_number||"No contract number"}</div></td>
+      <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmt(r.installation_start_date)}</td><td style={td}>{r.salesperson_name||r.salesperson||"—"}</td><td style={td}>{r.signoff?.signed_off_by||"—"}</td>
+      <td style={{...td,maxWidth:360,whiteSpace:"normal"}}>{r.signoff?.note||"—"}</td><td style={td}>{pill(r.signoff?.traffic_light)}</td><td style={td}>{fmt(r.signoff?.sign_off_date)}</td>
+      <td style={td}><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{r.signoff&&<button onClick={e=>openSignoff(r,e)} style={{padding:"6px 9px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}>Edit latest</button>}<button onClick={e=>openSignoff(r,e,true)} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}><Plus size={13}/>New sign off</button></div></td>
+     </tr>)}</tbody>
+    </>}
    </table></div>}
   </div>
   <div style={{fontSize:10,color:"#98a2b3",display:"flex",alignItems:"center",gap:6}}><ClipboardCheck size={13}/> Select a deal to open its CRM record.</div>
