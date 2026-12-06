@@ -27,7 +27,7 @@ export default function NAPITSignOff({onSelectDeal}) {
   setLoading(true);setError("")
   try {
    const deals=[];let from=0
-   while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,installation_completion_date,product,salesperson_name,salesperson,pipedrive_stage").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
+   while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,installation_completion_date,installation_electrics_team,installation_roof_team,product,salesperson_name,salesperson,pipedrive_stage").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
    const ids=deals.map(d=>d.id)
    const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at,updated_at").in("deal_id",ids.slice(i,i+500)).order("sign_off_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false,nullsFirst:false});if(error)throw error;signoffs.push(...(data||[]))}
    const allChartRows=[];let chartFrom=0
@@ -70,6 +70,7 @@ export default function NAPITSignOff({onSelectDeal}) {
   return Boolean(r.signoff)&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
  const fmt=v=>v?new Date(v).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}):"—"
+ const fmtDate=v=>v?new Date(v).toLocaleDateString("en-GB"):"—"
  const openSignoff=(r,e,createNew=false)=>{e?.stopPropagation();const selected=createNew?null:r.signoff;setEditing({...r,signoff:selected});setForm({contract_number:selected?.contract_number||r.contract_number||"",signed_off_by:selected?.signed_off_by||"",note:selected?.note||"",traffic_light:selected?.traffic_light||"",sign_off_date:toDateTimeInput(selected?.sign_off_date)});setFormError("")}
  const saveSignoff=async()=>{if(!editing)return;setSaving(true);setFormError("");try{const payload={deal_id:editing.id,contract_number:form.contract_number.trim()||null,signed_off_by:form.signed_off_by.trim()||null,note:form.note.trim(),traffic_light:form.traffic_light||null,sign_off_date:form.sign_off_date?new Date(form.sign_off_date).toISOString():null,updated_at:new Date().toISOString()};const result=editing.signoff?await supabase.from("napit_signoffs").update(payload).eq("id",editing.signoff.id):await supabase.from("napit_signoffs").insert(payload);if(result.error)throw result.error;setEditing(null);await load()}catch(e){setFormError(e?.message||"Unable to save sign-off.")}finally{setSaving(false)}}
  const pill=(value)=>{const key=String(value||"").toLowerCase();const colors={green:["#dcfce7","#16803c"],amber:["#ffedd5","#c56a12"],red:["#fee2e2","#dc2626"]};const [bg,color]=colors[key]||["#f2f4f7","#667085"];return <span style={{background:bg,color,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:750}}>{value||"Not set"}</span>}
@@ -113,11 +114,11 @@ export default function NAPITSignOff({onSelectDeal}) {
    {loading?<div style={{padding:30,textAlign:"center",color:"#667085"}}>Loading sign-off records…</div>:filtered.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No deals in this tab.</div>:
    <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:tab==="without"?760:1200}}>
     {tab==="without"?<>
-     <thead><tr>{["Name","Contract number","Postcode","Start date","Completion date","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
+     <thead><tr>{["Name","Contract number","Postcode","Start date","Completion date","Electrical team","Roofing team","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
      <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
       <td style={td}><strong>{r.customer_name||"Unnamed customer"}</strong></td>
       <td style={td}>{r.contract_number||"—"}</td>
-      <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmt(r.installation_start_date)}</td><td style={td}>{fmt(r.installation_completion_date)}</td>
+      <td style={td}>{r.postcode||"—"}</td><td style={td}>{fmtDate(r.installation_start_date)}</td><td style={td}>{fmtDate(r.installation_completion_date)}</td><td style={td}>{r.installation_electrics_team||"—"}</td><td style={td}>{r.installation_roof_team||"—"}</td>
       <td style={td}><button onClick={e=>openSignoff(r,e,true)} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}><Plus size={13}/>New sign off</button></td>
      </tr>)}</tbody>
     </>:<>
