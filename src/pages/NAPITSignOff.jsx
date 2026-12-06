@@ -50,8 +50,8 @@ export default function NAPITSignOff({onSelectDeal}) {
  const isSoldIn2026=r=>{const value=r.sale_date;if(!value)return false;const date=new Date(value);return !Number.isNaN(date.getTime())&&date>=new Date("2026-01-01T00:00:00")}
  const counts=useMemo(()=>({
   without:rows.filter(r=>!r.signoff&&isSoldIn2026(r)).length,
-  incomplete:rows.filter(r=>r.signoff&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))).length,
-  complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
+  incomplete:rows.filter(r=>r.signoff&&["red",""].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
+  complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
   unmatched:unmatched.length
  }),[rows,unmatched])
  const monthlyTraffic=useMemo(()=>{
