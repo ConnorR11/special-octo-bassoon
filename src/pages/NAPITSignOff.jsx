@@ -14,6 +14,11 @@ const tabs=[
 ]
 export default function NAPITSignOff({onSelectDeal}) {
  const [rows,setRows]=useState([])
+ const [unmatched,setUnmatched]=useState([])
+ const [matching,setMatching]=useState(null)
+ const [dealSearch,setDealSearch]=useState("")
+ const [matchSaving,setMatchSaving]=useState(false)
+ const [matchError,setMatchError]=useState("")
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState("")
  const [tab,setTab]=useState("without")
@@ -29,17 +34,21 @@ export default function NAPITSignOff({onSelectDeal}) {
    while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,product,salesperson_name,salesperson").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
    const ids=deals.map(d=>d.id)
    const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
+   const {data:unmatchedRows,error:unmatchedError}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at").is("deal_id",null).order("sign_off_date",{ascending:false})
+   if(unmatchedError)throw unmatchedError
    const byDeal=new Map(signoffs.map(s=>[String(s.deal_id),s]))
    setRows(deals.map(d=>({...d,signoff:byDeal.get(String(d.id))||null})))
-  } catch(e){setError(e?.message||"Unable to load NAPIT sign-offs.");setRows([])}
+   setUnmatched(unmatchedRows||[])
+  } catch(e){setError(e?.message||"Unable to load NAPIT sign-offs.");setRows([]);setUnmatched([])}
   finally{setLoading(false)}
  },[])
  useEffect(()=>{load()},[load])
  const counts=useMemo(()=>({
   without:rows.filter(r=>!r.signoff).length,
   incomplete:rows.filter(r=>r.signoff&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))).length,
-  complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length
- }),[rows])
+  complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
+  unmatched:unmatched.length
+ }),[rows,unmatched])
  const filtered=useMemo(()=>rows.filter(r=>{
   const q=search.trim().toLowerCase()
   const match=!q||[r.customer_name,r.contract_number,r.postcode,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q))
@@ -48,8 +57,11 @@ export default function NAPITSignOff({onSelectDeal}) {
   if(tab==="incomplete")return Boolean(r.signoff)&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))
   return Boolean(r.signoff)&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
+ const filteredUnmatched=useMemo(()=>unmatched.filter(s=>{const q=search.trim().toLowerCase();return !q||[s.contract_number,s.signed_off_by,s.note].some(v=>String(v||"").toLowerCase().includes(q))}),[unmatched,search])
+ const availableDeals=useMemo(()=>rows.filter(d=>!d.signoff).filter(d=>{const q=dealSearch.trim().toLowerCase();return !q||[d.customer_name,d.contract_number,d.postcode,d.salesperson_name,d.salesperson].some(v=>String(v||"").toLowerCase().includes(q))}),[rows,dealSearch])
  const fmt=v=>v?new Date(v).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}):"—"
  const openSignoff=(r,e)=>{e?.stopPropagation();setEditing(r);setForm({contract_number:r.signoff?.contract_number||r.contract_number||"",signed_off_by:r.signoff?.signed_off_by||"",note:r.signoff?.note||"",traffic_light:r.signoff?.traffic_light||"",sign_off_date:toDateTimeInput(r.signoff?.sign_off_date)});setFormError("")}
+ const linkUnmatched=async(deal)=>{if(!matching||!deal)return;setMatchSaving(true);setMatchError("");try{const {data:existing,error:checkError}=await supabase.from("napit_signoffs").select("id").eq("deal_id",deal.id).maybeSingle();if(checkError)throw checkError;if(existing)throw new Error("This deal already has a linked sign-off. The unmatched note has been left untouched.");const {error}=await supabase.from("napit_signoffs").update({deal_id:deal.id,updated_at:new Date().toISOString()}).eq("id",matching.id).is("deal_id",null);if(error)throw error;setMatching(null);setDealSearch("");await load()}catch(e){setMatchError(e?.message||"Unable to link this note.")}finally{setMatchSaving(false)}}
  const saveSignoff=async()=>{if(!editing)return;setSaving(true);setFormError("");try{const payload={deal_id:editing.id,contract_number:form.contract_number.trim()||null,signed_off_by:form.signed_off_by.trim()||null,note:form.note.trim(),traffic_light:form.traffic_light||null,sign_off_date:form.sign_off_date?new Date(form.sign_off_date).toISOString():null,updated_at:new Date().toISOString()};const {error}=await supabase.from("napit_signoffs").upsert(payload,{onConflict:"deal_id"});if(error)throw error;setEditing(null);await load()}catch(e){setFormError(e?.message||"Unable to save sign-off.")}finally{setSaving(false)}}
  const pill=(value)=>{const key=String(value||"").toLowerCase();const colors={green:["#dcfce7","#16803c"],amber:["#ffedd5","#c56a12"],red:["#fee2e2","#dc2626"]};const [bg,color]=colors[key]||["#f2f4f7","#667085"];return <span style={{background:bg,color,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:750}}>{value||"Not set"}</span>}
  return <section style={{display:"grid",gap:14}}>
@@ -57,18 +69,18 @@ export default function NAPITSignOff({onSelectDeal}) {
    <div><h1 style={{margin:0,fontSize:22,fontWeight:800,color:"#172b4d"}}>NAPIT Sign Off</h1><p style={{margin:"5px 0 0",fontSize:12,color:"#667085"}}>Technical sign-off records for solar installations</p></div>
    <button onClick={load} disabled={loading} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontWeight:700,color:"#344054",cursor:"pointer"}}><RefreshCw size={15}/>{loading?"Refreshing…":"Refresh"}</button>
   </div>
-  <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:10}}>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:10}}>
    {tabs.map(t=><button key={t.key} onClick={()=>setTab(t.key)} style={{...panel,padding:"13px 14px",textAlign:"left",cursor:"pointer",border:tab===t.key?"2px solid "+t.tone:"1px solid #e1e7ee",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
     <span style={{fontSize:12,fontWeight:750,color:tab===t.key?"#172b4d":"#475467"}}>{t.label}</span><span style={{background:t.bg,color:t.tone,borderRadius:20,padding:"5px 11px",fontSize:13,fontWeight:850,minWidth:34,textAlign:"center"}}>{counts[t.key]}</span>
    </button>)}
   </div>
   <div style={{...panel,overflow:"hidden"}}>
    <div style={{padding:13,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-    <strong style={{fontSize:13,color:"#344054"}}>{tabs.find(t=>t.key===tab)?.label} ({filtered.length})</strong>
+    <strong style={{fontSize:13,color:"#344054"}}>{tab==="unmatched"?"Unmatched Notes":tabs.find(t=>t.key===tab)?.label} ({tab==="unmatched"?filteredUnmatched.length:filtered.length})</strong>
     <div style={{position:"relative",minWidth:230}}><Search size={15} style={{position:"absolute",left:10,top:10,color:"#98a2b3"}}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" style={{width:"100%",boxSizing:"border-box",padding:"8px 10px 8px 32px",border:"1px solid #d0d5dd",borderRadius:8,fontSize:12}}/></div>
    </div>
    {error&&<div style={{padding:12,color:"#b42318",fontSize:12}}>{error}</div>}
-   {loading?<div style={{padding:30,textAlign:"center",color:"#667085"}}>Loading sign-off records…</div>:filtered.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No deals in this tab.</div>:
+   {loading?<div style={{padding:30,textAlign:"center",color:"#667085"}}>Loading sign-off records…</div>:tab==="unmatched"?(filteredUnmatched.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No unmatched notes.</div>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}><thead><tr>{["Contract number","Signed off by","Sign-off date","Technical note","Traffic light","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead><tbody>{filteredUnmatched.map(s=><tr key={s.id}><td style={td}><strong>{s.contract_number||"No contract number"}</strong></td><td style={td}>{s.signed_off_by||"—"}</td><td style={td}>{fmt(s.sign_off_date)}</td><td style={{...td,maxWidth:420,whiteSpace:"normal"}}>{s.note||"—"}</td><td style={td}>{pill(s.traffic_light)}</td><td style={td}><button onClick={()=>{setMatching(s);setDealSearch("");setMatchError("")}} style={{padding:"6px 10px",border:"1px solid #bfd3ee",borderRadius:7,background:"#eff6ff",color:"#174ea6",fontSize:11,fontWeight:750,cursor:"pointer"}}>Match to deal</button></td></tr>)}</tbody></table></div>):filtered.length===0?<div style={{padding:30,textAlign:"center",color:"#667085"}}>No deals in this tab.</div>:
    <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}>
     <thead><tr>{["Customer / Contract","Postcode","Installation start","Salesperson","Signed Off By","Technical note","Traffic light","Sign Off Date","Action"].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead>
     <tbody>{filtered.map(r=><tr key={r.id} onClick={()=>onSelectDeal?.(r)} style={{cursor:"pointer"}}>
@@ -79,7 +91,7 @@ export default function NAPITSignOff({onSelectDeal}) {
    </table></div>}
   </div>
   <div style={{fontSize:10,color:"#98a2b3",display:"flex",alignItems:"center",gap:6}}><ClipboardCheck size={13}/> Select a deal to open its CRM record.</div>
-  {editing&&<div onClick={()=>!saving&&setEditing(null)} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(15,23,42,.48)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+  {matching&&<div onClick={()=>!matchSaving&&setMatching(null)} style={{position:"fixed",inset:0,zIndex:1001,background:"rgba(15,23,42,.48)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:14,padding:20,width:"min(650px,100%)",maxHeight:"85vh",overflow:"auto",boxShadow:"0 20px 60px rgba(0,0,0,.22)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}><h2 style={{margin:0,fontSize:18,color:"#172b4d"}}>Match unmatched note</h2><button onClick={()=>setMatching(null)} disabled={matchSaving} style={{border:0,background:"transparent",cursor:"pointer"}}><X size={19}/></button></div><div style={{fontSize:12,color:"#667085",marginBottom:12}}>Contract: <strong>{matching.contract_number||"Not supplied"}</strong> · Signed off by: {matching.signed_off_by||"—"} · {fmt(matching.sign_off_date)}</div><div style={{padding:12,background:"#f8fafc",borderRadius:8,fontSize:12,whiteSpace:"pre-wrap",marginBottom:14}}>{matching.note||"No technical note"}</div><label style={{display:"block",fontSize:12,fontWeight:700,color:"#344054",marginBottom:6}}>Find the correct deal</label><input value={dealSearch} onChange={e=>setDealSearch(e.target.value)} placeholder="Search customer, contract number or postcode" style={{width:"100%",boxSizing:"border-box",padding:10,border:"1px solid #d0d5dd",borderRadius:8,marginBottom:10}}/><div style={{maxHeight:300,overflowY:"auto",border:"1px solid #e1e7ee",borderRadius:8}}>{availableDeals.length===0?<div style={{padding:15,fontSize:12,color:"#667085"}}>No available deals found. Deals that already have a linked sign-off are hidden.</div>:availableDeals.slice(0,100).map(d=><div key={d.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:10,borderBottom:"1px solid #edf1f5"}}><div style={{minWidth:0}}><strong style={{fontSize:12}}>{d.customer_name||"Unnamed customer"}</strong><div style={{fontSize:11,color:"#667085",marginTop:3}}>{d.contract_number||"No contract"} · {d.postcode||"No postcode"} · {d.salesperson_name||d.salesperson||"No salesperson"}</div></div><button onClick={()=>linkUnmatched(d)} disabled={matchSaving} style={{flexShrink:0,padding:"7px 10px",border:0,borderRadius:7,background:"#174ea6",color:"#fff",fontSize:11,fontWeight:750,cursor:"pointer"}}>{matchSaving?"Linking…":"Select deal"}</button></div>)}</div>{availableDeals.length>100&&<div style={{fontSize:10,color:"#667085",marginTop:6}}>Showing first 100 results. Refine your search to find the deal.</div>}{matchError&&<div style={{color:"#b42318",fontSize:12,marginTop:10}}>{matchError}</div>}<div style={{display:"flex",justifyContent:"flex-end",marginTop:14}}><button onClick={()=>setMatching(null)} disabled={matchSaving} style={{padding:"8px 12px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff"}}>Cancel</button></div></div></div>}\n  {editing&&<div onClick={()=>!saving&&setEditing(null)} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(15,23,42,.48)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
    <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:14,padding:20,width:"min(520px,100%)",boxShadow:"0 20px 60px rgba(0,0,0,.22)"}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}><h2 style={{margin:0,fontSize:18,color:"#172b4d"}}>{editing.signoff?"Complete NAPIT sign off":"Create NAPIT sign off"}</h2><button onClick={()=>setEditing(null)} disabled={saving} style={{border:0,background:"transparent",cursor:"pointer",color:"#667085"}}><X size={19}/></button></div>
     <div style={{fontSize:12,color:"#667085",marginBottom:16}}>{editing.customer_name||"Unnamed customer"} · {editing.contract_number||"No contract number"}</div>
