@@ -407,6 +407,86 @@ async function runInstallationDateBackfill(config, { limit, offset, dryRun }) {
   }
 }
 
+
+async function resolveInstallationCompletionFieldKey(token) {
+  const response = await fetchPipedriveWithRateLimitRetry(`https://api.pipedrive.com/api/v2/dealFields?limit=500&api_token=${encodeURIComponent(token)}`, { headers: { Accept: "application/json" } })
+  const json = await responseJson(response)
+  if (!response.ok || !json?.success || !Array.isArray(json.data)) throw new Error(`Pipedrive deal fields lookup failed (HTTP ${response.status})`)
+  const normalise = value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "")
+  const field = json.data.find(item => normalise(item.name || item.field_name || item.label) === "installationcompletiondate")
+  const key = String(field?.field_code || field?.key || "").trim()
+  if (!key) throw new Error("Could not find the Pipedrive deal field named Installation: Completion Date.")
+  return key
+}
+async function getDealsMissingCompletionDate(config, limit, offset) {
+  const url = new URL(`${config.supabaseUrl}/rest/v1/deals`)
+  url.searchParams.set("select", "id,pipedrive_deal_id,contract_number,customer_name,sale_date,installation_completion_date")
+  url.searchParams.set("pipedrive_deal_id", "not.is.null")
+  url.searchParams.set("installation_completion_date", "is.null")
+  url.searchParams.set("sale_date", "gte.2026-01-01")
+  url.searchParams.set("product", "ilike.*solar*")
+  url.searchParams.set("pipedrive_stage", "not.in.(Customer Cancelled,Decline)")
+  url.searchParams.set("order", "sale_date.asc.nullslast,id.asc")
+  url.searchParams.set("limit", String(limit))
+  url.searchParams.set("offset", String(offset))
+  const response = await fetch(url, { headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, Accept: "application/json", Prefer: "count=exact" } })
+  const rows = await responseJson(response)
+  if (!response.ok || !Array.isArray(rows)) throw new Error(`Supabase completion-date lookup failed (HTTP ${response.status})`)
+  const totalMatch = String(response.headers.get("content-range") || "").match(/\\/(\\d+)$/)
+  return { rows, total: totalMatch ? Number(totalMatch[1]) : null }
+}
+async function fetchPipedriveCompletionDate(token, dealId, fieldKey) {
+  const url = new URL(`https://api.pipedrive.com/api/v2/deals/${encodeURIComponent(dealId)}`)
+  url.searchParams.set("api_token", token)
+  url.searchParams.set("custom_fields", fieldKey)
+  const response = await fetchPipedriveWithRateLimitRetry(url.toString(), { headers: { Accept: "application/json" } })
+  const json = await responseJson(response)
+  if (!response.ok || !json?.success || !json?.data) return { error: `Pipedrive deal lookup failed (HTTP ${response.status})` }
+  const deal = json.data
+  const custom = deal.custom_fields && typeof deal.custom_fields === "object" ? deal.custom_fields : deal
+  const date = normalisePipedriveDate(custom[fieldKey] ?? deal[fieldKey])
+  return date ? { date } : { error: "No Installation: Completion Date recorded in Pipedrive" }
+}
+async function updateCompletionDateIfStillMissing(config, row, date) {
+  const url = new URL(`${config.supabaseUrl}/rest/v1/deals`)
+  url.searchParams.set("id", `eq.${row.id}`)
+  url.searchParams.set("pipedrive_deal_id", `eq.${row.pipedrive_deal_id}`)
+  url.searchParams.set("installation_completion_date", "is.null")
+  const response = await fetch(url, { method: "PATCH", headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ installation_completion_date: date, updated_at: new Date().toISOString() }) })
+  const updated = await responseJson(response)
+  if (!response.ok || !Array.isArray(updated)) return { success: false, error: `Supabase completion-date update failed (HTTP ${response.status})` }
+  return { success: updated.length === 1, skipped: updated.length === 0 }
+}
+async function runCompletionDateBackfill(config, { limit, offset, dryRun }) {
+  const { rows, total } = await getDealsMissingCompletionDate(config, limit, offset)
+  if (!rows.length) return { job: "backfill-installation-completion-dates-2026", dryRun, requested: 0, updated: 0, previewed: 0, skipped: 0, failed: 0, totalMissing: total, nextOffset: null, results: [] }
+  const fieldKey = await resolveInstallationCompletionFieldKey(config.pipedriveToken)
+  const results = new Array(rows.length)
+  let cursor = 0
+  const worker = async () => {
+    while (true) {
+      const index = cursor++
+      if (index >= rows.length) return
+      const row = rows[index], dealId = String(row.pipedrive_deal_id)
+      try {
+        const found = await fetchPipedriveCompletionDate(config.pipedriveToken, dealId, fieldKey)
+        if (!found.date) {
+          results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: found.error?.startsWith("No Installation:") ? "skipped" : "failed", error: found.error }
+        } else if (dryRun) {
+          results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: "preview", changedFields: ["installation_completion_date"], completionDate: found.date }
+        } else {
+          const update = await updateCompletionDateIfStillMissing(config, row, found.date)
+          results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: update.success ? "updated" : update.skipped ? "skipped" : "failed", changedFields: ["installation_completion_date"], completionDate: found.date, ...(update.error ? { error: update.error } : {}) }
+        }
+      } catch (error) {
+        results[index] = { dealId, contractNumber: row.contract_number, customerName: row.customer_name, status: "failed", error: error instanceof Error ? error.message : "Unexpected error processing this deal" }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, rows.length) }, () => worker()))
+  return { job: "backfill-installation-completion-dates-2026", dryRun, requested: rows.length, updated: results.filter(x => x.status === "updated").length, previewed: results.filter(x => x.status === "preview").length, skipped: results.filter(x => x.status === "skipped").length, failed: results.filter(x => x.status === "failed").length, totalMissing: total, nextOffset: rows.length === limit && (total === null || total > 0) ? 0 : null, results }
+}
+
 async function resolveCostingFieldKeys(token) {
   const response = await fetchPipedriveWithRateLimitRetry(`https://api.pipedrive.com/api/v2/dealFields?limit=500&api_token=${encodeURIComponent(token)}`, { headers: { Accept: "application/json" } })
   const json = await responseJson(response)
@@ -537,6 +617,7 @@ async function runCostingBackfill(config, { limit, offset, dryRun }) {
 const JOBS = {
   "backfill-pipedrive-stages": runBackfill,
   "backfill-installation-start-dates": runInstallationDateBackfill,
+  "backfill-installation-completion-dates-2026": runCompletionDateBackfill,
   "backfill-pipedrive-costings": runCostingBackfill,
 }
 
