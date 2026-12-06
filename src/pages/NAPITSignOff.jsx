@@ -47,8 +47,9 @@ export default function NAPITSignOff({onSelectDeal}) {
   finally{setLoading(false)}
  },[])
  useEffect(()=>{load()},[load])
+ const isSoldIn2026=r=>{const value=r.sale_date;if(!value)return false;const date=new Date(value);return !Number.isNaN(date.getTime())&&date>=new Date("2026-01-01T00:00:00")&&date<new Date("2027-01-01T00:00:00")}
  const counts=useMemo(()=>({
-  without:rows.filter(r=>!r.signoff).length,
+  without:rows.filter(r=>!r.signoff&&isSoldIn2026(r)).length,
   incomplete:rows.filter(r=>r.signoff&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))).length,
   complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
   unmatched:unmatched.length
@@ -72,7 +73,7 @@ export default function NAPITSignOff({onSelectDeal}) {
   const q=search.trim().toLowerCase()
   const match=!q||[r.customer_name,r.contract_number,r.postcode,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q))
   if(!match)return false
-  if(tab==="without")return !r.signoff
+  if(tab==="without")return !r.signoff&&isSoldIn2026(r)
   if(tab==="incomplete")return Boolean(r.signoff)&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))
   return Boolean(r.signoff)&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
