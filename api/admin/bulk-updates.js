@@ -432,7 +432,7 @@ async function getDealsMissingCompletionDate(config, limit, offset) {
   const response = await fetch(url, { headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, Accept: "application/json", Prefer: "count=exact" } })
   const rows = await responseJson(response)
   if (!response.ok || !Array.isArray(rows)) throw new Error(`Supabase completion-date lookup failed (HTTP ${response.status})`)
-  const totalMatch = String(response.headers.get("content-range") || "").match(/\\/(\\d+)$/)
+  const totalMatch = String(response.headers.get("content-range") || "").match(/\/(\d+)$/)
   return { rows, total: totalMatch ? Number(totalMatch[1]) : null }
 }
 async function fetchPipedriveCompletionDate(token, dealId, fieldKey) {
