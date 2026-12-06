@@ -40,8 +40,9 @@ export default function NAPITSignOff({onSelectDeal}) {
  },[])
  useEffect(()=>{load()},[load])
  const isSoldIn2026=r=>{const value=r.sale_date;if(!value)return false;const date=new Date(value);return !Number.isNaN(date.getTime())&&date>=new Date("2026-01-01T00:00:00")}
+ const isInstallationStartInPast=r=>{if(!r.installation_start_date)return false;const start=new Date(r.installation_start_date);if(Number.isNaN(start.getTime()))return false;const today=new Date();today.setHours(0,0,0,0);start.setHours(0,0,0,0);return start<today}
  const counts=useMemo(()=>({
-  without:rows.filter(r=>!r.signoff&&isSoldIn2026(r)&&!["customer cancelled","decline"].includes(String(r.pipedrive_stage||"").trim().toLowerCase())).length,
+  without:rows.filter(r=>!r.signoff&&isSoldIn2026(r)&&isInstallationStartInPast(r)&&!["customer cancelled","decline"].includes(String(r.pipedrive_stage||"").trim().toLowerCase())).length,
   incomplete:rows.filter(r=>r.signoff&&["red",""].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
   complete:rows.filter(r=>r.signoff&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
  }),[rows])
@@ -64,7 +65,7 @@ export default function NAPITSignOff({onSelectDeal}) {
   const q=search.trim().toLowerCase()
   const match=!q||[r.customer_name,r.contract_number,r.postcode,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q))
   if(!match)return false
-  if(tab==="without")return !r.signoff&&isSoldIn2026(r)&&!["customer cancelled","decline"].includes(String(r.pipedrive_stage||"").trim().toLowerCase())
+  if(tab==="without")return !r.signoff&&isSoldIn2026(r)&&isInstallationStartInPast(r)&&!["customer cancelled","decline"].includes(String(r.pipedrive_stage||"").trim().toLowerCase())
   if(tab==="incomplete")return Boolean(r.signoff)&&["red",""].includes(String(r.signoff.traffic_light||"").toLowerCase())
   return Boolean(r.signoff)&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
