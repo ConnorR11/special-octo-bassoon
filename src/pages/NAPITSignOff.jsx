@@ -73,6 +73,7 @@ export default function NAPITSignOff({onSelectDeal}) {
    {tabs.map(t=><button key={t.key} onClick={()=>setTab(t.key)} style={{...panel,padding:"13px 14px",textAlign:"left",cursor:"pointer",border:tab===t.key?"2px solid "+t.tone:"1px solid #e1e7ee",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
     <span style={{fontSize:12,fontWeight:750,color:tab===t.key?"#172b4d":"#475467"}}>{t.label}</span><span style={{background:t.bg,color:t.tone,borderRadius:20,padding:"5px 11px",fontSize:13,fontWeight:850,minWidth:34,textAlign:"center"}}>{counts[t.key]}</span>
    </button>)}
+   <button onClick={()=>setTab("unmatched")} style={{...panel,padding:"13px 14px",textAlign:"left",cursor:"pointer",border:tab==="unmatched"?"2px solid #475467":"1px solid #e1e7ee",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><span style={{fontSize:12,fontWeight:750,color:tab==="unmatched"?"#172b4d":"#475467"}}>Unmatched Notes</span><span style={{background:"#e4e7ec",color:"#344054",borderRadius:20,padding:"5px 11px",fontSize:13,fontWeight:850,minWidth:34,textAlign:"center"}}>{counts.unmatched}</span></button>
   </div>
   <div style={{...panel,overflow:"hidden"}}>
    <div style={{padding:13,borderBottom:"1px solid #e8edf2",display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
