@@ -20,11 +20,7 @@ export default function SolarComplianceKanban({onSelectDeal}) {
   try {
    const allDeals=[];let from=0
    while(true){
-    const {data,error}=await supabase.from("deals")
-     .select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,salesperson_name,salesperson,product,pipedrive_stage,balance_outstanding")
-     .ilike("product","%solar%").gte("sale_date","2026-01-01")
-     .not("contract_number","is",null)
-     .order("sale_date",{ascending:false}).range(from,from+999)
+    const {data,error}=await supabase.rpc("list_solar_compliance_kanban_deals",{p_offset:from,p_limit:1000})
     if(error)throw error
     allDeals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000
    }
