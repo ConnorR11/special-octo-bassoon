@@ -67,6 +67,7 @@ export default function DNOApplications({ onSelectDeal }) {
         supabase.from("deals")
           .select("id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value,installation_completion_date,installation_start_date,current_epvs_calculation")
           .ilike("product","%solar%")
+          .gte("sale_date","2025-01-01")
           .order("sale_date",{ascending:false})
           .limit(5000),
         supabase.from("profiles").select("id,full_name,display_name").eq("active",true).order("full_name")
