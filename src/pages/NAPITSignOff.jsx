@@ -74,8 +74,8 @@ export default function NAPITSignOff({onSelectDeal}) {
   const match=!q||[r.customer_name,r.contract_number,r.postcode,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q))
   if(!match)return false
   if(tab==="without")return !r.signoff&&isSoldIn2026(r)
-  if(tab==="incomplete")return Boolean(r.signoff)&&(!String(r.signoff.note||"").trim()||!["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase()))
-  return Boolean(r.signoff)&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())
+  if(tab==="incomplete")return Boolean(r.signoff)&&["red",""].includes(String(r.signoff.traffic_light||"").toLowerCase())
+  return Boolean(r.signoff)&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
  const filteredUnmatched=useMemo(()=>unmatched.filter(s=>{const q=search.trim().toLowerCase();return !q||[s.contract_number,s.signed_off_by,s.note].some(v=>String(v||"").toLowerCase().includes(q))}),[unmatched,search])
  const availableDeals=useMemo(()=>rows.filter(d=>!d.signoff).filter(d=>{const q=dealSearch.trim().toLowerCase();return !q||[d.customer_name,d.contract_number,d.postcode,d.salesperson_name,d.salesperson].some(v=>String(v||"").toLowerCase().includes(q))}),[rows,dealSearch])
