@@ -32,7 +32,7 @@ export default function NAPITSignOff({onSelectDeal}) {
   setLoading(true);setError("")
   try {
    const deals=[];let from=0
-   while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,product,salesperson_name,salesperson").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
+   while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,product,salesperson_name,salesperson,pipedrive_stage").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
    const ids=deals.map(d=>d.id)
    const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at,updated_at").in("deal_id",ids.slice(i,i+500)).order("sign_off_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false,nullsFirst:false});if(error)throw error;signoffs.push(...(data||[]))}
    const {data:unmatchedRows,error:unmatchedError}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at").is("deal_id",null).order("sign_off_date",{ascending:false})
@@ -49,7 +49,7 @@ export default function NAPITSignOff({onSelectDeal}) {
  useEffect(()=>{load()},[load])
  const isSoldIn2026=r=>{const value=r.sale_date;if(!value)return false;const date=new Date(value);return !Number.isNaN(date.getTime())&&date>=new Date("2026-01-01T00:00:00")}
  const counts=useMemo(()=>({
-  without:rows.filter(r=>!r.signoff&&isSoldIn2026(r)).length,
+  without:rows.filter(r=>!r.signoff&&isSoldIn2026(r)&&!["customer cancelled","decline"].includes(String(r.pipedrive_stage||"").trim().toLowerCase())).length,
   incomplete:rows.filter(r=>r.signoff&&["red",""].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
   complete:rows.filter(r=>r.signoff&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
   unmatched:unmatched.length
@@ -73,7 +73,7 @@ export default function NAPITSignOff({onSelectDeal}) {
   const q=search.trim().toLowerCase()
   const match=!q||[r.customer_name,r.contract_number,r.postcode,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q))
   if(!match)return false
-  if(tab==="without")return !r.signoff&&isSoldIn2026(r)
+  if(tab==="without")return !r.signoff&&isSoldIn2026(r)&&!["customer cancelled","decline"].includes(String(r.pipedrive_stage||"").trim().toLowerCase())
   if(tab==="incomplete")return Boolean(r.signoff)&&["red",""].includes(String(r.signoff.traffic_light||"").toLowerCase())
   return Boolean(r.signoff)&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())
  }),[rows,tab,search])
