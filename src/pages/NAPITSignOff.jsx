@@ -34,12 +34,12 @@ export default function NAPITSignOff({onSelectDeal}) {
    const deals=[];let from=0
    while(true){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,sale_date,installation_start_date,product,salesperson_name,salesperson").ilike("product","%solar%").order("installation_start_date",{ascending:true,nullsFirst:false}).range(from,from+999);if(error)throw error;deals.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
    const ids=deals.map(d=>d.id)
-   const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
+   const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at,updated_at").in("deal_id",ids.slice(i,i+500)).order("sign_off_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false,nullsFirst:false});if(error)throw error;signoffs.push(...(data||[]))}
    const {data:unmatchedRows,error:unmatchedError}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at").is("deal_id",null).order("sign_off_date",{ascending:false})
    if(unmatchedError)throw unmatchedError
    const allChartRows=[];let chartFrom=0
    while(true){const {data,error}=await supabase.from("napit_signoffs").select("traffic_light,sign_off_date").not("sign_off_date","is",null).order("sign_off_date",{ascending:true}).range(chartFrom,chartFrom+999);if(error)throw error;allChartRows.push(...(data||[]));if(!data||data.length<1000)break;chartFrom+=1000}
-   const byDeal=new Map(signoffs.map(s=>[String(s.deal_id),s]))
+   const byDeal=new Map();signoffs.forEach(s=>{const key=String(s.deal_id);if(!byDeal.has(key))byDeal.set(key,s)})
    setRows(deals.map(d=>({...d,signoff:byDeal.get(String(d.id))||null})))
    setUnmatched(unmatchedRows||[])
    setChartSignoffs(allChartRows)
@@ -51,7 +51,7 @@ export default function NAPITSignOff({onSelectDeal}) {
  const counts=useMemo(()=>({
   without:rows.filter(r=>!r.signoff&&isSoldIn2026(r)).length,
   incomplete:rows.filter(r=>r.signoff&&["red",""].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
-  complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
+  complete:rows.filter(r=>r.signoff&&["green","amber"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
   unmatched:unmatched.length
  }),[rows,unmatched])
  const monthlyTraffic=useMemo(()=>{
