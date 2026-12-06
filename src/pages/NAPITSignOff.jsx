@@ -15,6 +15,7 @@ const tabs=[
 export default function NAPITSignOff({onSelectDeal}) {
  const [rows,setRows]=useState([])
  const [unmatched,setUnmatched]=useState([])
+ const [chartSignoffs,setChartSignoffs]=useState([])
  const [matching,setMatching]=useState(null)
  const [dealSearch,setDealSearch]=useState("")
  const [matchSaving,setMatchSaving]=useState(false)
@@ -36,10 +37,13 @@ export default function NAPITSignOff({onSelectDeal}) {
    const signoffs=[];for(let i=0;i<ids.length;i+=500){const {data,error}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at,updated_at").in("deal_id",ids.slice(i,i+500));if(error)throw error;signoffs.push(...(data||[]))}
    const {data:unmatchedRows,error:unmatchedError}=await supabase.from("napit_signoffs").select("id,deal_id,contract_number,signed_off_by,note,traffic_light,sign_off_date,created_at").is("deal_id",null).order("sign_off_date",{ascending:false})
    if(unmatchedError)throw unmatchedError
+   const allChartRows=[];let chartFrom=0
+   while(true){const {data,error}=await supabase.from("napit_signoffs").select("traffic_light,sign_off_date").not("sign_off_date","is",null).order("sign_off_date",{ascending:true}).range(chartFrom,chartFrom+999);if(error)throw error;allChartRows.push(...(data||[]));if(!data||data.length<1000)break;chartFrom+=1000}
    const byDeal=new Map(signoffs.map(s=>[String(s.deal_id),s]))
    setRows(deals.map(d=>({...d,signoff:byDeal.get(String(d.id))||null})))
    setUnmatched(unmatchedRows||[])
-  } catch(e){setError(e?.message||"Unable to load NAPIT sign-offs.");setRows([]);setUnmatched([])}
+   setChartSignoffs(allChartRows)
+  } catch(e){setError(e?.message||"Unable to load NAPIT sign-offs.");setRows([]);setUnmatched([]);setChartSignoffs([])}
   finally{setLoading(false)}
  },[])
  useEffect(()=>{load()},[load])
@@ -49,6 +53,21 @@ export default function NAPITSignOff({onSelectDeal}) {
   complete:rows.filter(r=>r.signoff&&String(r.signoff.note||"").trim()&&["green","amber","red"].includes(String(r.signoff.traffic_light||"").toLowerCase())).length,
   unmatched:unmatched.length
  }),[rows,unmatched])
+ const monthlyTraffic=useMemo(()=>{
+  const months=new Map()
+  chartSignoffs.forEach(s=>{
+   const light=String(s.traffic_light||"").toLowerCase()
+   if(!["green","amber","red"].includes(light)||!s.sign_off_date)return
+   const d=new Date(s.sign_off_date);if(Number.isNaN(d.getTime()))return
+   const key=String(d.getFullYear())+"-"+String(d.getMonth()+1).padStart(2,"0")
+   if(!months.has(key))months.set(key,{green:0,amber:0,red:0})
+   months.get(key)[light]++
+  })
+  return [...months.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,c])=>{
+   const total=c.green+c.amber+c.red;const date=new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1)
+   return {key,label:date.toLocaleDateString("en-GB",{month:"short",year:"2-digit"}),...c,total,greenPct:c.green/total*100,amberPct:c.amber/total*100,redPct:c.red/total*100}
+  })
+ },[chartSignoffs])
  const filtered=useMemo(()=>rows.filter(r=>{
   const q=search.trim().toLowerCase()
   const match=!q||[r.customer_name,r.contract_number,r.postcode,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q))
@@ -68,6 +87,27 @@ export default function NAPITSignOff({onSelectDeal}) {
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
    <div><h1 style={{margin:0,fontSize:22,fontWeight:800,color:"#172b4d"}}>NAPIT Sign Off</h1><p style={{margin:"5px 0 0",fontSize:12,color:"#667085"}}>Technical sign-off records for solar installations</p></div>
    <button onClick={load} disabled={loading} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontWeight:700,color:"#344054",cursor:"pointer"}}><RefreshCw size={15}/>{loading?"Refreshing…":"Refresh"}</button>
+  </div>
+  <div style={{...panel,padding:"15px 16px 12px"}}>
+   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
+    <strong style={{fontSize:13,color:"#344054"}}>Monthly traffic light breakdown</strong>
+    <div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:10,color:"#667085"}}>
+     {[["#16a34a","Green"],["#f59e0b","Amber"],["#dc2626","Red"]].map(([color,label])=><span key={label} style={{display:"inline-flex",alignItems:"center",gap:5}}><i style={{width:8,height:8,borderRadius:2,background:color}}/>{label}</span>)}
+    </div>
+   </div>
+   {monthlyTraffic.length===0?<div style={{padding:"24px 8px",textAlign:"center",fontSize:12,color:"#667085"}}>No traffic light results with a sign-off date yet.</div>:<div style={{overflowX:"auto"}}>
+    <div style={{display:"flex",alignItems:"flex-end",gap:12,minWidth:Math.max(520,monthlyTraffic.length*54),height:208,padding:"0 4px"}}>
+     {monthlyTraffic.map(m=><div key={m.key} style={{height:"100%",flex:"1 0 34px",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-end",gap:5}}>
+      <div title={m.label+": "+m.green+" Green, "+m.amber+" Amber, "+m.red+" Red"} style={{height:174,width:"100%",maxWidth:42,display:"flex",flexDirection:"column",justifyContent:"flex-end",borderRadius:"5px 5px 0 0",overflow:"hidden",background:"#f2f4f7"}}>
+       {m.redPct>0&&<div style={{height:m.redPct+"%",minHeight:2,background:"#dc2626",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:9,fontWeight:800,overflow:"hidden"}}>{m.redPct>=9?Math.round(m.redPct)+"%":""}</div>}
+       {m.amberPct>0&&<div style={{height:m.amberPct+"%",minHeight:2,background:"#f59e0b",display:"flex",alignItems:"center",justifyContent:"center",color:"#422006",fontSize:9,fontWeight:800,overflow:"hidden"}}>{m.amberPct>=9?Math.round(m.amberPct)+"%":""}</div>}
+       {m.greenPct>0&&<div style={{height:m.greenPct+"%",minHeight:2,background:"#16a34a",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:9,fontWeight:800,overflow:"hidden"}}>{m.greenPct>=9?Math.round(m.greenPct)+"%":""}</div>}
+      </div>
+      <span style={{fontSize:9,color:"#667085",whiteSpace:"nowrap"}}>{m.label}</span><span style={{fontSize:9,color:"#98a2b3"}}>{m.total}</span>
+     </div>)}
+    </div>
+   </div>}
+   <div style={{fontSize:10,color:"#98a2b3",marginTop:7}}>Labels show each colour's percentage of Green, Amber and Red results for that month. Records with no traffic light set are excluded.</div>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:10}}>
    {tabs.map(t=><button key={t.key} onClick={()=>setTab(t.key)} style={{...panel,padding:"13px 14px",textAlign:"left",cursor:"pointer",border:tab===t.key?"2px solid "+t.tone:"1px solid #e1e7ee",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
