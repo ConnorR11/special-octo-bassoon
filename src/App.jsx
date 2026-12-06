@@ -47,6 +47,7 @@ import SolarBillFile from "./pages/SolarBillFile"
 import EPVSApplications from "./pages/EPVSApplications"
 import OutstandingSolarSurveys from "./pages/OutstandingSolarSurveys"
 import SolarPipeline from "./pages/SolarPipeline"
+import SolarComplianceKanban from "./pages/SolarComplianceKanban"
 import SolarRework from "./pages/SolarRework"
 import Hotkeys from "./pages/Hotkeys"
 import LeadToCall from "./pages/LeadToCall"
@@ -306,6 +307,8 @@ function App() {
     pageContent = <OutstandingSolarSurveys onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "solar-pipeline") {
     pageContent = <SolarPipeline onSelectDeal={deal => handleDealSelect(deal, page)}/>
+  } else if (page === "solar-compliance-kanban") {
+    pageContent = <SolarComplianceKanban onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "unit-work") {
     pageContent = <UnitWork/>
   } else if (page === "digital-team") {
