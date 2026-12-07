@@ -9,7 +9,7 @@ const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:13,boxSha
 const dateLabel=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
 const money=v=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0}):"—"
 const isSolar=d=>/solar|photovoltaic|\bpv\b/i.test(String(d.product||"")+" "+String(d.pipedrive_data?.product||""))
-const statusStyle=s=>s==="Complete"||s==="Paid"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:s==="Outstanding"?{background:"#fff0f0",color:"#b42318",border:"1px solid #f3c4c4"}:s==="Booked"?{background:"#e8f1ff",color:"#245b91",border:"1px solid #c7dcff"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
+const statusStyle=s=>s==="Complete"||s==="Paid"||s==="Green"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"||s==="Amber"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:s==="Outstanding"||s==="Red"?{background:"#fff0f0",color:"#b42318",border:"1px solid #f3c4c4"}:s==="Booked"?{background:"#e8f1ff",color:"#245b91",border:"1px solid #c7dcff"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
 function Status({status}){return <span style={{display:"inline-flex",borderRadius:20,padding:"4px 8px",fontSize:10,fontWeight:750,whiteSpace:"nowrap",...statusStyle(status)}}>{status}</span>}
 function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const hasDoc=(...cats)=>docs.some(x=>cats.includes(x.category))
@@ -43,7 +43,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  dno_submitted:dno?{status:dnoSubmitted?"Complete":"In Progress",date:dno.submitted_at,source:dno.status||"DNO application record found"}:null,
  handover_sent:null,
  export_mpan_sent:mpan?{status:"Complete",date:dno.export_mpan_received_at||dno.export_mpan_confirmed_at,source:"Export MPAN recorded on DNO application"}:null,
- napit_signed:napit?{status:napitDone?"Complete":napit.sign_off_date?"In Progress":"Not Found",date:napit.sign_off_date,source:napit.traffic_light||"NAPIT record found"}:null
+ napit_signed:{status:(String(napit?.traffic_light||"").trim()?String(napit.traffic_light).trim().toLowerCase().replace(/^\\w/,c=>c.toUpperCase()):"Not Found"),date:napit?.sign_off_date||null,source:napit?.traffic_light?"NAPIT traffic light":"No NAPIT sign-off record"}
  }
 }
 export default function SolarPipeline({onSelectDeal}){
@@ -75,7 +75,7 @@ export default function SolarPipeline({onSelectDeal}){
    const mapped=solar.map(deal=>{
     const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
     const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit),saved=manual.get(id)||{}
-    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],auto=raw&&raw.status!=="Not Found"?raw:null,man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto),notes:man?.notes||""}})
+    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],forcedAuto=m.key==="napit_signed",auto=forcedAuto?raw:(raw&&raw.status!=="Not Found"?raw:null),man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto)||forcedAuto,notes:man?.notes||""}})
     return {...deal,milestones,epvs:ep,dno,napit,branch:deal.branch||"Unassigned"}
    })
    setRows(mapped);setLastUpdated(new Date())
