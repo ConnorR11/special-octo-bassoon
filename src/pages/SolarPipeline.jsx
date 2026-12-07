@@ -36,7 +36,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit,units){
  cover_called:null,
  epvs:epvs?{status:epvsComplete?"Complete":"In Progress",date:epvs.epvs_updated_at||epvs.epvs_created_at,source:epvs.status||"EPVS record found"}:null,
  installation_booked:booked?{status:"Complete",date:booked,source:"Installation date recorded"}:null,
- product_ordered:ordered.length?{status:"Complete",date:ordered.map(x=>x.ordered_date).filter(Boolean).sort().at(-1),source:ordered.length+" linked product unit(s)"}:null,
+ product_ordered:null,
  installation_complete:deal.installation_completion_date?{status:"Complete",date:deal.installation_completion_date,source:"Installation completion date"}:null,
  dno_submitted:dno?{status:dnoSubmitted?"Complete":"In Progress",date:dno.submitted_at,source:dno.status||"DNO application record found"}:null,
  handover_sent:null,
