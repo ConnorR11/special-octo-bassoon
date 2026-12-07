@@ -33,6 +33,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [completeRows,setCompleteRows] = useState([])
   const [approvedMissingRows,setApprovedMissingRows] = useState([])
   const [missingRows,setMissingRows] = useState([])
+  const [duplicateMpanRows,setDuplicateMpanRows] = useState([])
   const [saving,setSaving] = useState({})
   const [editingApplication,setEditingApplication] = useState(null)
   const [creatingDeal,setCreatingDeal] = useState(null)
@@ -194,10 +195,22 @@ export default function DNOApplications({ onSelectDeal }) {
           && !appliedDealIds.has(deal.id)
           && !["customer cancelled","decline"].includes(stage)
       }))
+      const duplicateGroups = new Map()
+      appRows.forEach(row => {
+        const deal = row.deals || {}
+        ;[["Import",row.import_mpan],["Export",row.export_mpan]].forEach(([type,value]) => {
+          const mpan = String(value || "").replace(/\s/g,"").trim()
+          if (!/^\d{13}$/.test(mpan)) return
+          const key = type + "|" + mpan
+          if (!duplicateGroups.has(key)) duplicateGroups.set(key,{type,mpan,applications:[]})
+          duplicateGroups.get(key).applications.push({id:row.id,contract:deal.contract_number || "No contract",customer:deal.customer_name || "Unknown customer",postcode:deal.postcode || "—"})
+        })
+      })
+      setDuplicateMpanRows([...duplicateGroups.values()].filter(group=>group.applications.length>1).sort((a,b)=>a.type.localeCompare(b.type)||a.mpan.localeCompare(b.mpan)))
       setOpenPage(0); setCompletePage(0); setMissingPage(0)
     } catch (e) {
       setError(e.message || "Unable to load DNO applications.")
-      setOpenRows([]); setCompleteRows([]); setApprovedMissingRows([]); setMissingRows([])
+      setOpenRows([]); setCompleteRows([]); setApprovedMissingRows([]); setMissingRows([]); setDuplicateMpanRows([])
     } finally { setLoading(false) }
   },[refreshKey])
 
@@ -382,8 +395,25 @@ export default function DNOApplications({ onSelectDeal }) {
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
-      {[["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["approvedMissing","Approved – Information Missing",approvedMissingRows.length],["complete","Complete Applications",completeRows.length],["breakdown","Breakdown",null]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:key==="approvedMissing"?"#b42318":key==="complete"?"#166534":"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
+      {[["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["approvedMissing","Approved – Information Missing",approvedMissingRows.length],["complete","Complete Applications",completeRows.length],["breakdown","Breakdown",null],["duplicates","Duplicate MPANs",duplicateMpanRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:key==="approvedMissing"?"#b42318":key==="complete"?"#166534":"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
     </div>
+    {tab==="duplicates" && <div style={cardStyle}>
+      <div style={{padding:14,borderBottom:"1px solid #edf0f4"}}>
+        <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Duplicate MPAN numbers</div>
+        <div style={{fontSize:11,color:"#667085",marginTop:4}}>Repeated 13-digit Import and Export MPANs across DNO applications. Placeholder values are excluded.</div>
+      </div>
+      {loading?<div style={{padding:18,color:"#667085",fontSize:12}}>Checking MPANs…</div>:duplicateMpanRows.length===0?<div style={{padding:24,textAlign:"center",color:"#667085",fontSize:12}}>No duplicate Import or Export MPAN numbers found.</div>:<div style={{overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+          <thead><tr style={{background:"#f8fafc",color:"#667085",textAlign:"left"}}>
+            {["Type","MPAN number","Occurrences","Contract","Customer","Postcode"].map(label=><th key={label} style={{padding:"10px 12px",fontSize:10,fontWeight:800,whiteSpace:"nowrap"}}>{label}</th>)}
+          </tr></thead>
+          <tbody>{duplicateMpanRows.flatMap(group=>group.applications.map((app,index)=><tr key={group.type+"-"+group.mpan+"-"+app.id} style={{borderTop:"1px solid #edf0f4",background:index===0?"#fff":"#fcfdff"}}>
+            {index===0?<><td rowSpan={group.applications.length} style={{padding:"10px 12px",fontWeight:800,color:group.type==="Import"?"#2458b8":"#16803c",verticalAlign:"top"}}>{group.type}</td><td rowSpan={group.applications.length} style={{padding:"10px 12px",fontWeight:800,fontVariantNumeric:"tabular-nums",verticalAlign:"top"}}>{group.mpan}</td><td rowSpan={group.applications.length} style={{padding:"10px 12px",verticalAlign:"top"}}><span style={{background:"#fff1f0",color:"#b42318",padding:"3px 8px",borderRadius:20,fontWeight:800}}>{group.applications.length}</span></td></>:null}
+            <td style={{padding:"10px 12px",fontWeight:700}}>{app.contract}</td><td style={{padding:"10px 12px"}}>{app.customer}</td><td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{app.postcode}</td>
+          </tr>))}</tbody>
+        </table>
+      </div>}
+    </div>}
     {tab==="breakdown" && (
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:14}}>
