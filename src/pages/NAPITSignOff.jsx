@@ -23,6 +23,9 @@ export default function NAPITSignOff({onSelectDeal}) {
  const [form,setForm]=useState({contract_number:"",signed_off_by:"",note:"",traffic_light:"",sign_off_date:localDateTime()})
  const [saving,setSaving]=useState(false)
  const [formError,setFormError]=useState("")
+ const [stageActionLoading,setStageActionLoading]=useState(false)
+ const [stagePreview,setStagePreview]=useState(null)
+ const [stageActionError,setStageActionError]=useState("")
  const load=useCallback(async()=>{
   setLoading(true);setError("")
   try {
@@ -72,13 +75,31 @@ export default function NAPITSignOff({onSelectDeal}) {
  const fmt=v=>v?new Date(v).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}):"—"
  const fmtDate=v=>v?new Date(v).toLocaleDateString("en-GB"):"—"
  const openSignoff=(r,e,createNew=false)=>{e?.stopPropagation();const selected=createNew?null:r.signoff;setEditing({...r,signoff:selected});setForm({contract_number:selected?.contract_number||r.contract_number||"",signed_off_by:selected?.signed_off_by||"",note:selected?.note||"",traffic_light:selected?.traffic_light||"",sign_off_date:toDateTimeInput(selected?.sign_off_date)});setFormError("")}
+ const requestNapitStageUpdate=async(action)=>{
+  setStageActionLoading(true);setStageActionError("")
+  try{
+   const {data:sessionData,error:sessionError}=await supabase.auth.getSession()
+   if(sessionError)throw sessionError
+   const token=sessionData?.session?.access_token
+   if(!token)throw new Error("Your session has expired. Please sign in again.")
+   const response=await fetch("/api/admin/napit-stage-complete",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action})})
+   const result=await response.json().catch(()=>({}))
+   if(!response.ok||!result.success)throw new Error(result.error||"Unable to process the Pipedrive stage update.")
+   if(action==="preview")setStagePreview(result)
+   else{setStagePreview(null);await load();window.alert("Pipedrive stage update complete. Updated: "+result.updated+" · Skipped: "+result.skipped+" · Failed: "+result.failed)}
+  }catch(e){setStageActionError(e?.message||"Unable to process the Pipedrive stage update.")}
+  finally{setStageActionLoading(false)}
+ }
  const saveSignoff=async()=>{if(!editing)return;setSaving(true);setFormError("");try{const payload={deal_id:editing.id,contract_number:form.contract_number.trim()||null,signed_off_by:form.signed_off_by.trim()||null,note:form.note.trim(),traffic_light:form.traffic_light||null,sign_off_date:form.sign_off_date?new Date(form.sign_off_date).toISOString():null,updated_at:new Date().toISOString()};const result=editing.signoff?await supabase.from("napit_signoffs").update(payload).eq("id",editing.signoff.id):await supabase.from("napit_signoffs").insert(payload);if(result.error)throw result.error;setEditing(null);await load()}catch(e){setFormError(e?.message||"Unable to save sign-off.")}finally{setSaving(false)}}
  const pill=(value)=>{const key=String(value||"").toLowerCase();const colors={green:["#dcfce7","#16803c"],amber:["#ffedd5","#c56a12"],red:["#fee2e2","#dc2626"]};const [bg,color]=colors[key]||["#f2f4f7","#667085"];return <span style={{background:bg,color,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:750}}>{value||"Not set"}</span>}
  return <section style={{display:"grid",gap:14}}>
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
    <div><h1 style={{margin:0,fontSize:22,fontWeight:800,color:"#172b4d"}}>NAPIT Sign Off</h1><p style={{margin:"5px 0 0",fontSize:12,color:"#667085"}}>Technical sign-off records for solar installations</p></div>
-   <button onClick={load} disabled={loading} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontWeight:700,color:"#344054",cursor:"pointer"}}><RefreshCw size={15}/>{loading?"Refreshing…":"Refresh"}</button>
+   <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button onClick={()=>{setStagePreview(null);setStageActionError("");requestNapitStageUpdate("preview")}} disabled={loading||stageActionLoading} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",border:"1px solid #bfd3ee",borderRadius:8,background:"#eff6ff",fontWeight:750,color:"#174ea6",cursor:"pointer"}}>{stageActionLoading?"Checking…":"Move Green sign-offs to complete"}</button><button onClick={load} disabled={loading||stageActionLoading} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",fontWeight:700,color:"#344054",cursor:"pointer"}}><RefreshCw size={15}/>{loading?"Refreshing…":"Refresh"}</button></div>
   </div>
+  {(stageActionError||stagePreview)&&<div style={{...panel,padding:14,borderColor:stageActionError?"#fecdca":"#b2ddff",background:stageActionError?"#fff7f6":"#f5faff"}}>
+   {stageActionError?<div style={{fontSize:12,color:"#b42318",fontWeight:650}}>{stageActionError}</div>:<><div style={{fontSize:13,fontWeight:800,color:"#174ea6"}}>Pipedrive stage update preview</div><div style={{fontSize:12,color:"#475467",marginTop:5}}>Found {stagePreview.found} CRM deals whose most recent NAPIT sign-off is Green and whose CRM stage is NAPIT Sign Off. {stagePreview.ready} are still in that stage in Pipedrive and ready to move to NAPIT Sign Off Complete. {stagePreview.skipped} have changed stage in Pipedrive and will be skipped.</div><div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}><button onClick={()=>requestNapitStageUpdate("run")} disabled={stageActionLoading||stagePreview.ready===0} style={{padding:"8px 12px",border:0,borderRadius:8,background:"#175cd3",color:"#fff",fontSize:12,fontWeight:750,cursor:"pointer"}}>{stageActionLoading?"Updating…":"Confirm and move "+stagePreview.ready+" deals"}</button><button onClick={()=>setStagePreview(null)} disabled={stageActionLoading} style={{padding:"8px 12px",border:"1px solid #d0d5dd",borderRadius:8,background:"#fff",color:"#344054",fontSize:12,fontWeight:700,cursor:"pointer"}}>Cancel</button></div></>}
+  </div>}
   <div style={{...panel,padding:"15px 16px 12px"}}>
    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
     <strong style={{fontSize:13,color:"#344054"}}>Monthly traffic light breakdown</strong>
