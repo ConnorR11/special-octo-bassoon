@@ -3,7 +3,7 @@ import { RefreshCw, Search, Sun, FileCheck, ClipboardCheck, CalendarDays, HardHa
 import { supabase } from "../lib/supabase"
 
 const MILESTONES=[
-{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"product_ordered",label:"Product ordered"},{key:"installation",label:"Installation"},{key:"balance",label:"Balance"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
+{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"product_ordered",label:"Product ordered"},{key:"installation_booked",label:"Booked for installation"},{key:"installation_complete",label:"Installation takes place"},{key:"balance",label:"Balance"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
 ]
 const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:13,boxShadow:"0 2px 8px rgba(15,23,42,.04)"}
 const dateLabel=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
@@ -37,7 +37,8 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  epvs:{status:epvs?(epvs.status||"Application found"):"Not Submitted",date:epvs?.epvs_updated_at||epvs?.epvs_created_at||null,source:epvs?"EPVS application status":"No EPVS application found"},
 
  product_ordered:null,
- installation:installationStatus?{status:installationStatus,date:installationDate,source:installationCompletion?"Installation completion date recorded":installationStatus==="Booked"?"Future installation start date":"Installation start date reached"}:null,
+ installation_booked:installationStart?{status:"Complete",date:installationStart,source:"Installation start date recorded"}:null,
+ installation_complete:installationCompletion?{status:"Complete",date:installationCompletion,source:"Installation completion date recorded"}:null,
  balance:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""?{status:Number(deal.balance_outstanding)>0?"In Progress":"Complete",source:"Outstanding balance: "+money(deal.balance_outstanding),value:money(deal.balance_outstanding)}:null,
  dno_submitted:dno?{status:dnoSubmitted?"Complete":"In Progress",date:dno.submitted_at,source:dno.status||"DNO application record found"}:null,
  handover_sent:null,
