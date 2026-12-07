@@ -412,12 +412,12 @@ export default function DNOApplications({ onSelectDeal }) {
               <div>{section.key==="supplier"?"DNO supplier":section.key==="submitter"?"Submitted by":"Submission method"}</div><div style={{color:"#2563eb"}}>G98</div><div style={{color:"#16803c"}}>G99</div>
             </div>
             {section.rows.map((item,index)=><div key={section.key==="supplier"?item.supplier:section.key==="submitter"?item.id:item.method} style={{display:"grid",gridTemplateColumns:"minmax(110px,1.5fr) repeat(2,minmax(105px,1fr))",gap:8,padding:"10px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
-              <div style={{fontSize:11,fontWeight:700,color:"#344054",overflowWrap:"anywhere"}}>{section.key==="supplier"?item.supplier:section.key==="submitter"?item.name:item.method}<div style={{fontSize:10,fontWeight:500,color:"#98a2b3",marginTop:2}}>{item.count} apps · {item.average.toFixed(1)}d overall</div></div>
+              <div style={{fontSize:11,fontWeight:700,color:"#344054",overflowWrap:"anywhere"}}>{section.key==="supplier"?item.supplier:section.key==="submitter"?item.name:item.method}<div style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap",fontSize:10,fontWeight:500,color:"#98a2b3",marginTop:4}}><span>{item.count} apps</span><span style={{display:"inline-flex",alignItems:"center",padding:"3px 7px",borderRadius:999,background:"#eaf0f8",color:"#344054",fontSize:10,fontWeight:800,whiteSpace:"nowrap"}}>{item.average.toFixed(1)}d avg</span></div></div>
               {["G98","G99"].map(type=>{
                 const stat=item.types?.[type]||{count:0,average:null}
                 return <div key={type} style={{background:"#f8fafc",borderRadius:7,padding:"7px 8px",minWidth:0}}>
                   <div style={{fontSize:12,fontWeight:800,color:"#344054"}}>{stat.count} <span style={{fontSize:9,fontWeight:600,color:"#667085"}}>apps</span></div>
-                  <div style={{fontSize:10,color:"#667085",marginTop:2}}>{stat.count&&Number.isFinite(stat.average)?stat.average.toFixed(1)+"d avg":"—"}</div>
+                  <div style={{marginTop:5}}>{stat.count&&Number.isFinite(stat.average)?<span style={{display:"inline-flex",alignItems:"center",padding:"3px 7px",borderRadius:999,background:type==="G98"?"#eaf1ff":"#e8f7ee",color:type==="G98"?"#2458b8":"#167443",fontSize:10,fontWeight:800,whiteSpace:"nowrap"}}>{stat.average.toFixed(1)}d avg</span>:<span style={{fontSize:10,color:"#98a2b3"}}>—</span>}</div>
                 </div>
               })}
             </div>)}
