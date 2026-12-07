@@ -23,210 +23,113 @@ function money(value) {
 function isSolar(deal) {
   return /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
 }
-function progressFor(deal, docs, answers, epvs, appointment, units) {
-  const signed = Boolean(appointment?.customer_signed_at || (appointment?.signature_path && appointment?.express_fit_signature_path && appointment?.seg_disclaimer_signature_path))
-  const videoComplete = docs.some(d => d.category === "survey_video")
-  const billComplete = docs.some(d => d.category === "electricity_bill_epvs_waiver")
-  const answeredCount = Object.values(answers || {}).filter(v => String(v ?? "").trim()).length
-  const checklistComplete = answeredCount === 27
-  const checklistStarted = answeredCount > 0
-  const savedPhotoSections = new Set(docs.filter(d => d.category === "survey_photos").map(d => d.survey_section || "Front of Property"))
-  const photoSectionsComplete = SURVEY_PHOTO_SECTIONS.filter(section => savedPhotoSections.has(section)).length
-  const photosComplete = photoSectionsComplete === SURVEY_PHOTO_SECTIONS.length
-  const hasPhotos = photoSectionsComplete > 0
-  const surveyStarted = videoComplete || billComplete || checklistStarted || hasPhotos
-  const epvsSubmitted = Boolean(epvs)
-  const epvsStatus = String(epvs?.status || "").trim().toLowerCase()
-  const validated = epvsStatus.includes("validat") || epvsStatus === "registered"
-  const orderedUnits = units.filter(unit => unit.ordered_date || unit.supplier)
-  const orderDate = orderedUnits.map(unit => unit.ordered_date).filter(Boolean).sort().at(-1)
-  const supplier = [...new Set(orderedUnits.map(unit => unit.supplier).filter(Boolean))].join(", ")
-  const installDate = deal.installation_start_date || deal.installation_roof_start_date || deal.installation_electrics_start_date
-  const installBooked = Boolean(installDate)
-  const installComplete = Boolean(deal.installation_electrics_start_date && deal.installation_roof_start_date)
-  const balanceStatus = Number(deal.balance_outstanding) <= 0 ? "Paid" : deal.estimated_payment_date ? (new Date(deal.estimated_payment_date) > new Date() ? "Future" : "Outstanding") : "Outstanding"
-  const cells = [
-    { key:"survey", state:videoComplete && billComplete && checklistComplete && photosComplete ? "done" : surveyStarted ? "partial" : "empty", detail:`Video ${videoComplete ? "✓" : "✗"} · Bill ${billComplete ? "✓" : "✗"} · Checklist ${answeredCount}/27 · Photos ${photoSectionsComplete}/20`, parts:[{label:"Video",complete:videoComplete,partial:false},{label:"Electricity bill",complete:billComplete,partial:false},{label:"Checklist",complete:checklistComplete,partial:checklistStarted,count:`${answeredCount}/27`},{label:"Photos",complete:photosComplete,partial:hasPhotos,count:`${photoSectionsComplete}/20`}] },
-    { key:"opensolar", state:signed ? "done" : "empty", detail:signed ? dateLabel(appointment?.customer_signed_at) : "No signature recorded" },
-    { key:"bill", state:billComplete ? "done" : "empty", detail:billComplete ? "Uploaded" : "Not uploaded" },
-    { key:"hies", state:"unknown", detail:"No linked CRM record" },
-    { key:"epvs", state:epvsSubmitted ? (validated ? "done" : "partial") : "empty", detail:epvs?.status || "No linked submission", submittedAt:epvs?.epvs_created_at, updatedAt:epvs?.epvs_updated_at || epvs?.last_activity_at, reference:epvs?.epvs_validation_id, validationStatusId:epvs?.validation_status_id, lastActivityType:epvs?.raw_payload?.last_activity_type },
-    { key:"validated", state:validated ? "done" : epvsSubmitted ? "partial" : "empty", detail:epvs?.status || "Not submitted" },
-    { key:"product", state:orderedUnits.length ? "done" : "empty", detail:orderedUnits.length ? `${orderedUnits.length} units · ${supplier || "Supplier not recorded"} · ${dateLabel(orderDate)}` : "Not ordered" },
-    { key:"scaffold", state:"unknown", detail:"No structured booking record" },
-    { key:"confirmation", state:installComplete ? "done" : installBooked ? "partial" : "empty", detail:installComplete ? "Installation dates recorded" : installBooked ? dateLabel(installDate) : "No installation date" },
-  ]
-  let current = "Awaiting survey information"
-  if (signed) current = "OpenSolar signed"
-  if (surveyStarted) current = videoComplete && billComplete && checklistComplete && photosComplete ? "Survey complete" : "Survey information in progress"
-  if (epvsSubmitted) current = validated ? "EPVS validated" : "EPVS submitted"
-  if (deal.installation_start_date) current = "Installation scheduled"
-  if (deal.installation_roof_start_date || deal.installation_electrics_start_date) current = "Installation in progress"
-  if (deal.remedial_start_date) current = "Remedial work recorded"
-  return { current, cells, balanceStatus, installDate, jobType:appointment?.job_type || appointment?.product || deal.product || "—", stage:deal.pipedrive_stage || "—", hasContract:signed, hasSurveyData:surveyStarted, surveyComplete:videoComplete && billComplete && checklistComplete && photosComplete, epvsComplete:epvsSubmitted, installationScheduled:Boolean(deal.installation_start_date), roofStarted:Boolean(deal.installation_roof_start_date || deal.installation_electrics_start_date) }
+
+const MILESTONES=[
+{key:"sold",label:"Job sold"},{key:"sales_survey",label:"Sales survey uploaded"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation takes place"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
+]
+const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:13,boxShadow:"0 2px 8px rgba(15,23,42,.04)"}
+const dateLabel=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
+const money=v=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0}):"—"
+const isSolar=d=>/solar|photovoltaic|\bpv\b/i.test(String(d.product||"")+" "+String(d.pipedrive_data?.product||""))
+const statusStyle=s=>s==="Complete"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
+function Status({status}){return <span style={{display:"inline-flex",borderRadius:20,padding:"4px 8px",fontSize:10,fontWeight:750,whiteSpace:"nowrap",...statusStyle(status)}}>{status}</span>}
+function detectMilestones(deal,docs,answers,epvs,dno,napit,units){
+ const hasDoc=(...cats)=>docs.some(x=>cats.includes(x.category))
+ const hasAnswers=Object.values(answers||{}).some(v=>String(v??"").trim())
+ const epvsState=String(epvs?.status||"").toLowerCase()
+ const epvsComplete=epvsState.includes("validat")||epvsState==="registered"||epvsState==="audited"
+ const dnoSubmitted=Boolean(dno?.submitted_at||["submitted","approved"].includes(String(dno?.status||"").toLowerCase()))
+ const ordered=units.filter(x=>x.ordered_date||x.supplier)
+ const booked=deal.installation_start_date||deal.installation_roof_start_date||deal.installation_electrics_start_date
+ const mpan=Boolean(dno?.export_mpan||dno?.export_mpan_received_at||dno?.export_mpan_confirmed_at)
+ const napitDone=Boolean(napit?.sign_off_date&&String(napit.traffic_light||"").toLowerCase()==="green")
+ return {
+ sold:deal.sale_date?{status:"Complete",date:deal.sale_date,source:"Deal sale date"}:null,
+ sales_survey:hasDoc("survey_pdf")?{status:"Complete",date:docs.filter(x=>x.category==="survey_pdf").map(x=>x.created_at).filter(Boolean).sort().at(-1),source:"Survey PDF uploaded"}:null,
+ technical_survey:(hasAnswers||hasDoc("survey_photos","survey_video"))?{status:"Complete",source:"Technical survey answers / photos / video found"}:null,
+ cover_called:null,
+ epvs:epvs?{status:epvsComplete?"Complete":"In Progress",date:epvs.epvs_updated_at||epvs.epvs_created_at,source:epvs.status||"EPVS record found"}:null,
+ installation_booked:booked?{status:"Complete",date:booked,source:"Installation date recorded"}:null,
+ product_ordered:ordered.length?{status:"Complete",date:ordered.map(x=>x.ordered_date).filter(Boolean).sort().at(-1),source:ordered.length+" linked product unit(s)"}:null,
+ installation_complete:deal.installation_completion_date?{status:"Complete",date:deal.installation_completion_date,source:"Installation completion date"}:null,
+ dno_submitted:dno?{status:dnoSubmitted?"Complete":"In Progress",date:dno.submitted_at,source:dno.status||"DNO application record found"}:null,
+ handover_sent:null,
+ export_mpan_sent:mpan?{status:"Complete",date:dno.export_mpan_received_at||dno.export_mpan_confirmed_at,source:"Export MPAN recorded on DNO application"}:null,
+ napit_signed:napit?{status:napitDone?"Complete":napit.sign_off_date?"In Progress":"Not Found",date:napit.sign_off_date,source:napit.traffic_light||"NAPIT record found"}:null
+ }
 }
-
-export default function SolarPipeline({ onSelectDeal }) {
-  const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-  const [error, setError] = useState("")
-  const [search, setSearch] = useState("")
-  const [branch, setBranch] = useState("all")
-  const [progressFilter, setProgressFilter] = useState("all")
-  const [stageFilter, setStageFilter] = useState("all")
-  const [balanceFilter, setBalanceFilter] = useState("all")
-  const [pipelineTab, setPipelineTab] = useState("all")
-  const [page, setPage] = useState(0)
-  const [lastUpdated, setLastUpdated] = useState(null)
-
-  const load = useCallback(async () => {
-    if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
-    setLoading(true); setError("")
-    try {
-      const { data: deals, error: dealError } = await supabase.from("deals")
-        .select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_data,deal_value,net_value,balance_outstanding,salesperson,salesperson_name,sale_date,status,pipedrive_stage,estimated_payment_date,installation_start_date,fit_team_1,appointment_row_id,branch,installation_roof_start_date,installation_roof_team,installation_electrics_start_date,installation_electrics_team,remedial_start_date,remedial_fit_team")
-        .order("sale_date", { ascending: false }).limit(2000)
-      if (dealError) throw dealError
-      const solarDeals = (deals || []).filter(deal => isSolar(deal) && Number(deal.balance_outstanding) > 0 && !/customer\s+cancelled|decline/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || "")))
-      const ids = solarDeals.map(d => String(d.id))
-      const appointmentIds = [...new Set(solarDeals.map(d => String(d.appointment_row_id || "")).filter(Boolean))]
-      const [docsResult, answersResult, epvsResult, dnoResult, appointmentsResult, unitsResult] = await Promise.all([
-        ids.length ? supabase.from("deal_documents").select("deal_id,category,file_name,survey_section,created_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
-        ids.length ? supabase.from("deal_survey_answers").select("deal_id,answers,updated_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
-        ids.length ? supabase.from("epvs_submissions").select("linked_deal_id,status,epvs_validation_id,validation_status_id,epvs_created_at,epvs_updated_at,last_activity_at,raw_payload").in("linked_deal_id", ids) : Promise.resolve({ data: [], error: null }),
-        ids.length ? supabase.from("dno_applications").select("deal_id,status,application_type,updated_at,submitted_at").in("deal_id", ids) : Promise.resolve({ data: [], error: null }),
-        appointmentIds.length ? supabase.from("appointments").select("appointment_row_id,contract_number,signature_path,express_fit_signature_path,seg_disclaimer_signature_path,customer_signed_at,branch,job_type,product").in("appointment_row_id", appointmentIds) : Promise.resolve({ data: [], error: null }),
-        ids.length ? supabase.from("units").select("UUID,appointment_id,contract_number,supplier,ordered_date,unit_type").in("contract_number", solarDeals.map(d => d.contract_number).filter(Boolean)) : Promise.resolve({ data: [], error: null }),
-      ])
-      for (const result of [docsResult, answersResult, epvsResult, dnoResult, appointmentsResult, unitsResult]) if (result.error) throw result.error
-      const byDeal = new Map()
-      for (const doc of docsResult.data || []) { const id = String(doc.deal_id); if (!byDeal.has(id)) byDeal.set(id, []); byDeal.get(id).push(doc) }
-      const answerByDeal = new Map((answersResult.data || []).map(x => [String(x.deal_id), x.answers || {}]))
-      const epvsByDeal = new Map()
-      for (const item of epvsResult.data || []) {
-        const id = String(item.linked_deal_id)
-        const existing = epvsByDeal.get(id)
-        if (!existing || String(item.last_activity_at || item.epvs_created_at || "") > String(existing.last_activity_at || existing.epvs_created_at || "")) epvsByDeal.set(id, item)
-      }
-      const dnoDealIds = new Set((dnoResult.data || []).map(x => String(x.deal_id)))
-      const approvedDnoDealIds = new Set((dnoResult.data || []).filter(x => String(x.status || "").trim().toLowerCase() === "approved").map(x => String(x.deal_id)))
-      const latestDnoApplicationByDeal = new Map()
-      for (const application of [...(dnoResult.data || [])].sort((a,b)=>String(a.updated_at || a.submitted_at || "").localeCompare(String(b.updated_at || b.submitted_at || "")))) {
-        latestDnoApplicationByDeal.set(String(application.deal_id), application)
-      }
-      const appointmentById = new Map((appointmentsResult.data || []).map(x => [String(x.appointment_row_id), x]))
-      const mapped = solarDeals.map(deal => {
-        const docs = byDeal.get(String(deal.id)) || []
-        const answers = answerByDeal.get(String(deal.id)) || {}
-        const epvs = epvsByDeal.get(String(deal.id)) || null
-        const appointment = appointmentById.get(String(deal.appointment_row_id || "")) || null
-        const units = (unitsResult.data || []).filter(u => (deal.contract_number && u.contract_number === deal.contract_number) || (deal.appointment_row_id && u.appointment_id === deal.appointment_row_id))
-        const progress = progressFor(deal, docs, answers, epvs, appointment, units)
-        return { ...deal, docs, answers, epvs, appointment, progress, hasEpvsApplication: Boolean(epvs), hasRegisteredValidatedEpvs: Boolean(epvs && (String(epvs.status || "").trim().toLowerCase().includes("validat") || String(epvs.status || "").trim().toLowerCase() === "registered")), hasDnoApplication: dnoDealIds.has(String(deal.id)), hasApprovedDnoApplication: approvedDnoDealIds.has(String(deal.id)), dnoApplicationStatus: latestDnoApplicationByDeal.get(String(deal.id))?.status || "Not submitted", dnoApplicationType: latestDnoApplicationByDeal.get(String(deal.id))?.application_type || "—", branch: deal.branch || appointment?.branch || "Unassigned" }
-      })
-      setRows(mapped)
-      setLastUpdated(new Date())
-    } catch (e) {
-      console.error("Unable to load solar pipeline:", e)
-      setError(e?.message || "Unable to load Solar Pipeline.")
-    } finally { setLoading(false); setRefreshing(false) }
-  }, [])
-
-  useEffect(() => { load() }, [load])
-
-  const branches = useMemo(() => [...new Set(rows.map(r => r.branch).filter(Boolean))].sort(), [rows])
-  const complianceMissing = rows.filter(row => !row.hasRegisteredValidatedEpvs || !row.hasApprovedDnoApplication)
-  const filtered = useMemo(() => {
-    const result = rows.filter(row => {
-      const q = search.trim().toLowerCase()
-      const matchesSearch = !q || [row.customer_name, row.postcode, row.address, row.contract_number, row.salesperson_name, row.salesperson].some(v => String(v || "").toLowerCase().includes(q))
-      const matchesTab = pipelineTab === "all" || (!row.hasRegisteredValidatedEpvs || !row.hasApprovedDnoApplication)
-      return matchesTab && matchesSearch && (branch === "all" || row.branch === branch) && (progressFilter === "all" || row.progress.current === progressFilter) && (stageFilter === "all" || row.progress.stage === stageFilter) && (balanceFilter === "all" || row.progress.balanceStatus === balanceFilter)
-    })
-    if (pipelineTab === "missingApplications") result.sort((a,b) => {
-      if (!a.installation_start_date && !b.installation_start_date) return 0
-      if (!a.installation_start_date) return 1
-      if (!b.installation_start_date) return -1
-      return new Date(a.installation_start_date).getTime() - new Date(b.installation_start_date).getTime()
-    })
-    return result
-  }, [rows, search, branch, progressFilter, stageFilter, balanceFilter, pipelineTab])
-  const stages = useMemo(() => [...new Set(rows.map(r => r.progress.stage).filter(Boolean))].sort(), [rows])
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-  const totals = useMemo(() => ({
-    jobs: rows.length,
-    value: rows.reduce((sum, r) => sum + (Number(r.balance_outstanding) || 0), 0),
-    scheduled: rows.filter(r => r.progress.installationScheduled).length,
-    onSite: rows.filter(r => r.progress.roofStarted).length,
-    awaitingSurvey: rows.filter(r => !r.progress.surveyComplete).length,
-  }), [rows])
-
-  return <section style={{ padding: "24px 28px 40px", color: "#17212b", minHeight: "100%", background: "#f6f8fb", boxSizing: "border-box" }}>
-    <div style={{ maxWidth: 1600, margin: "0 auto" }}>
-      <div style={{ background: "linear-gradient(110deg,#142f55,#245b91)", borderRadius: 14, padding: "22px 25px", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, boxShadow: "0 8px 22px rgba(15,35,65,.16)", marginBottom: 18 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(255,255,255,.13)", border: "1px solid rgba(255,255,255,.2)", display: "grid", placeItems: "center" }}><Sun size={24}/></div>
-          <div><div style={{ fontSize: 10, letterSpacing: ".12em", fontWeight: 800, opacity: .8 }}>HOMESHIELD · WORK IN PROGRESS</div><h1 style={{ margin: "4px 0", fontSize: 25 }}>Solar Pipeline</h1><div style={{ fontSize: 12, opacity: .85 }}>Live progress for solar jobs with money still outstanding, based on CRM records and linked evidence — independent of Pipedrive stages.</div></div>
-        </div>
-        <button onClick={() => { setRefreshing(true); load() }} disabled={loading} style={{ height: 38, border: "1px solid rgba(255,255,255,.35)", borderRadius: 8, background: "rgba(255,255,255,.12)", color: "#fff", padding: "0 13px", display: "inline-flex", alignItems: "center", gap: 7, cursor: "pointer", fontWeight: 700, fontSize: 11 }}><RefreshCw size={14}/> Refresh</button>
-      </div>
-
-      <div style={{ display:"flex", gap:8, borderBottom:"1px solid #e1e7ee", marginBottom:14 }}>
-        {[["all","All solar jobs",rows.length],["missingApplications","Missing EPVS / DNO application",complianceMissing.length]].map(([key,label,count])=><button key={key} onClick={()=>{setPipelineTab(key);setPage(0)}} style={{border:0,borderBottom:pipelineTab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"11px 14px",fontSize:12,fontWeight:750,color:pipelineTab===key?"#175cd3":"#64748b",cursor:"pointer"}}>{label}<span style={{marginLeft:7,background:key==="missingApplications"?"#b42318":"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span></button>)}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 12, marginBottom: 16 }}>
-        {[
-          ["Solar jobs", totals.jobs, Sun], ["Outstanding balance", money(totals.value), Zap], ["Installation scheduled", totals.scheduled, CalendarDays], ["Installation activity", totals.onSite, HardHat], ["Survey incomplete", totals.awaitingSurvey, ClipboardCheck],
-        ].map(([label, value, Icon]) => <div key={label} style={{ ...panel, padding: 16 }}><div style={{ color: "#64748b", fontSize: 11 }}>{label}</div><div style={{ marginTop: 7, fontSize: 24, fontWeight: 800, color: "#122d50" }}>{value}</div></div>)}
-      </div>
-
-      <div style={{ ...panel, padding: 14, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 9, marginBottom: 14 }}>
-        <div style={{ position: "relative", flex: "1 1 260px" }}><Search size={15} style={{ position: "absolute", left: 11, top: 12, color: "#64748b" }}/><input value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} placeholder="Search customer, postcode, address, contract…" style={{ height: 38, width: "100%", boxSizing: "border-box", border: "1px solid #d8e0e8", borderRadius: 8, padding: "0 12px 0 34px", fontSize: 12 }}/></div>
-        <select value={branch} onChange={e => { setBranch(e.target.value); setPage(0) }} style={{ height: 38, minWidth: 155, border: "1px solid #d8e0e8", borderRadius: 8, padding: "0 10px", background: "#fff", fontSize: 12 }}><option value="all">All branches</option>{branches.map(b => <option key={b}>{b}</option>)}</select>
-        <select value={stageFilter} onChange={e => { setStageFilter(e.target.value); setPage(0) }} style={{ height: 38, minWidth: 170, border: "1px solid #d8e0e8", borderRadius: 8, padding: "0 10px", background: "#fff", fontSize: 12 }}><option value="all">All Pipedrive stages</option>{stages.map(v => <option key={v}>{v}</option>)}</select>
-        <select value={balanceFilter} onChange={e => { setBalanceFilter(e.target.value); setPage(0) }} style={{ height: 38, minWidth: 140, border: "1px solid #d8e0e8", borderRadius: 8, padding: "0 10px", background: "#fff", fontSize: 12 }}><option value="all">All balances</option><option>Outstanding</option><option>Future</option><option>Paid</option></select>
-        <select value={progressFilter} onChange={e => { setProgressFilter(e.target.value); setPage(0) }} style={{ height: 38, minWidth: 210, border: "1px solid #d8e0e8", borderRadius: 8, padding: "0 10px", background: "#fff", fontSize: 12 }}><option value="all">All progress</option>{[...new Set(rows.map(r => r.progress.current))].sort().map(s => <option key={s}>{s}</option>)}</select>
-        <div style={{ color: "#64748b", fontSize: 11, marginLeft: "auto" }}>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}</div>
-      </div>
-
-      <div style={{ ...panel, overflow: "hidden" }}>
-        <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #e8edf2" }}><strong style={{ fontSize: 13 }}>{pipelineTab==="missingApplications"?"Solar jobs missing EPVS or DNO application":"Solar jobs"}</strong><span style={{ color: "#64748b", fontSize: 11 }}>{filtered.length.toLocaleString("en-GB")} jobs · Page {Math.min(page + 1, pages)} of {pages}</span></div>
-        {error && <div style={{ margin: 14, padding: 12, borderRadius: 8, background: "#fff1f2", color: "#b42318", fontSize: 12 }}><AlertCircle size={14} style={{ verticalAlign: "middle", marginRight: 6 }}/>{error}</div>}
-        {loading ? <div style={{ padding: 35, textAlign: "center", color: "#64748b", fontSize: 12 }}>Loading solar jobs…</div> : visible.length === 0 ? <div style={{ padding: 35, textAlign: "center", color: "#64748b", fontSize: 12 }}>No solar jobs match these filters.</div> : <div style={{ overflowX: "auto" }}>
-          <table style={{ width:"100%", minWidth:pipelineTab==="missingApplications"?940:1850, borderCollapse:"collapse", tableLayout:"fixed" }}>
-            <colgroup>{(pipelineTab==="missingApplications"?[260,210,220,220]:[260,185,185,145,145,145,145,145,145]).map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup>
-            <thead><tr>
-              <th style={{...th,position:"sticky",left:0,zIndex:3,background:"#f8fafc",minWidth:260,width:260}}>Date / Name / Contract Number</th>
-              {(pipelineTab==="missingApplications"?["Installation start","EPVS application","DNO application"]:["Survey","EPVS","Ordered","Scaff","DNO","Install","Balance","Stage"]).map(label=><th key={label} style={{...th,minWidth:125,whiteSpace:"normal"}}>{label}</th>)}
-            </tr></thead>
-            <tbody>{visible.map(row=><tr key={row.id} onClick={()=>onSelectDeal?.(row)} style={{cursor:onSelectDeal?"pointer":"default"}}>
-              <td style={{...td,position:"sticky",left:0,zIndex:1,background:"#fff",minWidth:260}}>
-                <div style={{fontSize:10,color:"#64748b"}}>{dateLabel(row.sale_date)}</div>
-                <div style={{fontWeight:700,color:"#172b4d",marginTop:3}}>{row.customer_name||"Unnamed customer"}</div>
-                <div style={{fontSize:10,color:"#64748b",marginTop:3}}>{row.contract_number||"No contract number"}</div>
-              </td>
-              {pipelineTab==="missingApplications" ? <>
-                <td style={td}>{dateLabel(row.installation_start_date)}</td>
-                <td style={td}><StatusPill state={row.hasRegisteredValidatedEpvs?"done":row.hasEpvsApplication?"partial":"empty"} label={row.epvs?.status || "Not submitted"} detail={row.hasRegisteredValidatedEpvs?"EPVS application is registered or validated":row.epvs?"EPVS application exists but is not registered or validated":"No EPVS submission is linked to this deal"}/></td>
-                <td style={td}><div style={{display:"grid",gap:5,justifyItems:"start"}}><strong style={{fontSize:11,color:"#344054"}}>{row.dnoApplicationType}</strong><StatusPill state={row.hasApprovedDnoApplication?"done":row.hasDnoApplication?"partial":"empty"} label={row.dnoApplicationStatus} detail={row.hasDnoApplication?"Latest linked DNO application status":"No DNO application has been submitted"}/></div></td>
-              </> : <>
-                {row.progress.cells.filter(c=>["survey","epvs","product","scaffold","confirmation"].includes(c.key)).map(cell=><td key={cell.key} style={{...td,padding:"8px 10px",verticalAlign:"middle"}}>{cell.key==="survey" ? <div style={{display:"grid",gap:5,width:"100%",minWidth:0}}>{cell.parts.map(part=><div key={part.label} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:5}}><span style={{fontSize:9,color:"#475569"}}>{part.label}</span><StatusPill state={part.complete?"done":part.partial?"partial":"empty"} label={part.count || (part.complete?"Complete":"Missing")}/></div>)}</div> : cell.key==="epvs" ? <div style={{display:"grid",gap:5,width:"100%",minWidth:0}}><StatusPill state={cell.state} label={row.epvs?.status || "Not Submitted"}/>{row.epvs && <><div style={{fontSize:9,color:"#475569"}}>Submitted: {dateTimeLabel(cell.submittedAt)}</div><div style={{fontSize:9,color:"#475569"}}>Last updated: {dateTimeLabel(cell.updatedAt)}</div><div style={{fontSize:9,color:"#64748b"}}>{cell.lastActivityType || "No recent activity detail"}</div></>}</div> : <StatusPill state={cell.state} label={cell.key==="product"?(cell.state==="done"?"Ordered":"Not Ordered"):cell.key==="scaffold"?"Not Tracked":(cell.state==="done"?"Complete":cell.state==="partial"?"Booked":"Not Booked")} detail={cell.detail}/>}</td>)}
-                <td style={td}><StatusPill state={row.hasDnoApplication?"done":"empty"} label={row.hasDnoApplication?"Application recorded":"Missing application"} detail={row.hasDnoApplication?"A DNO application record is linked to this deal":"No DNO application record is linked to this deal"}/></td>
-                <td style={td}><StatusPill state={row.progress.installationScheduled?"done":"empty"} label={row.progress.installationScheduled?"Booked":"Not Booked"} detail={row.progress.installDate?dateLabel(row.progress.installDate):"No installation date"}/></td>
-                <td style={td}><StatusPill state={row.progress.balanceStatus==="Paid"?"done":row.progress.balanceStatus==="Future"?"partial":"empty"} label={row.progress.balanceStatus} detail={row.progress.balanceStatus==="Future"?dateLabel(row.estimated_payment_date):money(row.balance_outstanding)}/></td>
-                <td style={{...td,whiteSpace:"nowrap"}}>{row.progress.stage}</td>
-              </>}
-            </tr>)}</tbody>
-          </table>
-        </div>}
-        <div style={{ padding: 12, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, borderTop: "1px solid #e8edf2" }}>
-          <button disabled={page === 0} onClick={() => setPage(p => Math.max(0, p - 1))} style={{ height: 32, padding: "0 11px", border: "1px solid #d8e0e8", borderRadius: 7, background: "#fff", cursor: page === 0 ? "not-allowed" : "pointer" }}>Previous</button><span style={{ fontSize: 11, color: "#64748b" }}>Page {page + 1} of {pages}</span><button disabled={page + 1 >= pages} onClick={() => setPage(p => Math.min(pages - 1, p + 1))} style={{ height: 32, padding: "0 11px", border: "1px solid #d8e0e8", borderRadius: 7, background: "#fff", cursor: page + 1 >= pages ? "not-allowed" : "pointer" }}>Next</button>
-        </div>
-      </div>
-      <div style={{ marginTop: 10, color: "#64748b", fontSize: 10 }}>Green = completed · Amber = pending / in progress · Red = missing / outstanding · Blue-grey = not tracked. Pipedrive stage is displayed for reference only; it does not drive operational statuses.</div>
+export default function SolarPipeline({onSelectDeal}){
+ const [rows,setRows]=useState([]),[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false),[error,setError]=useState(""),[search,setSearch]=useState(""),[branch,setBranch]=useState("all"),[expanded,setExpanded]=useState({}),[saving,setSaving]=useState({}),[lastUpdated,setLastUpdated]=useState(null)
+ const load=useCallback(async()=>{
+  if(!supabase){setError("Supabase is not configured.");setLoading(false);return}
+  setLoading(true);setError("")
+  try{
+   const {data:deals,error:de}=await supabase.from("deals").select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_data,deal_value,net_value,balance_outstanding,salesperson,salesperson_name,sale_date,status,pipedrive_stage,estimated_payment_date,installation_start_date,installation_completion_date,fit_team_1,appointment_row_id,branch,installation_roof_start_date,installation_electrics_start_date").order("sale_date",{ascending:false}).limit(2000)
+   if(de)throw de
+   const solar=(deals||[]).filter(d=>isSolar(d)&&!/customer\s+cancelled|decline/i.test(String(d.status||"")+" "+String(d.pipedrive_stage||"")+" "+String(d.pipedrive_data?.status||"")+" "+String(d.pipedrive_data?.stage||"")))
+   const ids=solar.map(d=>String(d.id)),contracts=solar.map(d=>d.contract_number).filter(Boolean)
+   const [dr,ar,er,nr,sr,ur,mr]=await Promise.all([
+    ids.length?supabase.from("deal_documents").select("deal_id,category,file_name,created_at").in("deal_id",ids):Promise.resolve({data:[],error:null}),
+    ids.length?supabase.from("deal_survey_answers").select("deal_id,answers").in("deal_id",ids):Promise.resolve({data:[],error:null}),
+    ids.length?supabase.from("epvs_submissions").select("linked_deal_id,status,epvs_created_at,epvs_updated_at,last_activity_at").in("linked_deal_id",ids):Promise.resolve({data:[],error:null}),
+    ids.length?supabase.from("dno_applications").select("deal_id,status,submitted_at,export_mpan,export_mpan_received_at,export_mpan_confirmed_at,updated_at,created_at").in("deal_id",ids).order("updated_at",{ascending:false}):Promise.resolve({data:[],error:null}),
+    ids.length?supabase.from("napit_signoffs").select("deal_id,traffic_light,sign_off_date,updated_at").in("deal_id",ids).not("deal_id","is",null).order("sign_off_date",{ascending:false}):Promise.resolve({data:[],error:null}),
+    contracts.length?supabase.from("units").select("UUID,appointment_id,contract_number,supplier,ordered_date,unit_type").in("contract_number",contracts):Promise.resolve({data:[],error:null}),
+    ids.length?supabase.from("solar_pipeline_milestones").select("deal_id,milestone_key,status,completed_at,notes").in("deal_id",ids):Promise.resolve({data:[],error:null})
+   ])
+   for(const r of [dr,ar,er,nr,sr,ur,mr])if(r.error)throw r.error
+   const docs=new Map(),answers=new Map(),epvs=new Map(),dnos=new Map(),napits=new Map(),manual=new Map()
+   ;(dr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!docs.has(k))docs.set(k,[]);docs.get(k).push(x)})
+   ;(ar.data||[]).forEach(x=>answers.set(String(x.deal_id),x.answers||{}))
+   ;(er.data||[]).forEach(x=>{const k=String(x.linked_deal_id),old=epvs.get(k);if(!old||String(x.last_activity_at||x.epvs_updated_at||x.epvs_created_at||"")>String(old.last_activity_at||old.epvs_updated_at||old.epvs_created_at||""))epvs.set(k,x)})
+   ;(nr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!dnos.has(k))dnos.set(k,x)})
+   ;(sr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!napits.has(k))napits.set(k,x)})
+   ;(mr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!manual.has(k))manual.set(k,{});manual.get(k)[x.milestone_key]=x})
+   const mapped=solar.map(deal=>{
+    const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
+    const units=(ur.data||[]).filter(u=>(deal.contract_number&&u.contract_number===deal.contract_number)||(deal.appointment_row_id&&u.appointment_id===deal.appointment_row_id))
+    const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit,units),saved=manual.get(id)||{}
+    const milestones=MILESTONES.map(m=>{const auto=detected[m.key],man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||"Manual entry required",automatic:Boolean(auto),notes:man?.notes||""}})
+    return {...deal,milestones,epvs:ep,dno,napit,branch:deal.branch||"Unassigned"}
+   })
+   setRows(mapped);setLastUpdated(new Date())
+  }catch(e){console.error("Unable to load solar pipeline:",e);setError(e?.message||"Unable to load Solar Pipeline.")}
+  finally{setLoading(false);setRefreshing(false)}
+ },[])
+ useEffect(()=>{load()},[load])
+ const branches=useMemo(()=>[...new Set(rows.map(r=>r.branch).filter(Boolean))].sort(),[rows])
+ const filtered=useMemo(()=>{const q=search.trim().toLowerCase();return rows.filter(r=>(!q||[r.customer_name,r.postcode,r.address,r.contract_number,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q)))&&(branch==="all"||r.branch===branch))},[rows,search,branch])
+ const totals=useMemo(()=>({jobs:rows.length,complete:rows.filter(r=>r.milestones.every(m=>m.status==="Complete")).length,missing:rows.reduce((n,r)=>n+r.milestones.filter(m=>m.status==="Not Found").length,0),balance:rows.reduce((n,r)=>n+(Number(r.balance_outstanding)||0),0)}),[rows])
+ const updateMilestone=async(deal,key,status)=>{
+  const row=rows.find(r=>r.id===deal.id),m=row?.milestones.find(x=>x.key===key);if(!m||m.automatic)return
+  const token=deal.id+":"+key;setSaving(s=>({...s,[token]:true}))
+  const completedAt=status==="Complete"?(m.date||new Date().toISOString().slice(0,10)):null
+  const payload={deal_id:deal.id,milestone_key:key,status,completed_at:completedAt,notes:m.notes||"",updated_at:new Date().toISOString()}
+  const {error:e}=await supabase.from("solar_pipeline_milestones").upsert(payload,{onConflict:"deal_id,milestone_key"})
+  if(e){setError(e.message);setSaving(s=>({...s,[token]:false}));return}
+  setRows(current=>current.map(r=>r.id!==deal.id?r:{...r,milestones:r.milestones.map(x=>x.key!==key?x:{...x,status,date:completedAt})}))
+  setSaving(s=>({...s,[token]:false}))
+ }
+ return <section style={{padding:"24px 26px 42px",background:"#f6f8fb",minHeight:"100%",boxSizing:"border-box",color:"#17212b"}}><div style={{maxWidth:1700,margin:"0 auto"}}>
+  <div style={{background:"linear-gradient(110deg,#142f55,#245b91)",borderRadius:14,padding:"21px 24px",color:"#fff",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",marginBottom:17}}>
+   <div style={{display:"flex",alignItems:"center",gap:14}}><div style={{width:46,height:46,borderRadius:12,background:"rgba(255,255,255,.13)",display:"grid",placeItems:"center"}}><Sun size={24}/></div><div><div style={{fontSize:10,letterSpacing:".12em",fontWeight:800,opacity:.8}}>HOMESHIELD · WORK IN PROGRESS</div><h1 style={{margin:"4px 0",fontSize:25}}>Solar Pipeline</h1><div style={{fontSize:12,opacity:.85}}>Solar jobs from sale through to NAPIT sign off · Automatically detected where CRM data exists</div></div></div>
+   <button onClick={()=>{setRefreshing(true);load()}} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
+  </div>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:11,marginBottom:14}}>{[["Solar jobs",totals.jobs],["Fully completed",totals.complete],["Milestones Not Found",totals.missing],["Outstanding balance",money(totals.balance)]].map(([l,v])=><div key={l} style={{...panel,padding:15}}><div style={{fontSize:11,color:"#667085"}}>{l}</div><div style={{fontSize:23,fontWeight:850,color:"#173454",marginTop:6}}>{v}</div></div>)}</div>
+  <div style={{...panel,padding:12,display:"flex",gap:9,alignItems:"center",flexWrap:"wrap",marginBottom:14}}><div style={{position:"relative",flex:"1 1 260px"}}><Search size={15} style={{position:"absolute",left:10,top:11,color:"#98a2b3"}}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract, postcode…" style={{height:37,width:"100%",boxSizing:"border-box",border:"1px solid #d8e0e8",borderRadius:8,padding:"0 10px 0 32px",fontSize:12}}/></div><select value={branch} onChange={e=>setBranch(e.target.value)} style={{height:37,minWidth:150,border:"1px solid #d8e0e8",borderRadius:8,padding:"0 10px",background:"#fff",fontSize:12}}><option value="all">All branches</option>{branches.map(b=><option key={b}>{b}</option>)}</select><span style={{fontSize:11,color:"#667085",marginLeft:"auto"}}>{lastUpdated?"Updated "+lastUpdated.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):""}</span></div>
+  {error&&<div style={{marginBottom:13,padding:12,borderRadius:8,background:"#fff1f2",border:"1px solid #fecaca",color:"#b42318",fontSize:12}}><AlertCircle size={14} style={{verticalAlign:"middle",marginRight:6}}/>{error}</div>}
+  {loading?<div style={{...panel,padding:40,textAlign:"center",color:"#667085"}}>Loading solar jobs…</div>:filtered.length===0?<div style={{...panel,padding:40,textAlign:"center",color:"#667085"}}>No solar jobs match this search.</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,390px),1fr))",gap:13}}>
+   {filtered.map(row=>{const done=row.milestones.filter(m=>m.status==="Complete").length,pct=Math.round(done/MILESTONES.length*100),next=row.milestones.find(m=>m.status!=="Complete"),open=Boolean(expanded[row.id]);return <article key={row.id} style={{...panel,overflow:"hidden"}}>
+    <div style={{padding:"15px 16px 12px",borderBottom:"1px solid #edf0f4"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}><div style={{minWidth:0,flex:1}}><div style={{fontSize:14,fontWeight:850,color:"#172b4d"}}>{row.customer_name||"Unnamed customer"}</div><div style={{fontSize:11,color:"#667085",marginTop:5}}>{row.contract_number||"No contract"} · {row.postcode||"No postcode"}</div></div><button onClick={()=>onSelectDeal?.(row)} style={{border:"1px solid #dbe3ec",background:"#fff",borderRadius:7,padding:"6px 9px",fontSize:10,fontWeight:750,color:"#245b91",cursor:"pointer",whiteSpace:"nowrap"}}>Open deal <ChevronRight size={12} style={{verticalAlign:"middle"}}/></button></div>
+     <div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:10,color:"#667085",marginTop:10}}><span>Sold: {dateLabel(row.sale_date)}</span><span>{row.salesperson_name||row.salesperson||"No salesperson"}</span><span>{row.branch}</span></div>
+     <div style={{display:"flex",justifyContent:"space-between",marginTop:13,fontSize:10,color:"#667085"}}><span>{done} / {MILESTONES.length} complete</span><strong style={{color:"#173454"}}>{pct}%</strong></div><div style={{height:7,background:"#edf1f5",borderRadius:20,overflow:"hidden",marginTop:6}}><div style={{height:"100%",width:pct+"%",background:"#23834f",borderRadius:20}}/></div><div style={{fontSize:11,color:"#475467",marginTop:9}}>Next: <strong>{next?.label||"Pipeline complete"}</strong></div><div style={{fontSize:11,color:"#475467",marginTop:5}}>Outstanding balance: <strong>{money(row.balance_outstanding)}</strong></div>
     </div>
-  </section>
+    <div style={{padding:"10px 15px 13px",display:"grid",gap:7}}>{row.milestones.map((m,i)=>{const token=row.id+":"+m.key,canEdit=!m.automatic;return <div key={m.key} style={{display:"grid",gridTemplateColumns:"22px minmax(0,1fr) auto",gap:8,alignItems:"center"}}><span style={{width:21,height:21,borderRadius:7,display:"grid",placeItems:"center",background:m.status==="Complete"?"#e6f5eb":m.status==="In Progress"?"#fff5dc":"#f1f3f6",color:m.status==="Complete"?"#187443":"#8290a2",fontSize:10,fontWeight:800}}>{m.status==="Complete"?"✓":i+1}</span><div style={{minWidth:0}}><div style={{fontSize:11,fontWeight:700,color:"#344054"}}>{m.label}</div><div style={{fontSize:9,color:"#98a2b3",marginTop:2}}>{m.date?dateLabel(m.date):m.source}</div></div>{canEdit?<select disabled={Boolean(saving[token])} value={m.status} onChange={e=>updateMilestone(row,m.key,e.target.value)} style={{maxWidth:116,width:"100%",height:28,border:"1px solid #dce3eb",borderRadius:7,padding:"0 5px",fontSize:10,background:"#fff",color:"#475467"}}><option>Not Found</option><option>In Progress</option><option>Complete</option></select>:<Status status={m.status}/>}</div>})}
+     <button onClick={()=>setExpanded(v=>({...v,[row.id]:!v[row.id]}))} style={{marginTop:5,width:"100%",height:32,border:"1px solid #e1e7ee",borderRadius:7,background:"#f8fafc",fontSize:10,fontWeight:750,color:"#475467",cursor:"pointer"}}>{open?"Hide job details":"Show job details"}</button>
+     {open&&<div style={{padding:11,background:"#f8fafc",borderRadius:8,fontSize:11,color:"#475467",display:"grid",gap:6}}><div><strong>Address:</strong> {row.address||"Not recorded"}</div><div><strong>Phone:</strong> {row.phone||"Not recorded"}</div><div><strong>Email:</strong> {row.email||"Not recorded"}</div><div><strong>Deal value:</strong> {money(row.deal_value)}</div><div><strong>Installation date:</strong> {dateLabel(row.installation_start_date)}</div><div><strong>EPVS:</strong> {row.epvs?.status||"Not Found"}</div><div><strong>DNO:</strong> {row.dno?.status||"Not Found"}</div><div><strong>NAPIT:</strong> {row.napit?.traffic_light||"Not Found"}</div></div>}
+    </div>
+   </article>})}
+  </div>}
+  <div style={{marginTop:12,fontSize:10,color:"#778397"}}>Green = detected complete · Amber = in progress · Grey = Not Found / awaiting manual update. Automatically detected milestones are read-only; milestones without a CRM source can be updated on the card.</div>
+ </div></section>
 }
