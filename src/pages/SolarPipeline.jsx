@@ -9,7 +9,7 @@ const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:13,boxSha
 const dateLabel=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
 const money=v=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0}):"—"
 const isSolar=d=>/solar|photovoltaic|\bpv\b/i.test(String(d.product||"")+" "+String(d.pipedrive_data?.product||""))
-const statusStyle=s=>s==="Complete"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:s==="Booked"?{background:"#e8f1ff",color:"#245b91",border:"1px solid #c7dcff"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
+const statusStyle=s=>s==="Complete"||s==="Paid"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:s==="Outstanding"?{background:"#fff0f0",color:"#b42318",border:"1px solid #f3c4c4"}:s==="Booked"?{background:"#e8f1ff",color:"#245b91",border:"1px solid #c7dcff"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
 function Status({status}){return <span style={{display:"inline-flex",borderRadius:20,padding:"4px 8px",fontSize:10,fontWeight:750,whiteSpace:"nowrap",...statusStyle(status)}}>{status}</span>}
 function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const hasDoc=(...cats)=>docs.some(x=>cats.includes(x.category))
@@ -39,7 +39,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  product_ordered:null,
  installation_booked:installationStart?{status:"Complete",date:installationStart,source:"Installation start date recorded"}:null,
  installation_complete:installationCompletion?{status:"Complete",date:installationCompletion,source:"Installation completion date recorded"}:null,
- balance:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""?{status:Number(deal.balance_outstanding)>0?"In Progress":"Complete",source:"Outstanding balance: "+money(deal.balance_outstanding),value:money(deal.balance_outstanding)}:null,
+ balance:{status:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""&&Number(deal.balance_outstanding)<=0?"Paid":"Outstanding",source:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""?"Balance: "+money(deal.balance_outstanding):"Balance not recorded",value:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""?money(deal.balance_outstanding):null},
  dno_submitted:dno?{status:dnoSubmitted?"Complete":"In Progress",date:dno.submitted_at,source:dno.status||"DNO application record found"}:null,
  handover_sent:null,
  export_mpan_sent:mpan?{status:"Complete",date:dno.export_mpan_received_at||dno.export_mpan_confirmed_at,source:"Export MPAN recorded on DNO application"}:null,
