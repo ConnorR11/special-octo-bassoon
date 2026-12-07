@@ -11,7 +11,7 @@ const money=v=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-GB",{styl
 const isSolar=d=>/solar|photovoltaic|\bpv\b/i.test(String(d.product||"")+" "+String(d.pipedrive_data?.product||""))
 const statusStyle=s=>s==="Complete"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
 function Status({status}){return <span style={{display:"inline-flex",borderRadius:20,padding:"4px 8px",fontSize:10,fontWeight:750,whiteSpace:"nowrap",...statusStyle(status)}}>{status}</span>}
-function detectMilestones(deal,docs,answers,epvs,dno,napit,units){
+function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const hasDoc=(...cats)=>docs.some(x=>cats.includes(x.category))
  const hasAnswers=Object.values(answers||{}).some(v=>v!==null&&v!==undefined&&String(v).trim()!=="")
  const surveyParts=[
@@ -25,14 +25,13 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit,units){
  const epvsState=String(epvs?.status||"").toLowerCase()
  const epvsComplete=epvsState.includes("validat")||epvsState==="registered"||epvsState==="audited"
  const dnoSubmitted=Boolean(dno?.submitted_at||["submitted","approved"].includes(String(dno?.status||"").toLowerCase()))
- const ordered=units.filter(x=>x.ordered_date||x.supplier)
  const booked=deal.installation_start_date||deal.installation_roof_start_date||deal.installation_electrics_start_date
  const mpan=Boolean(dno?.export_mpan||dno?.export_mpan_received_at||dno?.export_mpan_confirmed_at)
  const napitDone=Boolean(napit?.sign_off_date&&String(napit.traffic_light||"").toLowerCase()==="green")
  return {
  sold:deal.sale_date?{status:"Complete",date:deal.sale_date,source:"Deal sale date"}:null,
- sales_survey:hasDoc("survey_pdf")?{status:"Complete",date:docs.filter(x=>x.category==="survey_pdf").map(x=>x.created_at).filter(Boolean).sort().at(-1),source:"Survey PDF uploaded"}:null,
- technical_survey:(hasAnswers||hasDoc("survey_photos","survey_video"))?{status:"Complete",source:"Technical survey answers / photos / video found"}:null,
+ sales_survey:foundSurveyParts.length?{status:foundSurveyParts.length===4?"Complete":"In Progress",date:latestSurveyDate,source:foundSurveyParts.map(x=>x.label).join(", ")+` (${foundSurveyParts.length}/4 found)`}:null,
+ technical_survey:null,
  cover_called:null,
  epvs:epvs?{status:epvsComplete?"Complete":"In Progress",date:epvs.epvs_updated_at||epvs.epvs_created_at,source:epvs.status||"EPVS record found"}:null,
  installation_booked:booked?{status:"Complete",date:booked,source:"Installation date recorded"}:null,
@@ -53,17 +52,16 @@ export default function SolarPipeline({onSelectDeal}){
    const {data:deals,error:de}=await supabase.from("deals").select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_data,deal_value,net_value,balance_outstanding,salesperson,salesperson_name,sale_date,status,pipedrive_stage,estimated_payment_date,installation_start_date,installation_completion_date,fit_team_1,appointment_row_id,branch,installation_roof_start_date,installation_electrics_start_date").order("sale_date",{ascending:false}).limit(2000)
    if(de)throw de
    const solar=(deals||[]).filter(d=>isSolar(d)&&!/customer\s+cancelled|decline/i.test(String(d.status||"")+" "+String(d.pipedrive_stage||"")+" "+String(d.pipedrive_data?.status||"")+" "+String(d.pipedrive_data?.stage||"")))
-   const ids=solar.map(d=>String(d.id)),contracts=solar.map(d=>d.contract_number).filter(Boolean)
-   const [dr,ar,er,nr,sr,ur,mr]=await Promise.all([
+   const ids=solar.map(d=>String(d.id))
+   const [dr,ar,er,nr,sr,mr]=await Promise.all([
     ids.length?supabase.from("deal_documents").select("deal_id,category,file_name,created_at").in("deal_id",ids):Promise.resolve({data:[],error:null}),
     ids.length?supabase.from("deal_survey_answers").select("deal_id,answers").in("deal_id",ids):Promise.resolve({data:[],error:null}),
     ids.length?supabase.from("epvs_submissions").select("linked_deal_id,status,epvs_created_at,epvs_updated_at,last_activity_at").in("linked_deal_id",ids):Promise.resolve({data:[],error:null}),
     ids.length?supabase.from("dno_applications").select("deal_id,status,submitted_at,export_mpan,export_mpan_received_at,export_mpan_confirmed_at,updated_at,created_at").in("deal_id",ids).order("updated_at",{ascending:false}):Promise.resolve({data:[],error:null}),
     ids.length?supabase.from("napit_signoffs").select("deal_id,traffic_light,sign_off_date,updated_at").in("deal_id",ids).not("deal_id","is",null).order("sign_off_date",{ascending:false}):Promise.resolve({data:[],error:null}),
-    contracts.length?supabase.from("units").select("UUID,appointment_id,contract_number,supplier,ordered_date,unit_type").in("contract_number",contracts):Promise.resolve({data:[],error:null}),
     ids.length?supabase.from("solar_pipeline_milestones").select("deal_id,milestone_key,status,completed_at,notes").in("deal_id",ids):Promise.resolve({data:[],error:null})
    ])
-   for(const r of [dr,ar,er,nr,sr,ur,mr])if(r.error)throw r.error
+   for(const r of [dr,ar,er,nr,sr,mr])if(r.error)throw r.error
    const docs=new Map(),answers=new Map(),epvs=new Map(),dnos=new Map(),napits=new Map(),manual=new Map()
    ;(dr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!docs.has(k))docs.set(k,[]);docs.get(k).push(x)})
    ;(ar.data||[]).forEach(x=>answers.set(String(x.deal_id),x.answers||{}))
@@ -73,8 +71,7 @@ export default function SolarPipeline({onSelectDeal}){
    ;(mr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!manual.has(k))manual.set(k,{});manual.get(k)[x.milestone_key]=x})
    const mapped=solar.map(deal=>{
     const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
-    const units=(ur.data||[]).filter(u=>(deal.contract_number&&u.contract_number===deal.contract_number)||(deal.appointment_row_id&&u.appointment_id===deal.appointment_row_id))
-    const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit,units),saved=manual.get(id)||{}
+    const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit),saved=manual.get(id)||{}
     const milestones=MILESTONES.map(m=>{const raw=detected[m.key],auto=raw&&raw.status!=="Not Found"?raw:null,man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",automatic:Boolean(auto),notes:man?.notes||""}})
     return {...deal,milestones,epvs:ep,dno,napit,branch:deal.branch||"Unassigned"}
    })
