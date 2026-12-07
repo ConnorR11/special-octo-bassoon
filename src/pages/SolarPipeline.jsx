@@ -22,8 +22,6 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  ]
  const foundSurveyParts=surveyParts.filter(x=>x.found)
  const latestSurveyDate=docs.filter(x=>["survey_video","survey_photos","electricity_bill_epvs_waiver"].includes(x.category)).map(x=>x.created_at).filter(Boolean).sort().at(-1)
- const epvsState=String(epvs?.status||"").toLowerCase()
- const epvsComplete=epvsState.includes("validat")||epvsState==="registered"||epvsState==="audited"
  const dnoSubmitted=Boolean(dno?.submitted_at||["submitted","approved"].includes(String(dno?.status||"").toLowerCase()))
  const installationStart=deal.installation_start_date||deal.installation_roof_start_date||deal.installation_electrics_start_date
  const installationCompletion=deal.installation_completion_date
@@ -36,7 +34,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  sales_survey:foundSurveyParts.length?{status:foundSurveyParts.length===4?"Complete":"In Progress",date:latestSurveyDate,source:foundSurveyParts.map(x=>x.label).join(", ")+` (${foundSurveyParts.length}/4 found)`}:null,
  technical_survey:null,
  cover_called:null,
- epvs:epvs?{status:epvsComplete?"Complete":"In Progress",date:epvs.epvs_updated_at||epvs.epvs_created_at,source:epvs.status||"EPVS record found"}:null,
+ epvs:{status:epvs?(epvs.status||"Application found"):"Not Submitted",date:epvs?.epvs_updated_at||epvs?.epvs_created_at||null,source:epvs?"EPVS application status":"No EPVS application found"},
 
  product_ordered:null,
  installation:installationStatus?{status:installationStatus,date:installationDate,source:installationCompletion?"Installation completion date recorded":installationStatus==="Booked"?"Future installation start date":"Installation start date reached"}:null,
