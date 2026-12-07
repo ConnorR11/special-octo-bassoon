@@ -458,11 +458,11 @@ export default function DNOApplications({ onSelectDeal }) {
                   <div style={{fontSize:11,color:"#667085",marginTop:3}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
                   <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,marginTop:7}}>
                     {["G98","G99"].map(type=>{
-                      const stat=item.types[type]
+                      const stat=item.types?.[type] || {count:0,average:null}
                       return <div key={type} style={{background:"#f8fafc",border:"1px solid #edf0f4",borderRadius:7,padding:"7px 8px"}}>
                         <div style={{fontSize:10,fontWeight:800,color:type==="G98"?"#2563eb":"#16803c"}}>{type}</div>
                         <div style={{fontSize:12,fontWeight:750,color:"#344054",marginTop:3}}>{stat.count} apps</div>
-                        <div style={{fontSize:10,color:"#667085",marginTop:2}}>{stat.count?stat.average.toFixed(1)+" avg days":"No completed apps"}</div>
+                        <div style={{fontSize:10,color:"#667085",marginTop:2}}>{stat.count && Number.isFinite(stat.average)?stat.average.toFixed(1)+" avg days":"No completed apps"}</div>
                       </div>
                     })}
                   </div>
