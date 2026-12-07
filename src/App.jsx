@@ -308,6 +308,8 @@ function App() {
     pageContent = <OutstandingSolarSurveys onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "solar-pipeline") {
     pageContent = <SolarPipeline onSelectDeal={deal => handleDealSelect(deal, page)}/>
+  } else if (page === "solar-pipeline-kanban") {
+    pageContent = <SolarPipelineKanban onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "solar-compliance-kanban") {
     pageContent = <SolarComplianceKanban onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "unit-work") {
