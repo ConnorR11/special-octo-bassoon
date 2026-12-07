@@ -40,7 +40,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  installation_booked:installationStart?{status:"Complete",date:installationStart,source:"Installation start date recorded"}:null,
  installation_complete:installationCompletion?{status:"Complete",date:installationCompletion,source:"Installation completion date recorded"}:null,
  balance:{status:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""&&Number(deal.balance_outstanding)<=0?"Paid":"Outstanding",source:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""?"Balance: "+money(deal.balance_outstanding):"Balance not recorded",value:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""?money(deal.balance_outstanding):null},
- dno_submitted:dno?{status:dnoSubmitted?"Complete":"In Progress",date:dno.submitted_at,source:dno.status||"DNO application record found"}:null,
+ dno_submitted:{status:dno?(dnoSubmitted?"Complete":"In Progress"):"Not Submitted",date:dno?.submitted_at||null,source:dno?(dno.status||"DNO application record found"):"No DNO application found"},
  handover_sent:null,
  export_mpan_sent:mpan?{status:"Complete",date:dno.export_mpan_received_at||dno.export_mpan_confirmed_at,source:"Export MPAN recorded on DNO application"}:null,
  napit_signed:{status:(String(napit?.traffic_light||"").trim()?String(napit.traffic_light).trim().toLowerCase().replace(/^\\w/,c=>c.toUpperCase()):"Not Found"),date:napit?.sign_off_date||null,source:napit?.traffic_light?"NAPIT traffic light":"No NAPIT sign-off record"}
@@ -93,7 +93,7 @@ export default function SolarPipeline({onSelectDeal}){
    const mapped=solar.map(deal=>{
     const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
     const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit),saved=manual.get(id)||{}
-    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],forcedAuto=["sales_survey","napit_signed","installation_complete"].includes(m.key),auto=forcedAuto?raw:(raw&&raw.status!=="Not Found"?raw:null),man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto)||forcedAuto,notes:man?.notes||""}})
+    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],forcedAuto=["sales_survey","napit_signed","installation_complete","dno_submitted"].includes(m.key),auto=forcedAuto?raw:(raw&&raw.status!=="Not Found"?raw:null),man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto)||forcedAuto,notes:man?.notes||""}})
     return {...deal,milestones,epvs:ep,dno,napit,branch:deal.branch||"Unassigned"}
    })
    setRows(mapped);setLastUpdated(new Date())
