@@ -42,6 +42,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [decisionStats,setDecisionStats] = useState([])
   const [dnoSupplierStats,setDnoSupplierStats] = useState([])
   const [submittedByStats,setSubmittedByStats] = useState([])
+  const [submissionMethodStats,setSubmissionMethodStats] = useState([])
   const [turnaroundPeriodStats,setTurnaroundPeriodStats] = useState({ytd:{G98:null,G99:null},last4Weeks:{G98:null,G99:null},lastWeek:{G98:null,G99:null}})
   const [openSearch,setOpenSearch] = useState("")
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
@@ -136,6 +137,22 @@ export default function DNOApplications({ onSelectDeal }) {
         }
       })
       setDnoSupplierStats([...supplierGroups.values()].map(group=>({...group,average:group.totalDays/group.count,types:Object.fromEntries(Object.entries(group.types).map(([type,value])=>[type,{...value,average:value.count?value.totalDays/value.count:null}]))})).sort((a,b)=>b.count-a.count))
+      const submissionMethodGroups = new Map()
+      allAppRows.forEach(row => {
+        if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
+        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
+        const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
+        const days = (received.getTime() - submitted.getTime()) / 86400000
+        if (!Number.isFinite(days) || days < 0) return
+        const method = String(row.submission_method || "").trim() || "Not specified"
+        if (!submissionMethodGroups.has(method)) submissionMethodGroups.set(method,{method,totalDays:0,count:0,types:{G98:{totalDays:0,count:0},G99:{totalDays:0,count:0}}})
+        const group = submissionMethodGroups.get(method)
+        group.totalDays += days
+        group.count += 1
+        group.types[row.application_type].totalDays += days
+        group.types[row.application_type].count += 1
+      })
+      setSubmissionMethodStats([...submissionMethodGroups.values()].map(group=>({...group,average:group.totalDays/group.count,types:Object.fromEntries(Object.entries(group.types).map(([type,value])=>[type,{...value,average:value.count?value.totalDays/value.count:null}]))})).sort((a,b)=>b.count-a.count))
       const profileNames = new Map((profilesResult.data || []).map(profile=>[String(profile.id),String(profile.full_name || profile.display_name || "Unnamed user")]))
       const submittedByGroups = new Map()
       allAppRows.forEach(row => {
@@ -379,15 +396,16 @@ export default function DNOApplications({ onSelectDeal }) {
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(320px,1fr))",gap:18}}>
         {[
           {title:"By DNO supplier",rows:dnoSupplierStats,key:"supplier"},
-          {title:"By submitted by",rows:submittedByStats,key:"submitter"}
+          {title:"By submitted by",rows:submittedByStats,key:"submitter"},
+          {title:"By submission method",rows:submissionMethodStats,key:"method"}
         ].map(section=><div key={section.key} style={{minWidth:0}}>
           <div style={{fontSize:13,fontWeight:800,color:"#344054",marginBottom:8}}>{section.title}</div>
           {loading?<div style={{padding:12,fontSize:11,color:"#667085"}}>Loading…</div>:section.rows.length===0?<div style={{padding:12,fontSize:11,color:"#667085"}}>No completed applications to show.</div>:<div style={{border:"1px solid #e8edf3",borderRadius:9,overflow:"hidden"}}>
             <div style={{display:"grid",gridTemplateColumns:"minmax(110px,1.5fr) repeat(2,minmax(105px,1fr))",gap:8,padding:"8px 10px",background:"#f8fafc",fontSize:10,fontWeight:800,color:"#667085"}}>
-              <div>{section.key==="supplier"?"DNO supplier":"Submitted by"}</div><div style={{color:"#2563eb"}}>G98</div><div style={{color:"#16803c"}}>G99</div>
+              <div>{section.key==="supplier"?"DNO supplier":section.key==="submitter"?"Submitted by":"Submission method"}</div><div style={{color:"#2563eb"}}>G98</div><div style={{color:"#16803c"}}>G99</div>
             </div>
-            {section.rows.map((item,index)=><div key={section.key==="supplier"?item.supplier:item.id} style={{display:"grid",gridTemplateColumns:"minmax(110px,1.5fr) repeat(2,minmax(105px,1fr))",gap:8,padding:"10px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
-              <div style={{fontSize:11,fontWeight:700,color:"#344054",overflowWrap:"anywhere"}}>{section.key==="supplier"?item.supplier:item.name}<div style={{fontSize:10,fontWeight:500,color:"#98a2b3",marginTop:2}}>{item.count} apps · {item.average.toFixed(1)}d overall</div></div>
+            {section.rows.map((item,index)=><div key={section.key==="supplier"?item.supplier:section.key==="submitter"?item.id:item.method} style={{display:"grid",gridTemplateColumns:"minmax(110px,1.5fr) repeat(2,minmax(105px,1fr))",gap:8,padding:"10px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
+              <div style={{fontSize:11,fontWeight:700,color:"#344054",overflowWrap:"anywhere"}}>{section.key==="supplier"?item.supplier:section.key==="submitter"?item.name:item.method}<div style={{fontSize:10,fontWeight:500,color:"#98a2b3",marginTop:2}}>{item.count} apps · {item.average.toFixed(1)}d overall</div></div>
               {["G98","G99"].map(type=>{
                 const stat=item.types?.[type]||{count:0,average:null}
                 return <div key={type} style={{background:"#f8fafc",borderRadius:7,padding:"7px 8px",minWidth:0}}>
