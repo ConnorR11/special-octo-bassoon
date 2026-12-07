@@ -126,12 +126,16 @@ export default function DNOApplications({ onSelectDeal }) {
         const days = (received.getTime() - submitted.getTime()) / 86400000
         if (!Number.isFinite(days) || days < 0) return
         const supplier = String(row.dno_provider || "").trim() || "Not specified"
-        if (!supplierGroups.has(supplier)) supplierGroups.set(supplier,{supplier,totalDays:0,count:0})
+        if (!supplierGroups.has(supplier)) supplierGroups.set(supplier,{supplier,totalDays:0,count:0,types:{G98:{totalDays:0,count:0},G99:{totalDays:0,count:0}}})
         const group = supplierGroups.get(supplier)
         group.totalDays += days
         group.count += 1
+        if (["G98","G99"].includes(row.application_type)) {
+          group.types[row.application_type].totalDays += days
+          group.types[row.application_type].count += 1
+        }
       })
-      setDnoSupplierStats([...supplierGroups.values()].map(group=>({...group,average:group.totalDays/group.count})).sort((a,b)=>b.count-a.count))
+      setDnoSupplierStats([...supplierGroups.values()].map(group=>({...group,average:group.totalDays/group.count,types:Object.fromEntries(Object.entries(group.types).map(([type,value])=>[type,{...value,average:value.count?value.totalDays/value.count:null}]))})).sort((a,b)=>b.count-a.count))
       const profileNames = new Map((profilesResult.data || []).map(profile=>[String(profile.id),String(profile.full_name || profile.display_name || "Unnamed user")]))
       const submittedByGroups = new Map()
       allAppRows.forEach(row => {
@@ -351,144 +355,49 @@ export default function DNOApplications({ onSelectDeal }) {
       <button onClick={()=>setRefreshKey(v=>v+1)} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
-    <style>{`.dno-analytics-grid{display:grid;grid-template-columns:minmax(190px,0.72fr) minmax(560px,2.15fr) minmax(360px,1.2fr);gap:24px;align-items:start}.dno-analytics-grid>div{min-width:0}.dno-monthly-chart{width:100%;overflow-x:auto}.dno-supplier-chart{grid-template-columns:minmax(145px,0.8fr) minmax(0,1.2fr)}@media(min-width:1500px){.dno-analytics-grid{grid-template-columns:210px minmax(650px,2fr) minmax(390px,1.1fr);gap:28px}}@media(max-width:1100px) and (min-width:761px){.dno-analytics-grid{grid-template-columns:180px minmax(420px,1fr);gap:18px}.dno-analytics-grid>div:last-child{grid-column:1/-1;border-left:0!important;border-top:1px solid #edf0f4;padding:16px 0 0!important}.dno-supplier-chart{grid-template-columns:180px minmax(0,1fr)}}@media(max-width:760px){.dno-analytics-grid{grid-template-columns:minmax(0,1fr)!important;gap:16px!important;padding:14px!important}.dno-analytics-grid>div{min-width:0!important;width:100%;border-left:0!important;border-top:1px solid #edf0f4;padding:14px 0 0!important}.dno-analytics-grid>div:first-child{border-top:0;padding-top:0!important}.dno-monthly-chart{overflow-x:auto}.dno-monthly-chart svg{min-width:520px}.dno-supplier-chart{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}.dno-supplier-chart svg{max-width:180px}}`}</style><div className="dno-analytics-grid" style={{...cardStyle,padding:20,marginBottom:16}}>
-      <div style={{display:"flex",flexDirection:"column",gap:10,justifyContent:"center",paddingRight:4}}>
-        <div style={{fontSize:10,fontWeight:800,color:"#667085",letterSpacing:".08em",textTransform:"uppercase",marginBottom:1}}>Average turnaround</div>
-        {[["ytd","Year to date"],["last4Weeks","Last 4 weeks"],["lastWeek","Last week"]].map(([period,label])=><div key={period} style={{padding:"12px 10px",border:"1px solid #e5eaf0",borderRadius:10,background:"#f8fafc"}}>
-          <div style={{fontSize:11,fontWeight:800,color:"#475467",marginBottom:8}}>{label}</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            {["G98","G99"].map(type=>{const stat=turnaroundPeriodStats[period]?.[type];const accent=type==="G98"?"#2563eb":"#16a34a";return <div key={type} style={{borderLeft:"3px solid "+accent,paddingLeft:7,minWidth:0}}>
-              <div style={{fontSize:10,fontWeight:800,color:"#475467"}}>{type}</div>
-              <div style={{fontSize:20,fontWeight:800,lineHeight:1.1,color:"#1d2939",marginTop:4}}>{loading?"—":stat?stat.average.toFixed(1):"—"}<span style={{fontSize:9,fontWeight:650,color:"#667085",marginLeft:2}}>d</span></div>
-              <div style={{fontSize:9,color:"#667085",marginTop:3}}>{loading?"Loading":stat?stat.count+" completed":"No completed apps"}</div>
-            </div>})}
-          </div>
-        </div>)}
-      </div>
-      <div style={{minWidth:0,paddingRight:2}}>
-        <div style={{display:"flex",flexDirection:"column",alignItems:"stretch",gap:12,marginBottom:12}}>
-          <div><div style={{fontSize:15,fontWeight:750,color:"#1d2939",letterSpacing:"-.01em"}}>Monthly average days to export MPAN</div><div style={{fontSize:11,color:"#667085",marginTop:4}}>Submission month to export MPAN received · completed applications only</div></div>
-          {(()=>{
-            const totals=decisionStats.reduce((acc,item)=>{
-              if(!acc[item.method])acc[item.method]={count:0,totalDays:0}
-              acc[item.method].count+=item.count
-              acc[item.method].totalDays+=item.average*item.count
-              return acc
-            },{})
-            const methods=Object.entries(totals).sort(([a],[b])=>a.localeCompare(b))
-            const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
-            return <div style={{display:"flex",gap:8,alignItems:"stretch",flexWrap:"wrap"}}>
-              {methods.map(([method,stats],index)=><div key={method} style={{padding:"6px 9px",border:"1px solid #e8edf3",borderRadius:8,background:"#fff",minWidth:84}}>
-                <div style={{display:"flex",alignItems:"center",gap:5,fontSize:9,fontWeight:800,color:"#667085",textTransform:"uppercase"}}><span style={{width:6,height:6,borderRadius:"50%",background:palette[index%palette.length]}}/>{method}</div>
-                <div style={{fontSize:13,fontWeight:800,color:"#1d2939",marginTop:3}}>{(stats.totalDays/stats.count).toFixed(1)} <span style={{fontSize:9,fontWeight:500,color:"#667085"}}>days</span></div>
-                <div style={{fontSize:9,color:"#98a2b3"}}>{stats.count} applications</div>
-              </div>)}
-            </div>
-          })()}
+    <div style={{...cardStyle,padding:18,marginBottom:16}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:16,fontWeight:800,color:"#1d2939"}}>Application snapshot</div>
+          <div style={{fontSize:11,color:"#667085",marginTop:3}}>Completed applications · Export MPAN received</div>
         </div>
-                      {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading decision times…</div> :
-      decisionStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No applications have both a submitted date and export MPAN received date yet.</div> : (() => {
-        const months=[...new Set(decisionStats.map(item=>item.month))].sort()
-        const series=[...new Set(decisionStats.map(item=>item.method+"||"+item.type))].map(key=>{
-          const [method,type]=key.split("||")
-          return {key,method,type,values:months.map(month=>decisionStats.find(item=>item.month===month&&item.method===method&&item.type===type)||null)}
-        })
-        const maxDays=Math.max(10,...decisionStats.map(item=>item.average))
-        const width=900,height=190,left=48,right=12,top=12,bottom=34
-        const plotWidth=width-left-right,plotHeight=height-top-bottom
-        const x=i=>months.length===1?left+plotWidth/2:left+i*plotWidth/(months.length-1)
-        const y=value=>top+plotHeight-(value/maxDays)*plotHeight
-        const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
-        const colors=Object.fromEntries(series.map((item,index)=>[item.key,palette[index%palette.length]]))
-        return <div>
-          <div className="dno-monthly-chart" style={{width:"100%",maxWidth:980,margin:"0 auto",overflowX:"auto"}}>
-            <svg viewBox={"0 0 "+width+" "+height} role="img" aria-label="Line chart of average decision turnaround by month" style={{width:"100%",minWidth:Math.max(560,months.length*58),height:"auto",display:"block"}}>
-              {[0,0.25,0.5,0.75,1].map(fraction=><g key={fraction}>
-                <line x1={left} x2={width-right} y1={y(maxDays*fraction)} y2={y(maxDays*fraction)} stroke="#e9edf2" strokeDasharray="3 4"/>
-                <text x={left-9} y={y(maxDays*fraction)+4} textAnchor="end" fontSize="10" fill="#667085">{Math.round(maxDays*fraction)}d</text>
-              </g>)}
-              {months.map((month,i)=><text key={month} x={x(i)} y={height-10} textAnchor="middle" fontSize="9" fill="#667085">{new Date(month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
-              {series.map(item=>{
-                const points=item.values.map((value,i)=>value?{x:x(i),y:y(value.average),value}:null).filter(Boolean)
-                const path=points.map((point,i)=>(i?"L":"M")+point.x+" "+point.y).join(" ")
-                return <g key={item.key}>
-                  {points.length>1&&<path d={path} fill="none" stroke={colors[item.key]} strokeWidth="2" strokeDasharray={item.method.toLowerCase()==="email"?"7 5":undefined} strokeLinecap="round" strokeLinejoin="round"/>}
-                  {points.map((point,i)=><g key={i}>
-                    <circle cx={point.x} cy={point.y} r="3.5" fill={colors[item.key]} stroke="#fff" strokeWidth="1.5">
-                      <title>{item.method} · {item.type} · {months.find((m,index)=>x(index)===point.x)}: {point.value.average.toFixed(1)} days ({point.value.count} applications)</title>
-                    </circle>
-                  </g>)}
-                </g>
+        <div style={{fontSize:10,color:"#667085"}}>Average turnaround from submission to MPAN received</div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,marginBottom:18}}>
+        {["G98","G99"].map(type=>{
+          const stat=turnaroundPeriodStats.ytd?.[type]
+          const accent=type==="G98"?"#2563eb":"#16a34a"
+          return <div key={type} style={{border:"1px solid #e5eaf0",borderLeft:"4px solid "+accent,borderRadius:9,padding:"12px 14px",background:"#f8fafc"}}>
+            <div style={{fontSize:12,fontWeight:800,color:accent}}>{type}</div>
+            <div style={{display:"flex",alignItems:"baseline",gap:12,flexWrap:"wrap",marginTop:5}}>
+              <div style={{fontSize:23,fontWeight:850,color:"#1d2939"}}>{loading?"—":stat?stat.count:0}<span style={{fontSize:11,fontWeight:600,color:"#667085",marginLeft:5}}>completed</span></div>
+              <div style={{fontSize:14,fontWeight:750,color:"#344054"}}>{loading?"—":stat?stat.average.toFixed(1):"—"}<span style={{fontSize:10,fontWeight:600,color:"#667085",marginLeft:3}}>days average</span></div>
+            </div>
+          </div>
+        })}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(320px,1fr))",gap:18}}>
+        {[
+          {title:"By DNO supplier",rows:dnoSupplierStats,key:"supplier"},
+          {title:"By submitted by",rows:submittedByStats,key:"submitter"}
+        ].map(section=><div key={section.key} style={{minWidth:0}}>
+          <div style={{fontSize:13,fontWeight:800,color:"#344054",marginBottom:8}}>{section.title}</div>
+          {loading?<div style={{padding:12,fontSize:11,color:"#667085"}}>Loading…</div>:section.rows.length===0?<div style={{padding:12,fontSize:11,color:"#667085"}}>No completed applications to show.</div>:<div style={{border:"1px solid #e8edf3",borderRadius:9,overflow:"hidden"}}>
+            <div style={{display:"grid",gridTemplateColumns:"minmax(110px,1.5fr) repeat(2,minmax(105px,1fr))",gap:8,padding:"8px 10px",background:"#f8fafc",fontSize:10,fontWeight:800,color:"#667085"}}>
+              <div>{section.key==="supplier"?"DNO supplier":"Submitted by"}</div><div style={{color:"#2563eb"}}>G98</div><div style={{color:"#16803c"}}>G99</div>
+            </div>
+            {section.rows.map((item,index)=><div key={section.key==="supplier"?item.supplier:item.id} style={{display:"grid",gridTemplateColumns:"minmax(110px,1.5fr) repeat(2,minmax(105px,1fr))",gap:8,padding:"10px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
+              <div style={{fontSize:11,fontWeight:700,color:"#344054",overflowWrap:"anywhere"}}>{section.key==="supplier"?item.supplier:item.name}<div style={{fontSize:10,fontWeight:500,color:"#98a2b3",marginTop:2}}>{item.count} apps · {item.average.toFixed(1)}d overall</div></div>
+              {["G98","G99"].map(type=>{
+                const stat=item.types?.[type]||{count:0,average:null}
+                return <div key={type} style={{background:"#f8fafc",borderRadius:7,padding:"7px 8px",minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:800,color:"#344054"}}>{stat.count} <span style={{fontSize:9,fontWeight:600,color:"#667085"}}>apps</span></div>
+                  <div style={{fontSize:10,color:"#667085",marginTop:2}}>{stat.count&&Number.isFinite(stat.average)?stat.average.toFixed(1)+"d avg":"—"}</div>
+                </div>
               })}
-            </svg>
-          </div>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:"5px 12px",marginTop:5}}>
-            {series.map(item=><div key={item.key} style={{display:"flex",alignItems:"center",gap:7,fontSize:10,color:"#475467",minWidth:0}}>
-              <span style={{width:18,height:0,borderTop:"3px "+(item.method.toLowerCase()==="email"?"dashed":"solid")+" "+colors[item.key],flexShrink:0}}/>
-              <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.method} · {item.type}</span>
             </div>)}
-          </div>
-        </div>
-      })()}
-      </div>
-      <div style={{borderLeft:"1px solid #edf0f4",paddingLeft:20,minWidth:0}}>
-        <div style={{fontSize:15,fontWeight:750,color:"#1d2939",letterSpacing:"-.01em"}}>Turnaround by DNO supplier</div>
-        <div style={{fontSize:11,color:"#667085",marginTop:4}}>Share of completed applications and average days to MPAN received</div>
-                {loading ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>Loading DNO breakdown…</div> : dnoSupplierStats.length===0 ? <div style={{padding:18,textAlign:"center",fontSize:12,color:"#667085"}}>No completed applications with a DNO supplier recorded.</div> : (()=>{
-          const palette=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c","#64748b"]
-          const total=dnoSupplierStats.reduce((sum,item)=>sum+item.count,0)
-          let angle=-Math.PI/2
-          const slices=dnoSupplierStats.map((item,index)=>{
-            const next=angle+(item.count/total)*Math.PI*2
-            const slice={...item,color:palette[index%palette.length],path:pieSlicePath(110,100,78,angle,next),share:item.count/total*100}
-            angle=next
-            return slice
-          })
-          return <div className="dno-supplier-chart" style={{display:"grid",gridTemplateColumns:"minmax(135px,0.8fr) minmax(0,1.2fr)",alignItems:"center",gap:14,marginTop:14}}>
-            <svg viewBox="0 0 220 200" role="img" aria-label="Pie chart showing completed applications by DNO supplier" style={{width:"100%",maxWidth:190,height:"auto",display:"block",margin:"0 auto"}}>
-              {slices.map(item=><path key={item.supplier} d={item.path} fill={item.color} stroke="#fff" strokeWidth="2"><title>{item.supplier}: {item.count} applications, {item.average.toFixed(1)} average days</title></path>)}
-              <text x="110" y="96" textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff" stroke="#111827" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke" style={{filter:"drop-shadow(0 1px 1px rgba(0,0,0,.45))"}}>{total}</text>
-              <text x="110" y="112" textAnchor="middle" fontSize="10" fill="#667085">total apps</text>
-            </svg>
-            <div style={{display:"grid",gap:8,minWidth:0}}>
-              {slices.map(item=><div key={item.supplier} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr)",gap:"3px 8px",alignItems:"start"}}>
-                <span style={{width:10,height:10,borderRadius:3,background:item.color,marginTop:4}}/>
-                <div style={{minWidth:0}}>
-                  <div style={{fontSize:12,fontWeight:700,color:"#344054",lineHeight:1.4,overflowWrap:"anywhere"}}>{item.supplier} <span style={{fontWeight:500,color:"#98a2b3"}}>({item.share.toFixed(0)}%)</span></div>
-                  <div style={{fontSize:11,color:"#667085",marginTop:3}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
-                  <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,marginTop:7}}>
-                    {["G98","G99"].map(type=>{
-                      const stat=item.types?.[type] || {count:0,average:null}
-                      return <div key={type} style={{background:"#f8fafc",border:"1px solid #edf0f4",borderRadius:7,padding:"7px 8px"}}>
-                        <div style={{fontSize:10,fontWeight:800,color:type==="G98"?"#2563eb":"#16803c"}}>{type}</div>
-                        <div style={{fontSize:12,fontWeight:750,color:"#344054",marginTop:3}}>{stat.count} apps</div>
-                        <div style={{fontSize:10,color:"#667085",marginTop:2}}>{stat.count && Number.isFinite(stat.average)?stat.average.toFixed(1)+" avg days":"No completed apps"}</div>
-                      </div>
-                    })}
-                  </div>
-                </div>
-              </div>)}
-            </div>
-          </div>
-        })()}
-        <div style={{borderTop:"1px solid #edf0f4",marginTop:18,paddingTop:16}}>
-          <div style={{fontSize:15,fontWeight:750,color:"#1d2939",letterSpacing:"-.01em"}}>Turnaround by submitted by</div>
-          <div style={{fontSize:11,color:"#667085",marginTop:4}}>Share of completed applications and average days to MPAN received</div>
-          {loading ? <div style={{padding:14,textAlign:"center",fontSize:12,color:"#667085"}}>Loading submitted-by breakdown…</div> : submittedByStats.length===0 ? <div style={{padding:14,textAlign:"center",fontSize:12,color:"#667085"}}>No completed applications with a submitted-by user recorded.</div> : <div style={{display:"grid",gap:9,marginTop:12}}>
-            {submittedByStats.map((item,index)=>{
-              const total=submittedByStats.reduce((sum,entry)=>sum+entry.count,0)
-              const share=item.count/total*100
-              const colors=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c","#64748b"]
-              return <div key={item.id} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr)",gap:"3px 8px",alignItems:"start"}}>
-                <span style={{width:10,height:10,borderRadius:3,background:colors[index%colors.length],marginTop:4}}/>
-                <div style={{minWidth:0}}>
-                  <div style={{fontSize:12,fontWeight:700,color:"#344054",lineHeight:1.4,overflowWrap:"anywhere"}}>{item.name} <span style={{fontWeight:500,color:"#98a2b3"}}>({share.toFixed(0)}%)</span></div>
-                  <div style={{fontSize:11,color:"#667085",marginTop:3}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
-                </div>
-              </div>
-            })}
           </div>}
-        </div>
+        </div>)}
       </div>
     </div>
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
