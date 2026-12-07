@@ -23,7 +23,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const foundSurveyParts=surveyParts.filter(x=>x.found)
  const latestSurveyDate=docs.filter(x=>["survey_video","electricity_bill_epvs_waiver","survey_pdf"].includes(x.category)).map(x=>x.created_at).filter(Boolean).sort().at(-1)
  const dnoSubmitted=Boolean(dno?.submitted_at||["submitted","approved"].includes(String(dno?.status||"").toLowerCase()))
- const installationStart=deal.installation_start_date||deal.installation_roof_start_date||deal.installation_electrics_start_date
+ const installationStart=deal.installation_start_date
  const installationCompletion=deal.installation_completion_date
  const today=new Date().toLocaleDateString("en-CA")
  const installationStatus=installationCompletion?"Complete":installationStart?(String(installationStart).slice(0,10)>today?"Booked":"In Progress"):null
@@ -93,7 +93,7 @@ export default function SolarPipeline({onSelectDeal}){
    const mapped=solar.map(deal=>{
     const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
     const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit),saved=manual.get(id)||{}
-    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],forcedAuto=["sales_survey","napit_signed","installation_complete","dno_submitted","export_mpan_sent"].includes(m.key),auto=forcedAuto?raw:(raw&&raw.status!=="Not Found"?raw:null),man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto)||forcedAuto,notes:man?.notes||""}})
+    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],forcedAuto=["sales_survey","napit_signed","installation_complete","dno_submitted","export_mpan_sent","installation_booked"].includes(m.key),auto=forcedAuto?raw:(raw&&raw.status!=="Not Found"?raw:null),man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto)||forcedAuto,notes:man?.notes||""}})
     return {...deal,milestones,epvs:ep,dno,napit,branch:deal.branch||"Unassigned"}
    })
    setRows(mapped);setLastUpdated(new Date())
