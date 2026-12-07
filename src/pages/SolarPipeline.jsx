@@ -15,15 +15,13 @@ const statusStyle=s=>s==="Complete"||s==="Paid"||s==="Green"?{background:"#e6f5e
 function Status({status,milestone}){const traffic=String(status||"").trim().toLowerCase();const napitStyle=milestone==="napit_signed"?(traffic==="green"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:traffic==="red"?{background:"#fff0f0",color:"#b42318",border:"1px solid #f3c4c4"}:traffic==="amber"||traffic==="orange"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:statusStyle(status)):null;const epvsStyle=milestone==="epvs"?(String(status).toLowerCase()==="not submitted"?{background:"#fff0f0",color:"#b42318",border:"1px solid #f3c4c4"}:/registered|validated/i.test(String(status))?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}):statusStyle(status);const shown=milestone==="napit_signed"&&traffic!=="not found"?traffic.charAt(0).toUpperCase()+traffic.slice(1):status;return <span style={{display:"inline-flex",borderRadius:20,padding:"4px 8px",fontSize:10,fontWeight:750,whiteSpace:"nowrap",...(napitStyle||epvsStyle)}}>{shown}</span>}
 function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const hasDoc=(...cats)=>docs.some(x=>cats.includes(x.category))
- const hasAnswers=Object.values(answers||{}).some(v=>v!==null&&v!==undefined&&String(v).trim()!=="")
  const surveyParts=[
   {label:"Video",found:hasDoc("survey_video")},
-  {label:"Photos",found:hasDoc("survey_photos")},
-  {label:"Answers",found:hasAnswers},
-  {label:"Electricity bill",found:hasDoc("electricity_bill_epvs_waiver")}
+  {label:"Bill",found:hasDoc("electricity_bill_epvs_waiver")},
+  {label:"Survey PDF",found:hasDoc("survey_pdf")}
  ]
  const foundSurveyParts=surveyParts.filter(x=>x.found)
- const latestSurveyDate=docs.filter(x=>["survey_video","survey_photos","electricity_bill_epvs_waiver"].includes(x.category)).map(x=>x.created_at).filter(Boolean).sort().at(-1)
+ const latestSurveyDate=docs.filter(x=>["survey_video","electricity_bill_epvs_waiver","survey_pdf"].includes(x.category)).map(x=>x.created_at).filter(Boolean).sort().at(-1)
  const dnoSubmitted=Boolean(dno?.submitted_at||["submitted","approved"].includes(String(dno?.status||"").toLowerCase()))
  const installationStart=deal.installation_start_date||deal.installation_roof_start_date||deal.installation_electrics_start_date
  const installationCompletion=deal.installation_completion_date
@@ -33,7 +31,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const mpan=Boolean(dno?.export_mpan||dno?.export_mpan_received_at||dno?.export_mpan_confirmed_at)
  const napitDone=Boolean(napit?.sign_off_date&&String(napit.traffic_light||"").toLowerCase()==="green")
  return {
- sales_survey:foundSurveyParts.length?{status:foundSurveyParts.length===4?"Complete":"In Progress",date:latestSurveyDate,source:foundSurveyParts.map(x=>x.label).join(", ")+` (${foundSurveyParts.length}/4 found)`}:null,
+ sales_survey:foundSurveyParts.length?{status:foundSurveyParts.length===3?"Complete":"In Progress",date:latestSurveyDate,source:foundSurveyParts.map(x=>x.label).join(", ")+` (${foundSurveyParts.length}/4 found)`}:null,
  technical_survey:null,
  cover_called:null,
  epvs:{status:epvs?(epvs.status||"Application found"):"Not Submitted",date:epvs?.epvs_updated_at||epvs?.epvs_created_at||null,source:epvs?"EPVS application status":"No EPVS application found"},
