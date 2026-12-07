@@ -3,7 +3,7 @@ import { RefreshCw, Search, Sun, FileCheck, ClipboardCheck, CalendarDays, HardHa
 import { supabase } from "../lib/supabase"
 
 const MILESTONES=[
-{key:"sold",label:"Job sold"},{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation takes place"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
+{key:"sold",label:"Contract Check"},{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation takes place"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
 ]
 const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:13,boxShadow:"0 2px 8px rgba(15,23,42,.04)"}
 const dateLabel=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
@@ -29,7 +29,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const mpan=Boolean(dno?.export_mpan||dno?.export_mpan_received_at||dno?.export_mpan_confirmed_at)
  const napitDone=Boolean(napit?.sign_off_date&&String(napit.traffic_light||"").toLowerCase()==="green")
  return {
- sold:deal.sale_date?{status:"Complete",date:deal.sale_date,source:"Deal sale date"}:null,
+ sold:null,
  sales_survey:foundSurveyParts.length?{status:foundSurveyParts.length===4?"Complete":"In Progress",date:latestSurveyDate,source:foundSurveyParts.map(x=>x.label).join(", ")+` (${foundSurveyParts.length}/4 found)`}:null,
  technical_survey:null,
  cover_called:null,
