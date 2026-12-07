@@ -47,7 +47,7 @@ async function getCandidates(config){
   }
   const latest=new Map()
   for(const row of signoffs){if(!latest.has(String(row.deal_id)))latest.set(String(row.deal_id),row)}
-  return deals.filter(d=>String(latest.get(String(d.id))?.traffic_light||"").trim().toLowerCase()==="green").map(d=>({...d,latestSignOff:latest.get(String(d.id))}))
+  return deals.filter(d=>["green","amber"].includes(String(latest.get(String(d.id))?.traffic_light||"").trim().toLowerCase())).map(d=>({...d,latestSignOff:latest.get(String(d.id))}))
 }
 async function getStageMap(token){
   const response=await fetch("https://api.pipedrive.com/api/v2/stages?limit=500&api_token="+encodeURIComponent(token),{headers:{Accept:"application/json"}})
