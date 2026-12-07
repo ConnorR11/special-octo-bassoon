@@ -245,6 +245,13 @@ export default function DNOApplications({ onSelectDeal }) {
     return approvedMissingRows.filter(row=>{
       const d=row.deals || {}
       return !term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,...missingApplicationFields(row)].some(v=>clean(v).toLowerCase().includes(term))
+    }).sort((a,b)=>{
+      const dateA=a.deals?.sale_date
+      const dateB=b.deals?.sale_date
+      if(!dateA && !dateB) return 0
+      if(!dateA) return 1
+      if(!dateB) return -1
+      return new Date(dateB).getTime()-new Date(dateA).getTime()
     })
   },[approvedMissingRows,completeSearch])
 
