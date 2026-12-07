@@ -31,7 +31,7 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const mpan=Boolean(dno?.export_mpan||dno?.export_mpan_received_at||dno?.export_mpan_confirmed_at)
  const napitDone=Boolean(napit?.sign_off_date&&String(napit.traffic_light||"").toLowerCase()==="green")
  return {
- sales_survey:foundSurveyParts.length?{status:foundSurveyParts.length===3?"Complete":"In Progress",date:latestSurveyDate,source:foundSurveyParts.map(x=>x.label).join(", ")+` (${foundSurveyParts.length}/4 found)`}:null,
+ sales_survey:foundSurveyParts.length?{status:foundSurveyParts.length===3?"Complete":"In Progress",date:latestSurveyDate,source:foundSurveyParts.map(x=>x.label).join(", ")+` (${foundSurveyParts.length}/3 found)`}:null,
  technical_survey:null,
  cover_called:null,
  epvs:{status:epvs?(epvs.status||"Application found"):"Not Submitted",date:epvs?.epvs_updated_at||epvs?.epvs_created_at||null,source:epvs?"EPVS application status":"No EPVS application found"},
@@ -84,12 +84,12 @@ export default function SolarPipeline({onSelectDeal}){
     fetchForIds(batch=>supabase.from("solar_pipeline_milestones").select("deal_id,milestone_key,status,completed_at,notes").in("deal_id",batch))
    ])
    const docs=new Map(),answers=new Map(),epvs=new Map(),dnos=new Map(),napits=new Map(),manual=new Map()
-   ;(dr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!docs.has(k))docs.set(k,[]);docs.get(k).push(x)})
-   ;(ar.data||[]).forEach(x=>answers.set(String(x.deal_id),x.answers||{}))
-   ;(er.data||[]).forEach(x=>{const k=String(x.linked_deal_id),old=epvs.get(k);if(!old||String(x.last_activity_at||x.epvs_updated_at||x.epvs_created_at||"")>String(old.last_activity_at||old.epvs_updated_at||old.epvs_created_at||""))epvs.set(k,x)})
-   ;(nr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!dnos.has(k))dnos.set(k,x)})
-   ;(sr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!napits.has(k))napits.set(k,x)})
-   ;(mr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!manual.has(k))manual.set(k,{});manual.get(k)[x.milestone_key]=x})
+   ;(dr||[]).forEach(x=>{const k=String(x.deal_id);if(!docs.has(k))docs.set(k,[]);docs.get(k).push(x)})
+   ;(ar||[]).forEach(x=>answers.set(String(x.deal_id),x.answers||{}))
+   ;(er||[]).forEach(x=>{const k=String(x.linked_deal_id),old=epvs.get(k);if(!old||String(x.last_activity_at||x.epvs_updated_at||x.epvs_created_at||"")>String(old.last_activity_at||old.epvs_updated_at||old.epvs_created_at||""))epvs.set(k,x)})
+   ;(nr||[]).forEach(x=>{const k=String(x.deal_id);if(!dnos.has(k))dnos.set(k,x)})
+   ;(sr||[]).forEach(x=>{const k=String(x.deal_id);if(!napits.has(k))napits.set(k,x)})
+   ;(mr||[]).forEach(x=>{const k=String(x.deal_id);if(!manual.has(k))manual.set(k,{});manual.get(k)[x.milestone_key]=x})
    const mapped=solar.map(deal=>{
     const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
     const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit),saved=manual.get(id)||{}
