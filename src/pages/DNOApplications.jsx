@@ -203,7 +203,7 @@ export default function DNOApplications({ onSelectDeal }) {
           if (!/^\d{13}$/.test(mpan)) return
           const key = type + "|" + mpan
           if (!duplicateGroups.has(key)) duplicateGroups.set(key,{type,mpan,applications:[]})
-          duplicateGroups.get(key).applications.push({id:row.id,contract:deal.contract_number || "No contract",customer:deal.customer_name || "Unknown customer",postcode:deal.postcode || "—"})
+          duplicateGroups.get(key).applications.push({id:row.id,contract:deal.contract_number || "No contract",customer:deal.customer_name || "Unknown customer",postcode:deal.postcode || "—",application:row})
         })
       })
       setDuplicateMpanRows([...duplicateGroups.values()].filter(group=>group.applications.length>1).sort((a,b)=>a.type.localeCompare(b.type)||a.mpan.localeCompare(b.mpan)))
@@ -378,6 +378,7 @@ export default function DNOApplications({ onSelectDeal }) {
       setCompleteRows(rows => OPEN_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : COMPLETE_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
       setApprovedMissingRows(rows => payload.status === "Approved" && missingApplicationFields(updatedRow).length > 0 ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows.filter(row=>row.id!==editingApplication.id))
       setEditingApplication(null)
+      setRefreshKey(v=>v+1)
     } catch (e) {
       setError(e.message || "Unable to save DNO application.")
     } finally {
@@ -427,11 +428,11 @@ export default function DNOApplications({ onSelectDeal }) {
       {loading?<div style={{padding:18,color:"#667085",fontSize:12}}>Checking MPANs…</div>:duplicateMpanRows.length===0?<div style={{padding:24,textAlign:"center",color:"#667085",fontSize:12}}>No duplicate Import or Export MPAN numbers found.</div>:<div style={{overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
           <thead><tr style={{background:"#f8fafc",color:"#667085",textAlign:"left"}}>
-            {["Type","MPAN number","Occurrences","Contract","Customer","Postcode"].map(label=><th key={label} style={{padding:"10px 12px",fontSize:10,fontWeight:800,whiteSpace:"nowrap"}}>{label}</th>)}
+            {["Type","MPAN number","Occurrences","Contract","Customer","Postcode",""].map(label=><th key={label} style={{padding:"10px 12px",fontSize:10,fontWeight:800,whiteSpace:"nowrap"}}>{label}</th>)}
           </tr></thead>
           <tbody>{duplicateMpanRows.flatMap(group=>group.applications.map((app,index)=><tr key={group.type+"-"+group.mpan+"-"+app.id} style={{borderTop:"1px solid #edf0f4",background:index===0?"#fff":"#fcfdff"}}>
             {index===0?<><td rowSpan={group.applications.length} style={{padding:"10px 12px",fontWeight:800,color:group.type==="Import"?"#2458b8":"#16803c",verticalAlign:"top"}}>{group.type}</td><td rowSpan={group.applications.length} style={{padding:"10px 12px",fontWeight:800,fontVariantNumeric:"tabular-nums",verticalAlign:"top"}}>{group.mpan}</td><td rowSpan={group.applications.length} style={{padding:"10px 12px",verticalAlign:"top"}}><span style={{background:"#fff1f0",color:"#b42318",padding:"3px 8px",borderRadius:20,fontWeight:800}}>{group.applications.length}</span></td></>:null}
-            <td style={{padding:"10px 12px",fontWeight:700}}>{app.contract}</td><td style={{padding:"10px 12px"}}>{app.customer}</td><td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{app.postcode}</td>
+            <td style={{padding:"10px 12px",fontWeight:700}}>{app.contract}</td><td style={{padding:"10px 12px"}}>{app.customer}</td><td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{app.postcode}</td><td style={{padding:"8px 12px"}}><button type="button" onClick={()=>editApplication(app.application)} style={{...buttonStyle,padding:"6px 9px",background:"#eff6ff",color:"#175cd3"}}>Edit application</button></td>
           </tr>))}</tbody>
         </table>
       </div>}
