@@ -513,8 +513,8 @@ export default function DNOApplications({ onSelectDeal }) {
           {tab==="open" || tab==="complete" || tab==="approvedMissing" ? <>
             <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{(tab==="approvedMissing" ? ["Customer / Contract","Postcode","Type","DNO provider","Missing information","Status","Submitted","Checked","Deal stage",""] : ["Customer / Contract","Postcode","Type","DNO provider","Export MPAN","DNO reference","Status","Submitted","Checked","Deal stage",""]).map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
-              {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
-              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>{tab==="open"?"No open applications found.":tab==="approvedMissing"?"No approved applications have missing information.":"No complete applications found."}</td></tr>:
+              {loading?<tr><td colSpan="10" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
+              visibleRows.length===0?<tr><td colSpan="10" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>{tab==="open"?"No open applications found.":tab==="approvedMissing"?"No approved applications have missing information.":"No complete applications found."}</td></tr>:
               visibleRows.map(row=>{const d=row.deals||{};return <tr key={row.id} onClick={()=>editApplication(row)} style={{borderTop:"1px solid #edf0f4",cursor:"pointer"}}>
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
@@ -526,8 +526,8 @@ export default function DNOApplications({ onSelectDeal }) {
           </> : <>
             <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Sale date","Deal stage","G98 form",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
-              {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading solar deals…</td></tr>:
-              visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><Sun size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>All matching solar deals currently have an application.</td></tr>:
+              {loading?<tr><td colSpan="10" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading solar deals…</td></tr>:
+              visibleRows.length===0?<tr><td colSpan="10" style={{padding:34,textAlign:"center",color:"#667085"}}><Sun size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>All matching solar deals currently have an application.</td></tr>:
               visibleRows.map(d=><tr key={d.id} style={{borderTop:"1px solid #edf0f4"}}>
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}>{d.dno_provider||"—"}</td>
