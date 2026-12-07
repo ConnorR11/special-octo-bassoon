@@ -41,7 +41,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [profiles,setProfiles] = useState([])
   const [decisionStats,setDecisionStats] = useState([])
   const [dnoSupplierStats,setDnoSupplierStats] = useState([])
-  const [recentTypeAverages,setRecentTypeAverages] = useState({G98:null,G99:null})
+  const [turnaroundPeriodStats,setTurnaroundPeriodStats] = useState({ytd:{G98:null,G99:null},last4Weeks:{G98:null,G99:null},lastWeek:{G98:null,G99:null}})
   const [openSearch,setOpenSearch] = useState("")
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
   const [completeSearch,setCompleteSearch] = useState("")
@@ -94,19 +94,29 @@ export default function DNOApplications({ onSelectDeal }) {
         group.count += 1
       })
       setDecisionStats([...monthlyGroups.values()].map(group=>({...group,average:group.total/group.count})).sort((a,b)=>a.month.localeCompare(b.month) || a.method.localeCompare(b.method) || a.type.localeCompare(b.type)))
-      const cutoff90 = new Date()
-      cutoff90.setDate(cutoff90.getDate()-90)
-      const recentGroups = {G98:{total:0,count:0},G99:{total:0,count:0}}
+      const now = new Date()
+      const startOfYear = new Date(now.getFullYear(),0,1)
+      const fourWeeksAgo = new Date(now.getTime()-28*86400000)
+      const oneWeekAgo = new Date(now.getTime()-7*86400000)
+      const periods = {
+        ytd:{start:startOfYear,groups:{G98:{total:0,count:0},G99:{total:0,count:0}}},
+        last4Weeks:{start:fourWeeksAgo,groups:{G98:{total:0,count:0},G99:{total:0,count:0}}},
+        lastWeek:{start:oneWeekAgo,groups:{G98:{total:0,count:0},G99:{total:0,count:0}}}
+      }
       allAppRows.forEach(row => {
-        if (!row.submitted_at || !row.export_mpan_received_at || !recentGroups[row.application_type]) return
-        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
-        const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
+        if (!row.submitted_at || !row.export_mpan_received_at || !periods.ytd.groups[row.application_type]) return
+        const submitted = new Date(String(row.submitted_at).slice(0,10)+"T00:00:00Z")
+        const received = new Date(String(row.export_mpan_received_at).slice(0,10)+"T00:00:00Z")
         const days = (received.getTime()-submitted.getTime())/86400000
-        if (!Number.isFinite(days) || days<0 || received<cutoff90 || received>new Date()) return
-        recentGroups[row.application_type].total += days
-        recentGroups[row.application_type].count += 1
+        if (!Number.isFinite(days)||days<0||received>now) return
+        Object.values(periods).forEach(period=>{
+          if(received>=period.start){
+            period.groups[row.application_type].total+=days
+            period.groups[row.application_type].count+=1
+          }
+        })
       })
-      setRecentTypeAverages(Object.fromEntries(Object.entries(recentGroups).map(([type,group])=>[type,group.count?{average:group.total/group.count,count:group.count}:null])))
+      setTurnaroundPeriodStats(Object.fromEntries(Object.entries(periods).map(([key,period])=>[key,Object.fromEntries(Object.entries(period.groups).map(([type,group])=>[type,group.count?{average:group.total/group.count,count:group.count}:null]))])))
       const supplierGroups = new Map()
       allAppRows.forEach(row => {
         if (!row.submitted_at || !row.export_mpan_received_at) return
@@ -322,18 +332,19 @@ export default function DNOApplications({ onSelectDeal }) {
       <button onClick={()=>setRefreshKey(v=>v+1)} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
-    <div style={{...cardStyle,padding:20,marginBottom:16,display:"grid",gridTemplateColumns:"124px minmax(0,1.75fr) minmax(320px,1.05fr)",gap:20,alignItems:"stretch"}}>
+    <style>{`.dno-analytics-grid{display:grid;grid-template-columns:124px minmax(0,1.75fr) minmax(320px,1.05fr);gap:20px;align-items:stretch}@media(max-width:760px){.dno-analytics-grid{grid-template-columns:minmax(0,1fr)!important;gap:16px!important;padding:14px!important}.dno-analytics-grid>div{min-width:0!important;width:100%;border-left:0!important;border-top:1px solid #edf0f4;padding:14px 0 0!important}.dno-analytics-grid>div:first-child{border-top:0;padding-top:0!important}.dno-monthly-chart{overflow-x:auto}.dno-monthly-chart svg{min-width:520px}.dno-supplier-chart{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}.dno-supplier-chart svg{max-width:180px}}`}</style><div className="dno-analytics-grid" style={{...cardStyle,padding:20,marginBottom:16}}>
       <div style={{display:"flex",flexDirection:"column",gap:10,justifyContent:"center",paddingRight:4}}>
-        <div style={{fontSize:10,fontWeight:800,color:"#667085",letterSpacing:".08em",textTransform:"uppercase",marginBottom:1}}>90-day average</div>
-        {["G98","G99"].map(type=>{
-          const stat=recentTypeAverages[type]
-          const accent=type==="G98"?"#2563eb":"#16a34a"
-          return <div key={type} style={{padding:"13px 10px",border:"1px solid #e5eaf0",borderLeft:"3px solid "+accent,borderRadius:10,background:"#f8fafc"}}>
-            <div style={{fontSize:11,fontWeight:800,color:"#475467",letterSpacing:".04em"}}>{type}</div>
-            <div style={{fontSize:25,fontWeight:800,lineHeight:1.1,color:"#1d2939",marginTop:6}}>{loading?"—":stat?stat.average.toFixed(1):"—"}<span style={{fontSize:10,fontWeight:650,color:"#667085",marginLeft:3}}>days</span></div>
-            <div style={{fontSize:9,color:"#667085",marginTop:5}}>{loading?"Loading…":stat?(stat.count+" completed"):"No completed apps"}</div>
+        <div style={{fontSize:10,fontWeight:800,color:"#667085",letterSpacing:".08em",textTransform:"uppercase",marginBottom:1}}>Average turnaround</div>
+        {[["ytd","Year to date"],["last4Weeks","Last 4 weeks"],["lastWeek","Last week"]].map(([period,label])=><div key={period} style={{padding:"12px 10px",border:"1px solid #e5eaf0",borderRadius:10,background:"#f8fafc"}}>
+          <div style={{fontSize:11,fontWeight:800,color:"#475467",marginBottom:8}}>{label}</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            {["G98","G99"].map(type=>{const stat=turnaroundPeriodStats[period]?.[type];const accent=type==="G98"?"#2563eb":"#16a34a";return <div key={type} style={{borderLeft:"3px solid "+accent,paddingLeft:7,minWidth:0}}>
+              <div style={{fontSize:10,fontWeight:800,color:"#475467"}}>{type}</div>
+              <div style={{fontSize:20,fontWeight:800,lineHeight:1.1,color:"#1d2939",marginTop:4}}>{loading?"—":stat?stat.average.toFixed(1):"—"}<span style={{fontSize:9,fontWeight:650,color:"#667085",marginLeft:2}}>d</span></div>
+              <div style={{fontSize:9,color:"#667085",marginTop:3}}>{loading?"Loading":stat?stat.count+" completed":"No completed apps"}</div>
+            </div>})}
           </div>
-        })}
+        </div>)}
       </div>
       <div style={{minWidth:0,paddingRight:2}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",marginBottom:12}}>
@@ -371,7 +382,7 @@ export default function DNOApplications({ onSelectDeal }) {
         const palette=["#16a34a","#2563eb","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c"]
         const colors=Object.fromEntries(series.map((item,index)=>[item.key,palette[index%palette.length]]))
         return <div>
-          <div style={{width:"100%",maxWidth:980,margin:"0 auto",overflowX:"auto"}}>
+          <div className="dno-monthly-chart" style={{width:"100%",maxWidth:980,margin:"0 auto",overflowX:"auto"}}>
             <svg viewBox={"0 0 "+width+" "+height} role="img" aria-label="Line chart of average decision turnaround by month" style={{width:"100%",minWidth:Math.max(560,months.length*58),height:"auto",display:"block"}}>
               {[0,0.25,0.5,0.75,1].map(fraction=><g key={fraction}>
                 <line x1={left} x2={width-right} y1={y(maxDays*fraction)} y2={y(maxDays*fraction)} stroke="#e9edf2" strokeDasharray="3 4"/>
@@ -414,7 +425,7 @@ export default function DNOApplications({ onSelectDeal }) {
             angle=next
             return slice
           })
-          return <div style={{display:"grid",gridTemplateColumns:"minmax(135px,0.8fr) minmax(0,1.2fr)",alignItems:"center",gap:14,marginTop:14}}>
+          return <div className="dno-supplier-chart" style={{display:"grid",gridTemplateColumns:"minmax(135px,0.8fr) minmax(0,1.2fr)",alignItems:"center",gap:14,marginTop:14}}>
             <svg viewBox="0 0 220 200" role="img" aria-label="Pie chart showing completed applications by DNO supplier" style={{width:"100%",maxWidth:190,height:"auto",display:"block",margin:"0 auto"}}>
               {slices.map(item=><path key={item.supplier} d={item.path} fill={item.color} stroke="#fff" strokeWidth="2"><title>{item.supplier}: {item.count} applications, {item.average.toFixed(1)} average days</title></path>)}
               <text x="110" y="96" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1d2939">{total}</text>
