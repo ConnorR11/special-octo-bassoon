@@ -54,19 +54,37 @@ export default function SolarPipeline({onSelectDeal}){
   if(!supabase){setError("Supabase is not configured.");setLoading(false);return}
   setLoading(true);setError("")
   try{
-   const {data:deals,error:de}=await supabase.from("deals").select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_data,deal_value,net_value,balance_outstanding,salesperson,salesperson_name,sale_date,status,pipedrive_stage,estimated_payment_date,installation_start_date,installation_completion_date,fit_team_1,appointment_row_id,branch,installation_roof_start_date,installation_electrics_start_date").order("sale_date",{ascending:false}).limit(2000)
-   if(de)throw de
-   const solar=(deals||[]).filter(d=>isSolar(d)&&!/customer\s+cancelled|decline/i.test(String(d.status||"")+" "+String(d.pipedrive_stage||"")+" "+String(d.pipedrive_data?.status||"")+" "+String(d.pipedrive_data?.stage||"")))
+   const dealSelect="id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_data,deal_value,net_value,balance_outstanding,salesperson,salesperson_name,sale_date,status,pipedrive_stage,estimated_payment_date,installation_start_date,installation_completion_date,fit_team_1,appointment_row_id,branch,installation_roof_start_date,installation_electrics_start_date"
+   const deals=[]
+   for(let offset=0;;offset+=1000){
+    const {data,error:de}=await supabase.from("deals").select(dealSelect).order("sale_date",{ascending:false}).range(offset,offset+999)
+    if(de)throw de
+    deals.push(...(data||[]))
+    if(!data||data.length<1000)break
+   }
+   const solar=deals.filter(d=>isSolar(d)&&!/customer\s+cancelled|decline/i.test(String(d.status||"")+" "+String(d.pipedrive_stage||"")+" "+String(d.pipedrive_data?.status||"")+" "+String(d.pipedrive_data?.stage||"")))
    const ids=solar.map(d=>String(d.id))
+   const fetchForIds=async(build)=>{
+    const all=[]
+    for(let start=0;start<ids.length;start+=150){
+     const batch=ids.slice(start,start+150)
+     for(let offset=0;;offset+=1000){
+      const {data,error}=await build(batch).range(offset,offset+999)
+      if(error)throw error
+      all.push(...(data||[]))
+      if(!data||data.length<1000)break
+     }
+    }
+    return all
+   }
    const [dr,ar,er,nr,sr,mr]=await Promise.all([
-    ids.length?supabase.from("deal_documents").select("deal_id,category,file_name,created_at").in("deal_id",ids):Promise.resolve({data:[],error:null}),
-    ids.length?supabase.from("deal_survey_answers").select("deal_id,answers").in("deal_id",ids):Promise.resolve({data:[],error:null}),
-    ids.length?supabase.from("epvs_submissions").select("linked_deal_id,status,epvs_created_at,epvs_updated_at,last_activity_at").in("linked_deal_id",ids):Promise.resolve({data:[],error:null}),
-    ids.length?supabase.from("dno_applications").select("deal_id,status,submitted_at,export_mpan,export_mpan_received_at,export_mpan_confirmed_at,updated_at,created_at").in("deal_id",ids).order("updated_at",{ascending:false}):Promise.resolve({data:[],error:null}),
-    ids.length?supabase.from("napit_signoffs").select("deal_id,traffic_light,sign_off_date,updated_at").in("deal_id",ids).not("deal_id","is",null).order("sign_off_date",{ascending:false}):Promise.resolve({data:[],error:null}),
-    ids.length?supabase.from("solar_pipeline_milestones").select("deal_id,milestone_key,status,completed_at,notes").in("deal_id",ids):Promise.resolve({data:[],error:null})
+    fetchForIds(batch=>supabase.from("deal_documents").select("deal_id,category,file_name,created_at").in("deal_id",batch)),
+    fetchForIds(batch=>supabase.from("deal_survey_answers").select("deal_id,answers").in("deal_id",batch)),
+    fetchForIds(batch=>supabase.from("epvs_submissions").select("linked_deal_id,status,epvs_created_at,epvs_updated_at,last_activity_at").in("linked_deal_id",batch)),
+    fetchForIds(batch=>supabase.from("dno_applications").select("deal_id,status,submitted_at,export_mpan,export_mpan_received_at,export_mpan_confirmed_at,updated_at,created_at").in("deal_id",batch).order("updated_at",{ascending:false})),
+    fetchForIds(batch=>supabase.from("napit_signoffs").select("deal_id,traffic_light,sign_off_date,updated_at").in("deal_id",batch).not("deal_id","is",null).order("sign_off_date",{ascending:false})),
+    fetchForIds(batch=>supabase.from("solar_pipeline_milestones").select("deal_id,milestone_key,status,completed_at,notes").in("deal_id",batch))
    ])
-   for(const r of [dr,ar,er,nr,sr,mr])if(r.error)throw r.error
    const docs=new Map(),answers=new Map(),epvs=new Map(),dnos=new Map(),napits=new Map(),manual=new Map()
    ;(dr.data||[]).forEach(x=>{const k=String(x.deal_id);if(!docs.has(k))docs.set(k,[]);docs.get(k).push(x)})
    ;(ar.data||[]).forEach(x=>answers.set(String(x.deal_id),x.answers||{}))
