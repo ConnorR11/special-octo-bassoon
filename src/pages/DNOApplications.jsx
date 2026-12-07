@@ -428,7 +428,7 @@ export default function DNOApplications({ onSelectDeal }) {
           return <div className="dno-supplier-chart" style={{display:"grid",gridTemplateColumns:"minmax(135px,0.8fr) minmax(0,1.2fr)",alignItems:"center",gap:14,marginTop:14}}>
             <svg viewBox="0 0 220 200" role="img" aria-label="Pie chart showing completed applications by DNO supplier" style={{width:"100%",maxWidth:190,height:"auto",display:"block",margin:"0 auto"}}>
               {slices.map(item=><path key={item.supplier} d={item.path} fill={item.color} stroke="#fff" strokeWidth="2"><title>{item.supplier}: {item.count} applications, {item.average.toFixed(1)} average days</title></path>)}
-              <text x="110" y="96" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1d2939">{total}</text>
+              <text x="110" y="96" textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff" stroke="#111827" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke" style={{filter:"drop-shadow(0 1px 1px rgba(0,0,0,.45))"}}>{total}</text>
               <text x="110" y="112" textAnchor="middle" fontSize="10" fill="#667085">total apps</text>
             </svg>
             <div style={{display:"grid",gap:8,minWidth:0}}>
