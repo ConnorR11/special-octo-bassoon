@@ -104,6 +104,20 @@ export default function SolarPipeline({onSelectDeal}){
  const branches=useMemo(()=>[...new Set(rows.map(r=>r.branch).filter(Boolean))].sort(),[rows])
  const filtered=useMemo(()=>{const q=search.trim().toLowerCase();return rows.filter(r=>(!q||[r.customer_name,r.postcode,r.address,r.contract_number,r.salesperson_name,r.salesperson].some(v=>String(v||"").toLowerCase().includes(q)))&&(branch==="all"||r.branch===branch)&&(nextFilter==="all"||(nextFilter==="complete"?!nextMilestone(r):nextMilestone(r)?.key===nextFilter)))},[rows,search,branch,nextFilter])
  const totals=useMemo(()=>({jobs:rows.length,complete:rows.filter(r=>r.milestones.every(m=>m.status==="Complete")).length,missing:rows.reduce((n,r)=>n+r.milestones.filter(m=>m.status==="Not Found").length,0),balance:rows.reduce((n,r)=>n+(Number(r.balance_outstanding)||0),0)}),[rows])
+ const weeklyAverages=useMemo(()=>{
+  const weeks=new Map()
+  rows.filter(r=>r.sale_date).forEach(r=>{
+   const d=new Date(String(r.sale_date).slice(0,10)+"T12:00:00")
+   if(Number.isNaN(d.getTime()))return
+   d.setDate(d.getDate()-((d.getDay()+6)%7))
+   const key=d.toISOString().slice(0,10)
+   if(!weeks.has(key))weeks.set(key,{start:new Date(d),total:0,count:0})
+   const w=weeks.get(key)
+   w.total+=(r.milestones.filter(milestoneComplete).length/MILESTONES.length)*100
+   w.count++
+  })
+  return [...weeks.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([key,w])=>({...w,key,average:w.total/w.count,label:w.start.toLocaleDateString("en-GB",{day:"2-digit",month:"short"})}))
+ },[rows])
  const updateMilestone=async(deal,key,status)=>{
   const row=rows.find(r=>r.id===deal.id),m=row?.milestones.find(x=>x.key===key);if(!m||m.automatic)return
   const token=deal.id+":"+key;setSaving(s=>({...s,[token]:true}))
@@ -120,6 +134,12 @@ export default function SolarPipeline({onSelectDeal}){
    <button onClick={()=>{setRefreshing(true);load()}} disabled={loading} style={{height:38,border:"1px solid rgba(255,255,255,.35)",borderRadius:8,background:"rgba(255,255,255,.12)",color:"#fff",padding:"0 13px",display:"inline-flex",alignItems:"center",gap:7,cursor:"pointer",fontWeight:700,fontSize:11}}><RefreshCw size={14}/> Refresh</button>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:11,marginBottom:14}}>{[["Solar jobs",totals.jobs],["Fully completed",totals.complete],["Milestones Not Found",totals.missing],["Outstanding balance",money(totals.balance)]].map(([l,v])=><div key={l} style={{...panel,padding:15}}><div style={{fontSize:11,color:"#667085"}}>{l}</div><div style={{fontSize:23,fontWeight:850,color:"#173454",marginTop:6}}>{v}</div></div>)}</div>
+  <div style={{...panel,padding:16,marginBottom:14}}>
+   <div style={{fontSize:14,fontWeight:850,color:"#173454"}}>Average pipeline completion by sold week</div>
+   <div style={{fontSize:10,color:"#667085",marginTop:4}}>Monday–Sunday · Starting from the earliest sold week in this query · {weeklyAverages.length} weeks</div>
+   {weeklyAverages.length?(()=>{const W=Math.max(760,weeklyAverages.length*64),H=220,L=42,R=18,T=14,B=42,pw=W-L-R,ph=H-T-B,x=i=>L+(weeklyAverages.length===1?pw/2:i*pw/(weeklyAverages.length-1)),y=v=>T+(100-v)*ph/100,points=weeklyAverages.map((p,i)=>x(i)+","+y(p.average)).join(" ");return <div style={{overflowX:"auto",marginTop:10}}><svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Average pipeline completion by sold week"><line x1={L} y1={T} x2={L} y2={T+ph} stroke="#dce3eb"/>{[0,25,50,75,100].map(v=><g key={v}><line x1={L} y1={y(v)} x2={W-R} y2={y(v)} stroke="#e9edf2" strokeDasharray="3 4"/><text x={L-8} y={y(v)+3} textAnchor="end" fontSize="9" fill="#7b8794">{v}%</text></g>)}<polyline points={points} fill="none" stroke="#245b91" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>{weeklyAverages.map((p,i)=><g key={p.key}><circle cx={x(i)} cy={y(p.average)} r="4" fill="#245b91" stroke="#fff" strokeWidth="1.5"><title>{p.start.toLocaleDateString("en-GB")} week: {p.average.toFixed(1)}% · {p.count} deals</title></circle>{(weeklyAverages.length<=18||i%Math.ceil(weeklyAverages.length/18)===0||i===weeklyAverages.length-1)&&<text x={x(i)} y={H-22} textAnchor="middle" fontSize="9" fill="#667085">{p.label}</text>}</g>)}</svg></div>})():<div style={{padding:24,textAlign:"center",fontSize:11,color:"#667085"}}>No sold dates available to group into weeks.</div>}
+   <div style={{fontSize:10,color:"#7b8794",marginTop:4}}>Each point averages the completion percentage of all deals sold in that Monday–Sunday week. Hover over a point to see the deal count.</div>
+  </div>
   <div style={{...panel,padding:12,display:"flex",gap:9,alignItems:"center",flexWrap:"wrap",marginBottom:14}}><div style={{position:"relative",flex:"1 1 260px"}}><Search size={15} style={{position:"absolute",left:10,top:11,color:"#98a2b3"}}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract, postcode…" style={{height:37,width:"100%",boxSizing:"border-box",border:"1px solid #d8e0e8",borderRadius:8,padding:"0 10px 0 32px",fontSize:12}}/></div><select value={branch} onChange={e=>setBranch(e.target.value)} style={{height:37,minWidth:150,border:"1px solid #d8e0e8",borderRadius:8,padding:"0 10px",background:"#fff",fontSize:12}}><option value="all">All branches</option>{branches.map(b=><option key={b}>{b}</option>)}</select><select value={nextFilter} onChange={e=>setNextFilter(e.target.value)} style={{height:37,minWidth:190,border:"1px solid #d8e0e8",borderRadius:8,padding:"0 10px",background:"#fff",fontSize:12}}><option value="all">All next steps</option>{MILESTONES.map(m=><option key={m.key} value={m.key}>Next: {m.label}</option>)}<option value="complete">Pipeline complete</option></select><span style={{fontSize:11,color:"#667085",marginLeft:"auto"}}>{lastUpdated?"Updated "+lastUpdated.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):""}</span></div>
   {error&&<div style={{marginBottom:13,padding:12,borderRadius:8,background:"#fff1f2",border:"1px solid #fecaca",color:"#b42318",fontSize:12}}><AlertCircle size={14} style={{verticalAlign:"middle",marginRight:6}}/>{error}</div>}
   {loading?<div style={{...panel,padding:40,textAlign:"center",color:"#667085"}}>Loading solar jobs…</div>:filtered.length===0?<div style={{...panel,padding:40,textAlign:"center",color:"#667085"}}>No solar jobs match this search.</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,390px),1fr))",gap:13}}>
