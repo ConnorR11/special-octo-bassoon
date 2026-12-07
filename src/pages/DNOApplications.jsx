@@ -65,7 +65,7 @@ export default function DNOApplications({ onSelectDeal }) {
     try {
       const [appsResult, solarResult, profilesResult] = await Promise.all([
         supabase.from("dno_applications")
-          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,export_mpan_received_at,created_at,updated_at")
+          .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,export_mpan_received_at,checked_at,created_at,updated_at")
           .order("updated_at",{ascending:false})
           .limit(5000),
         supabase.from("deals")
@@ -225,10 +225,10 @@ export default function DNOApplications({ onSelectDeal }) {
       const matchesType = openTypeFilter === "All types" || String(row.application_type || "").toUpperCase() === openTypeFilter
       return matchesSearch && matchesStatus && matchesType
     }).sort((a,b)=>{
-      if(!a.submitted_at && !b.submitted_at) return 0
-      if(!a.submitted_at) return 1
-      if(!b.submitted_at) return -1
-      return new Date(a.submitted_at).getTime() - new Date(b.submitted_at).getTime()
+      if(!a.checked_at && !b.checked_at) return 0
+      if(!a.checked_at) return -1
+      if(!b.checked_at) return 1
+      return new Date(a.checked_at).getTime() - new Date(b.checked_at).getTime()
     })
   },[openRows,openSearch,openStatusFilter,openTypeFilter])
 
@@ -385,6 +385,28 @@ export default function DNOApplications({ onSelectDeal }) {
     }
   }
 
+  const markApplicationChecked = async () => {
+    if (!editingApplication) return
+    const checkedAt = new Date().toISOString()
+    setSavingApplication(true)
+    setError("")
+    try {
+      const { error: updateError } = await supabase.from("dno_applications")
+        .update({ checked_at: checkedAt, updated_at: new Date().toISOString() })
+        .eq("id", editingApplication.id)
+      if (updateError) throw updateError
+      const updateRows = rows => rows.map(row => row.id === editingApplication.id ? { ...row, checked_at: checkedAt } : row)
+      setOpenRows(updateRows)
+      setCompleteRows(updateRows)
+      setApprovedMissingRows(updateRows)
+      setEditingApplication(row => row ? { ...row, checked_at: checkedAt } : row)
+    } catch (e) {
+      setError(e.message || "Unable to mark this application as checked.")
+    } finally {
+      setSavingApplication(false)
+    }
+  }
+
   return <section style={{maxWidth:1500,margin:"0 auto",padding:"8px 0 32px"}}>
     <div style={{background:"linear-gradient(110deg,#142f55,#245b91)",borderRadius:14,padding:"22px 25px",color:"#fff",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:18}}>
       <div style={{display:"flex",alignItems:"center",gap:15}}>
@@ -489,7 +511,7 @@ export default function DNOApplications({ onSelectDeal }) {
       <div style={{overflowX:"auto"}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:tab==="open"?1050:1000}}>
           {tab==="open" || tab==="complete" || tab==="approvedMissing" ? <>
-            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{(tab==="approvedMissing" ? ["Customer / Contract","Postcode","Type","DNO provider","Missing information","Status","Submitted","Deal stage",""] : ["Customer / Contract","Postcode","Type","DNO provider","Export MPAN","DNO reference","Status","Submitted","Deal stage",""]).map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{(tab==="approvedMissing" ? ["Customer / Contract","Postcode","Type","DNO provider","Missing information","Status","Submitted","Checked","Deal stage",""] : ["Customer / Contract","Postcode","Type","DNO provider","Export MPAN","DNO reference","Status","Submitted","Checked","Deal stage",""]).map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {loading?<tr><td colSpan="9" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading applications…</td></tr>:
               visibleRows.length===0?<tr><td colSpan="9" style={{padding:34,textAlign:"center",color:"#667085"}}><FileText size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>{tab==="open"?"No open applications found.":tab==="approvedMissing"?"No approved applications have missing information.":"No complete applications found."}</td></tr>:
@@ -497,7 +519,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}><span style={{background:row.application_type==="G98"?"#dcfce7":"#dbeafe",color:row.application_type==="G98"?"#166534":"#1d4ed8",padding:"4px 7px",borderRadius:5,fontWeight:700}}>{row.application_type}</span></td>
                 <td style={{padding:"12px"}}>{row.dno_provider||d.dno_provider||"—"}</td>{tab==="approvedMissing" ? <td style={{padding:"12px",color:"#b54708",fontWeight:650}}>{missingApplicationFields(row).join(", ")}</td> : <><td style={{padding:"12px",fontFamily:"monospace"}}>{row.export_mpan||"—"}</td><td style={{padding:"12px"}}>{row.dno_reference||"—"}</td></>}
-                <td style={{padding:"12px"}}><span style={{display:"inline-flex",alignItems:"center",padding:"4px 9px",borderRadius:999,fontSize:10,fontWeight:750,whiteSpace:"nowrap",background:row.status==="Draft"?"#f2f4f7":row.status==="Submitted"?"#ffedd5":row.status==="More Information Required"?"#fef3c7":row.status==="Approved"?"#dcfce7":"#fee4e2",color:row.status==="Draft"?"#475467":row.status==="Submitted"?"#c2410c":row.status==="More Information Required"?"#92400e":row.status==="Approved"?"#166534":"#b42318"}}>{row.status}</span></td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
+                <td style={{padding:"12px"}}><span style={{display:"inline-flex",alignItems:"center",padding:"4px 9px",borderRadius:999,fontSize:10,fontWeight:750,whiteSpace:"nowrap",background:row.status==="Draft"?"#f2f4f7":row.status==="Submitted"?"#ffedd5":row.status==="More Information Required"?"#fef3c7":row.status==="Approved"?"#dcfce7":"#fee4e2",color:row.status==="Draft"?"#475467":row.status==="Submitted"?"#c2410c":row.status==="More Information Required"?"#92400e":row.status==="Approved"?"#166534":"#b42318"}}>{row.status}</span></td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(row.submitted_at)}</td><td style={{padding:"12px",whiteSpace:"nowrap",color:row.checked_at?"#344054":"#98a2b3"}}>{dateLabel(row.checked_at)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>editApplication(row)} style={{...buttonStyle,padding:"6px 8px",background:"#eff6ff",color:"#175cd3"}}>Edit application</button></td>
               </tr>})}
             </tbody>
@@ -552,7 +574,10 @@ export default function DNOApplications({ onSelectDeal }) {
             </div>
           </section>
         </div>
-        <div style={{padding:"14px 22px",borderTop:"1px solid #e5eaf0",display:"flex",justifyContent:"flex-end",gap:8}}>
+        <div style={{padding:"14px 22px",borderTop:"1px solid #e5eaf0",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            {editingApplication && <><span style={{fontSize:11,color:"#667085"}}>Checked: {dateLabel(editingApplication.checked_at)}</span><button onClick={markApplicationChecked} disabled={savingApplication} style={{...buttonStyle,background:"#e8f7ee",color:"#167443"}}>{savingApplication?"Saving…":editingApplication.checked_at?"Update checked date":"Mark as Checked"}</button></>}
+          </div>
           <button onClick={()=>{setEditingApplication(null);setCreatingDeal(null)}} disabled={savingApplication} style={{...buttonStyle,background:"#f2f4f7",color:"#344054"}}>Cancel</button>
           <button onClick={creatingDeal?saveCreatedApplication:saveEditedApplication} disabled={savingApplication} style={{...buttonStyle,background:"#175cd3",color:"#fff"}}>{savingApplication?"Saving…":creatingDeal?"Create application":"Save changes"}</button>
         </div>
