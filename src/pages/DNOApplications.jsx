@@ -135,19 +135,21 @@ export default function DNOApplications({ onSelectDeal }) {
       const profileNames = new Map((profilesResult.data || []).map(profile=>[String(profile.id),String(profile.full_name || profile.display_name || "Unnamed user")]))
       const submittedByGroups = new Map()
       allAppRows.forEach(row => {
-        if (!row.submitted_at || !row.export_mpan_received_at) return
+        if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
         const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
         const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
         const days = (received.getTime() - submitted.getTime()) / 86400000
         if (!Number.isFinite(days) || days < 0) return
         const id = row.submitted_by ? String(row.submitted_by) : "unassigned"
         const name = row.submitted_by ? (profileNames.get(id) || "Unknown user") : "Not assigned"
-        if (!submittedByGroups.has(id)) submittedByGroups.set(id,{id,name,totalDays:0,count:0})
+        if (!submittedByGroups.has(id)) submittedByGroups.set(id,{id,name,totalDays:0,count:0,types:{G98:{totalDays:0,count:0},G99:{totalDays:0,count:0}}})
         const group = submittedByGroups.get(id)
         group.totalDays += days
         group.count += 1
+        group.types[row.application_type].totalDays += days
+        group.types[row.application_type].count += 1
       })
-      setSubmittedByStats([...submittedByGroups.values()].map(group=>({...group,average:group.totalDays/group.count})).sort((a,b)=>b.count-a.count))
+      setSubmittedByStats([...submittedByGroups.values()].map(group=>({...group,average:group.totalDays/group.count,types:Object.fromEntries(Object.entries(group.types).map(([type,value])=>[type,{...value,average:value.count?value.totalDays/value.count:null}]))})).sort((a,b)=>b.count-a.count))
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
       if (dealIds.length) {
@@ -454,6 +456,16 @@ export default function DNOApplications({ onSelectDeal }) {
                 <div style={{minWidth:0}}>
                   <div style={{fontSize:12,fontWeight:700,color:"#344054",lineHeight:1.4,overflowWrap:"anywhere"}}>{item.supplier} <span style={{fontWeight:500,color:"#98a2b3"}}>({item.share.toFixed(0)}%)</span></div>
                   <div style={{fontSize:11,color:"#667085",marginTop:3}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,marginTop:7}}>
+                    {["G98","G99"].map(type=>{
+                      const stat=item.types[type]
+                      return <div key={type} style={{background:"#f8fafc",border:"1px solid #edf0f4",borderRadius:7,padding:"7px 8px"}}>
+                        <div style={{fontSize:10,fontWeight:800,color:type==="G98"?"#2563eb":"#16803c"}}>{type}</div>
+                        <div style={{fontSize:12,fontWeight:750,color:"#344054",marginTop:3}}>{stat.count} apps</div>
+                        <div style={{fontSize:10,color:"#667085",marginTop:2}}>{stat.count?stat.average.toFixed(1)+" avg days":"No completed apps"}</div>
+                      </div>
+                    })}
+                  </div>
                 </div>
               </div>)}
             </div>
