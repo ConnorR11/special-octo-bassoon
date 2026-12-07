@@ -406,7 +406,7 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
       <div style={{border:"1px solid #e8edf3",borderRadius:9,overflowX:"auto"}}>
         {loading?<div style={{padding:14,fontSize:11,color:"#667085"}}>Loading application breakdown…</div>:<div style={{minWidth:650}}>
-          <div style={{display:"grid",gridTemplateColumns:"minmax(180px,1.5fr) repeat(6,minmax(82px,1fr))",gap:8,padding:"10px 12px",background:"#f8fafc",fontSize:10,fontWeight:800,color:"#667085",alignItems:"center"}}>
+          <div style={{display:"grid",gridTemplateColumns:"minmax(340px,2.5fr) repeat(6,minmax(68px,0.7fr))",gap:4,padding:"10px 12px",background:"#f8fafc",fontSize:10,fontWeight:800,color:"#667085",alignItems:"center"}}>
             <div>Category</div><div>Total apps</div><div>Total avg</div><div style={{color:"#2563eb"}}>G98 apps</div><div style={{color:"#2563eb"}}>G98 avg</div><div style={{color:"#16803c"}}>G99 apps</div><div style={{color:"#16803c"}}>G99 avg</div>
           </div>
           {[
@@ -417,7 +417,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <div style={{padding:"8px 12px",background:"#f1f5f9",borderTop:"1px solid #e8edf3",fontSize:11,fontWeight:800,color:"#344054"}}>{section.title}</div>
             {section.rows.length===0?<div style={{padding:"10px 12px",fontSize:11,color:"#98a2b3"}}>No completed applications to show.</div>:section.rows.map(item=>{
               const name=section.key==="supplier"?item.supplier:section.key==="submitter"?item.name:item.method
-              return <div key={section.key==="supplier"?item.supplier:section.key==="submitter"?item.id:item.method} style={{display:"grid",gridTemplateColumns:"minmax(180px,1.5fr) repeat(6,minmax(82px,1fr))",gap:8,padding:"10px 12px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
+              return <div key={section.key==="supplier"?item.supplier:section.key==="submitter"?item.id:item.method} style={{display:"grid",gridTemplateColumns:"minmax(340px,2.5fr) repeat(6,minmax(68px,0.7fr))",gap:4,padding:"10px 12px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
                 <div style={{fontSize:11,fontWeight:700,color:"#344054",overflowWrap:"anywhere"}}>{name}</div>
                 <div style={{fontSize:12,fontWeight:800,color:"#344054"}}>{item.count}</div>
                 <div>{Number.isFinite(item.average)?<span style={{display:"inline-flex",alignItems:"center",padding:"4px 8px",borderRadius:999,background:"#eaf0f8",color:"#344054",fontSize:10,fontWeight:800,whiteSpace:"nowrap"}}>{item.average.toFixed(1)}d avg</span>:<span style={{color:"#98a2b3"}}>—</span>}</div>
