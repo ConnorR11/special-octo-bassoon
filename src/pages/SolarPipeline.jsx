@@ -3,7 +3,7 @@ import { RefreshCw, Search, Sun, FileCheck, ClipboardCheck, CalendarDays, HardHa
 import { supabase } from "../lib/supabase"
 
 const MILESTONES=[
-{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation complete"},{key:"balance",label:"Balance"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT Sign Off"}
+{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation complete"},{key:"balance",label:"Balance"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
 ]
 const milestoneComplete=m=>m.status==="Complete"||m.status==="Paid"||(m.key==="epvs"&&/registered|validated/i.test(String(m.status)))||(m.key==="napit_signed"&&String(m.status).toLowerCase()==="green")
 const nextMilestone=row=>row.milestones.find(m=>!milestoneComplete(m))||null
