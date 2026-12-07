@@ -407,7 +407,7 @@ export default function DNOApplications({ onSelectDeal }) {
       <div style={{border:"1px solid #e8edf3",borderRadius:9,overflowX:"auto"}}>
         {loading?<div style={{padding:14,fontSize:11,color:"#667085"}}>Loading application breakdown…</div>:<div style={{minWidth:650}}>
           <div style={{display:"grid",gridTemplateColumns:"minmax(340px,2.5fr) repeat(6,minmax(68px,0.7fr))",gap:4,padding:"10px 12px",background:"#f8fafc",fontSize:10,fontWeight:800,color:"#667085",alignItems:"center"}}>
-            <div>Category</div><div>Total apps</div><div>Total avg</div><div style={{color:"#2563eb"}}>G98 apps</div><div style={{color:"#2563eb"}}>G98 avg</div><div style={{color:"#16803c"}}>G99 apps</div><div style={{color:"#16803c"}}>G99 avg</div>
+            <div>Category</div><div>Total apps</div><div>Total avg</div><div style={{color:"#2563eb",borderLeft:"1px solid #dbe3ec",paddingLeft:10}}>G98 apps</div><div style={{color:"#2563eb"}}>G98 avg</div><div style={{color:"#16803c",borderLeft:"1px solid #dbe3ec",paddingLeft:10}}>G99 apps</div><div style={{color:"#16803c"}}>G99 avg</div>
           </div>
           {[
             {title:"DNO supplier",rows:dnoSupplierStats,key:"supplier"},
@@ -424,7 +424,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 {["G98","G99"].map(type=>{
                   const stat=item.types?.[type]||{count:0,average:null}
                   return <React.Fragment key={type}>
-                    <div style={{fontSize:12,fontWeight:800,color:"#344054"}}>{stat.count}</div>
+                    <div style={{fontSize:12,fontWeight:800,color:"#344054",...(type==="G98"||type==="G99"?{borderLeft:"1px solid #e2e8f0",paddingLeft:10}:{})}}>{stat.count}</div>
                     <div>{stat.count&&Number.isFinite(stat.average)?<span style={{display:"inline-flex",alignItems:"center",padding:"4px 8px",borderRadius:999,background:type==="G98"?"#eaf1ff":"#e8f7ee",color:type==="G98"?"#2458b8":"#167443",fontSize:10,fontWeight:800,whiteSpace:"nowrap"}}>{stat.average.toFixed(1)}d avg</span>:<span style={{fontSize:10,color:"#98a2b3"}}>—</span>}</div>
                   </React.Fragment>
                 })}
