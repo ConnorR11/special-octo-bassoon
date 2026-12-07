@@ -55,7 +55,7 @@ export default function SolarPipeline({onSelectDeal}){
    const dealSelect="id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,pipedrive_data,deal_value,net_value,balance_outstanding,salesperson,salesperson_name,sale_date,status,pipedrive_stage,estimated_payment_date,installation_start_date,installation_completion_date,fit_team_1,appointment_row_id,branch,installation_roof_start_date,installation_electrics_start_date"
    const deals=[]
    for(let offset=0;;offset+=1000){
-    const {data,error:de}=await supabase.from("deals").select(dealSelect).order("sale_date",{ascending:false}).range(offset,offset+999)
+    const {data,error:de}=await supabase.from("deals").select(dealSelect).not("current_epvs_calculation","is",null).order("sale_date",{ascending:false}).range(offset,offset+999)
     if(de)throw de
     deals.push(...(data||[]))
     if(!data||data.length<1000)break
