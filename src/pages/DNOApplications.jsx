@@ -41,6 +41,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [profiles,setProfiles] = useState([])
   const [decisionStats,setDecisionStats] = useState([])
   const [dnoSupplierStats,setDnoSupplierStats] = useState([])
+  const [submittedByStats,setSubmittedByStats] = useState([])
   const [turnaroundPeriodStats,setTurnaroundPeriodStats] = useState({ytd:{G98:null,G99:null},last4Weeks:{G98:null,G99:null},lastWeek:{G98:null,G99:null}})
   const [openSearch,setOpenSearch] = useState("")
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
@@ -131,6 +132,22 @@ export default function DNOApplications({ onSelectDeal }) {
         group.count += 1
       })
       setDnoSupplierStats([...supplierGroups.values()].map(group=>({...group,average:group.totalDays/group.count})).sort((a,b)=>b.count-a.count))
+      const profileNames = new Map((profilesResult.data || []).map(profile=>[String(profile.id),String(profile.full_name || profile.display_name || "Unnamed user")]))
+      const submittedByGroups = new Map()
+      allAppRows.forEach(row => {
+        if (!row.submitted_at || !row.export_mpan_received_at) return
+        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
+        const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
+        const days = (received.getTime() - submitted.getTime()) / 86400000
+        if (!Number.isFinite(days) || days < 0) return
+        const id = row.submitted_by ? String(row.submitted_by) : "unassigned"
+        const name = row.submitted_by ? (profileNames.get(id) || "Unknown user") : "Not assigned"
+        if (!submittedByGroups.has(id)) submittedByGroups.set(id,{id,name,totalDays:0,count:0})
+        const group = submittedByGroups.get(id)
+        group.totalDays += days
+        group.count += 1
+      })
+      setSubmittedByStats([...submittedByGroups.values()].map(group=>({...group,average:group.totalDays/group.count})).sort((a,b)=>b.count-a.count))
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
       if (dealIds.length) {
@@ -442,6 +459,24 @@ export default function DNOApplications({ onSelectDeal }) {
             </div>
           </div>
         })()}
+        <div style={{borderTop:"1px solid #edf0f4",marginTop:18,paddingTop:16}}>
+          <div style={{fontSize:15,fontWeight:750,color:"#1d2939",letterSpacing:"-.01em"}}>Turnaround by submitted by</div>
+          <div style={{fontSize:11,color:"#667085",marginTop:4}}>Share of completed applications and average days to MPAN received</div>
+          {loading ? <div style={{padding:14,textAlign:"center",fontSize:12,color:"#667085"}}>Loading submitted-by breakdown…</div> : submittedByStats.length===0 ? <div style={{padding:14,textAlign:"center",fontSize:12,color:"#667085"}}>No completed applications with a submitted-by user recorded.</div> : <div style={{display:"grid",gap:9,marginTop:12}}>
+            {submittedByStats.map((item,index)=>{
+              const total=submittedByStats.reduce((sum,entry)=>sum+entry.count,0)
+              const share=item.count/total*100
+              const colors=["#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#ea580c","#64748b"]
+              return <div key={item.id} style={{display:"grid",gridTemplateColumns:"10px minmax(0,1fr)",gap:"3px 8px",alignItems:"start"}}>
+                <span style={{width:10,height:10,borderRadius:3,background:colors[index%colors.length],marginTop:4}}/>
+                <div style={{minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:700,color:"#344054",lineHeight:1.4,overflowWrap:"anywhere"}}>{item.name} <span style={{fontWeight:500,color:"#98a2b3"}}>({share.toFixed(0)}%)</span></div>
+                  <div style={{fontSize:11,color:"#667085",marginTop:3}}>{item.average.toFixed(1)} avg days · {item.count} apps</div>
+                </div>
+              </div>
+            })}
+          </div>}
+        </div>
       </div>
     </div>
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
