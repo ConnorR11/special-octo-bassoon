@@ -402,8 +402,8 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
       <div style={{border:"1px solid #e8edf3",borderRadius:9,overflowX:"auto"}}>
         {loading?<div style={{padding:14,fontSize:11,color:"#667085"}}>Loading application breakdown…</div>:<div style={{minWidth:650}}>
-          <div style={{display:"grid",gridTemplateColumns:"110px minmax(180px,1.6fr) repeat(4,minmax(90px,1fr))",gap:8,padding:"10px 12px",background:"#f8fafc",fontSize:10,fontWeight:800,color:"#667085",alignItems:"center"}}>
-            <div>Breakdown</div><div>Category</div><div style={{color:"#2563eb"}}>G98 apps</div><div style={{color:"#2563eb"}}>G98 avg</div><div style={{color:"#16803c"}}>G99 apps</div><div style={{color:"#16803c"}}>G99 avg</div>
+          <div style={{display:"grid",gridTemplateColumns:"minmax(220px,1.8fr) repeat(4,minmax(90px,1fr))",gap:8,padding:"10px 12px",background:"#f8fafc",fontSize:10,fontWeight:800,color:"#667085",alignItems:"center"}}>
+            <div>Category</div><div style={{color:"#2563eb"}}>G98 apps</div><div style={{color:"#2563eb"}}>G98 avg</div><div style={{color:"#16803c"}}>G99 apps</div><div style={{color:"#16803c"}}>G99 avg</div>
           </div>
           {[
             {title:"DNO supplier",rows:dnoSupplierStats,key:"supplier"},
@@ -413,8 +413,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <div style={{padding:"8px 12px",background:"#f1f5f9",borderTop:"1px solid #e8edf3",fontSize:11,fontWeight:800,color:"#344054"}}>{section.title}</div>
             {section.rows.length===0?<div style={{padding:"10px 12px",fontSize:11,color:"#98a2b3"}}>No completed applications to show.</div>:section.rows.map(item=>{
               const name=section.key==="supplier"?item.supplier:section.key==="submitter"?item.name:item.method
-              return <div key={section.key==="supplier"?item.supplier:section.key==="submitter"?item.id:item.method} style={{display:"grid",gridTemplateColumns:"110px minmax(180px,1.6fr) repeat(4,minmax(90px,1fr))",gap:8,padding:"10px 12px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
-                <div style={{fontSize:10,color:"#667085"}}>{section.title}</div>
+              return <div key={section.key==="supplier"?item.supplier:section.key==="submitter"?item.id:item.method} style={{display:"grid",gridTemplateColumns:"minmax(220px,1.8fr) repeat(4,minmax(90px,1fr))",gap:8,padding:"10px 12px",borderTop:"1px solid #edf0f4",alignItems:"center"}}>
                 <div style={{fontSize:11,fontWeight:700,color:"#344054",overflowWrap:"anywhere"}}>{name}<div style={{fontSize:10,fontWeight:500,color:"#98a2b3",marginTop:3}}>{item.count} apps overall</div></div>
                 {["G98","G99"].map(type=>{
                   const stat=item.types?.[type]||{count:0,average:null}
