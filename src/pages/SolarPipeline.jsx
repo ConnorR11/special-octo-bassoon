@@ -3,7 +3,7 @@ import { RefreshCw, Search, Sun, FileCheck, ClipboardCheck, CalendarDays, HardHa
 import { supabase } from "../lib/supabase"
 
 const MILESTONES=[
-{key:"sold",label:"Job sold"},{key:"sales_survey",label:"Sales survey uploaded"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation takes place"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
+{key:"sold",label:"Job sold"},{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation takes place"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
 ]
 const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:13,boxShadow:"0 2px 8px rgba(15,23,42,.04)"}
 const dateLabel=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
@@ -13,7 +13,15 @@ const statusStyle=s=>s==="Complete"?{background:"#e6f5eb",color:"#187443",border
 function Status({status}){return <span style={{display:"inline-flex",borderRadius:20,padding:"4px 8px",fontSize:10,fontWeight:750,whiteSpace:"nowrap",...statusStyle(status)}}>{status}</span>}
 function detectMilestones(deal,docs,answers,epvs,dno,napit,units){
  const hasDoc=(...cats)=>docs.some(x=>cats.includes(x.category))
- const hasAnswers=Object.values(answers||{}).some(v=>String(v??"").trim())
+ const hasAnswers=Object.values(answers||{}).some(v=>v!==null&&v!==undefined&&String(v).trim()!=="")
+ const surveyParts=[
+  {label:"Video",found:hasDoc("survey_video")},
+  {label:"Photos",found:hasDoc("survey_photos")},
+  {label:"Answers",found:hasAnswers},
+  {label:"Electricity bill",found:hasDoc("electricity_bill_epvs_waiver")}
+ ]
+ const foundSurveyParts=surveyParts.filter(x=>x.found)
+ const latestSurveyDate=docs.filter(x=>["survey_video","survey_photos","electricity_bill_epvs_waiver"].includes(x.category)).map(x=>x.created_at).filter(Boolean).sort().at(-1)
  const epvsState=String(epvs?.status||"").toLowerCase()
  const epvsComplete=epvsState.includes("validat")||epvsState==="registered"||epvsState==="audited"
  const dnoSubmitted=Boolean(dno?.submitted_at||["submitted","approved"].includes(String(dno?.status||"").toLowerCase()))
