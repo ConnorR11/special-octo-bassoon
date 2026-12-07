@@ -3,13 +3,13 @@ import { RefreshCw, Search, Sun, FileCheck, ClipboardCheck, CalendarDays, HardHa
 import { supabase } from "../lib/supabase"
 
 const MILESTONES=[
-{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation takes place"},{key:"balance",label:"Balance"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
+{key:"sales_survey",label:"Sales survey"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"product_ordered",label:"Product ordered"},{key:"installation",label:"Installation"},{key:"balance",label:"Balance"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
 ]
 const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:13,boxShadow:"0 2px 8px rgba(15,23,42,.04)"}
 const dateLabel=v=>{if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
 const money=v=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0}):"—"
 const isSolar=d=>/solar|photovoltaic|\bpv\b/i.test(String(d.product||"")+" "+String(d.pipedrive_data?.product||""))
-const statusStyle=s=>s==="Complete"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
+const statusStyle=s=>s==="Complete"?{background:"#e6f5eb",color:"#187443",border:"1px solid #bce5ca"}:s==="In Progress"?{background:"#fff5dc",color:"#946200",border:"1px solid #f3df9f"}:s==="Booked"?{background:"#e8f1ff",color:"#245b91",border:"1px solid #c7dcff"}:{background:"#f1f3f6",color:"#687385",border:"1px solid #e0e5eb"}
 function Status({status}){return <span style={{display:"inline-flex",borderRadius:20,padding:"4px 8px",fontSize:10,fontWeight:750,whiteSpace:"nowrap",...statusStyle(status)}}>{status}</span>}
 function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const hasDoc=(...cats)=>docs.some(x=>cats.includes(x.category))
@@ -25,7 +25,11 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  const epvsState=String(epvs?.status||"").toLowerCase()
  const epvsComplete=epvsState.includes("validat")||epvsState==="registered"||epvsState==="audited"
  const dnoSubmitted=Boolean(dno?.submitted_at||["submitted","approved"].includes(String(dno?.status||"").toLowerCase()))
- const booked=deal.installation_start_date||deal.installation_roof_start_date||deal.installation_electrics_start_date
+ const installationStart=deal.installation_start_date||deal.installation_roof_start_date||deal.installation_electrics_start_date
+ const installationCompletion=deal.installation_completion_date
+ const today=new Date().toLocaleDateString("en-CA")
+ const installationStatus=installationCompletion?"Complete":installationStart?(String(installationStart).slice(0,10)>today?"Booked":"In Progress"):null
+ const installationDate=installationCompletion||installationStart
  const mpan=Boolean(dno?.export_mpan||dno?.export_mpan_received_at||dno?.export_mpan_confirmed_at)
  const napitDone=Boolean(napit?.sign_off_date&&String(napit.traffic_light||"").toLowerCase()==="green")
  return {
@@ -33,9 +37,9 @@ function detectMilestones(deal,docs,answers,epvs,dno,napit){
  technical_survey:null,
  cover_called:null,
  epvs:epvs?{status:epvsComplete?"Complete":"In Progress",date:epvs.epvs_updated_at||epvs.epvs_created_at,source:epvs.status||"EPVS record found"}:null,
- installation_booked:booked?{status:"Complete",date:booked,source:"Installation date recorded"}:null,
+
  product_ordered:null,
- installation_complete:deal.installation_completion_date?{status:"Complete",date:deal.installation_completion_date,source:"Installation completion date"}:null,
+ installation:installationStatus?{status:installationStatus,date:installationDate,source:installationCompletion?"Installation completion date recorded":installationStatus==="Booked"?"Future installation start date":"Installation start date reached"}:null,
  balance:deal.balance_outstanding!==null&&deal.balance_outstanding!==undefined&&deal.balance_outstanding!==""?{status:Number(deal.balance_outstanding)>0?"In Progress":"Complete",source:"Outstanding balance: "+money(deal.balance_outstanding),value:money(deal.balance_outstanding)}:null,
  dno_submitted:dno?{status:dnoSubmitted?"Complete":"In Progress",date:dno.submitted_at,source:dno.status||"DNO application record found"}:null,
  handover_sent:null,
