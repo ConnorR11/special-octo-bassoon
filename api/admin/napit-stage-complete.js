@@ -55,12 +55,12 @@ async function getStageMap(token){
   if(!response.ok||!json?.success||!Array.isArray(json.data))throw new Error("Unable to retrieve Pipedrive stages (HTTP "+response.status+")")
   return json.data
 }
-async function getPipedriveDeal(token,id){
+async function getPipedriveDeal(token,id,stageMap){
   const response=await fetch("https://api.pipedrive.com/api/v2/deals/"+encodeURIComponent(id)+"?api_token="+encodeURIComponent(token),{headers:{Accept:"application/json"}})
   const json=await responseJson(response)
   if(!response.ok||!json?.success||!json?.data)throw new Error("Pipedrive deal lookup failed (HTTP "+response.status+")")
   const d=json.data;const stageId=d.stage_id?.id??d.stage_id?.value??d.stage_id
-  return {stageId:stageId==null?null:String(stageId),stageName:String(d.stage_name||d.stage?.name||"").trim()}
+  const stageKey=stageId==null?"":String(stageId);return {stageId:stageKey||null,stageName:String(d.stage_name||d.stage?.name||stageMap.get(stageKey)||"").trim()}
 }
 async function moveDeal(token,id,targetStageId){
   const response=await fetch("https://api.pipedrive.com/api/v2/deals/"+encodeURIComponent(id)+"?api_token="+encodeURIComponent(token),{method:"PATCH",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({stage_id:Number(targetStageId)})})
@@ -88,7 +88,7 @@ export default async function handler(req,res){
         const index=cursor++;if(index>=candidates.length)return
         const row=candidates[index];const id=String(row.pipedrive_deal_id)
         try{
-          const current=await getPipedriveDeal(config.pipedriveToken,id)
+          const current=await getPipedriveDeal(config.pipedriveToken,id,new Map(stages.map(s=>[String(s.id),String(s.name||"").trim()])))
           if(current.stageName.toLowerCase()!=="napit sign off"){
             results[index]={dealId:id,contractNumber:row.contract_number,customerName:row.customer_name,status:"skipped",reason:"Pipedrive stage is now "+(current.stageName||"unknown")}
             continue
