@@ -89,7 +89,7 @@ export default function SolarPipeline({onSelectDeal}){
     const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
     const units=(ur.data||[]).filter(u=>(deal.contract_number&&u.contract_number===deal.contract_number)||(deal.appointment_row_id&&u.appointment_id===deal.appointment_row_id))
     const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit,units),saved=manual.get(id)||{}
-    const milestones=MILESTONES.map(m=>{const auto=detected[m.key],man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||"Manual entry required",automatic:Boolean(auto),notes:man?.notes||""}})
+    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],auto=raw&&raw.status!=="Not Found"?raw:null,man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",automatic:Boolean(auto),notes:man?.notes||""}})
     return {...deal,milestones,epvs:ep,dno,napit,branch:deal.branch||"Unassigned"}
    })
    setRows(mapped);setLastUpdated(new Date())
