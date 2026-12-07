@@ -93,7 +93,7 @@ export default function SolarPipeline({onSelectDeal}){
    const mapped=solar.map(deal=>{
     const id=String(deal.id),ds=docs.get(id)||[],ep=epvs.get(id)||null,dno=dnos.get(id)||null,napit=napits.get(id)||null
     const detected=detectMilestones(deal,ds,answers.get(id)||{},ep,dno,napit),saved=manual.get(id)||{}
-    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],forcedAuto=["napit_signed","installation_complete"].includes(m.key),auto=forcedAuto?raw:(raw&&raw.status!=="Not Found"?raw:null),man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto)||forcedAuto,notes:man?.notes||""}})
+    const milestones=MILESTONES.map(m=>{const raw=detected[m.key],forcedAuto=["sales_survey","napit_signed","installation_complete"].includes(m.key),auto=forcedAuto?raw:(raw&&raw.status!=="Not Found"?raw:null),man=saved[m.key];return {...m,status:auto?.status||man?.status||"Not Found",date:auto?.date||man?.completed_at||null,source:auto?.source||man?.notes||raw?.source||"Manual entry required",value:auto?.value||null,automatic:Boolean(auto)||forcedAuto,notes:man?.notes||""}})
     return {...deal,milestones,epvs:ep,dno,napit,branch:deal.branch||"Unassigned"}
    })
    setRows(mapped);setLastUpdated(new Date())
