@@ -2,28 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCw, Search, Sun, FileCheck, ClipboardCheck, CalendarDays, HardHat, Zap, ChevronRight, AlertCircle } from "lucide-react"
 import { supabase } from "../lib/supabase"
 
-const PAGE_SIZE = 50
-const SURVEY_PHOTO_SECTIONS = ["Front of Property","Rear of Property","Side of Property","Close Up of Consumer Unit","Close Up of Electricity Meter","Close Up of Cut Out","Wide Of Consumer Unit","Loft Access Point","Loft Roof Truss","Internal DC Route","External DC Route","Proposed Inverter Location","Proposed Battery Location","Proposed Canopy Location","Proposed Panel Layout","Alternative Roof Elevations","Existing Solar Equipment","Existing EV Charger","High Electrical Usage Items","Shading Issues"]
-
-const panel = { background: "#fff", border: "1px solid #e1e7ee", borderRadius: 12, boxShadow: "0 2px 8px rgba(15,23,42,.04)" }
-const th = { padding: "11px 13px", textAlign: "left", color: "#64748b", fontSize: 10, textTransform: "uppercase", letterSpacing: ".04em", borderBottom: "1px solid #e8edf2", whiteSpace: "nowrap" }
-const td = { padding: "8px 9px", borderBottom: "1px solid #edf1f5", borderRight:"1px solid #edf1f5", fontSize: 12, verticalAlign: "middle" }
-function StatusPill({state,label,detail}) { const styles = state==="done" ? {background:"#e3f3e5",color:"#16803c"} : state==="partial" ? {background:"#fff2cf",color:"#946200"} : state==="empty" ? {background:"#ffe5e5",color:"#d93030"} : {background:"#e9f0f4",color:"#28719a"}; return <span title={detail} style={{display:"inline-flex",alignItems:"center",padding:"4px 8px",borderRadius:20,fontSize:10,fontWeight:650,whiteSpace:"nowrap",...styles}}>{label}</span> }
-
-function dateLabel(value) {
-  if (!value) return "—"
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-}
-function dateTimeLabel(value) { if (!value) return "—"; const d = new Date(value); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-GB", { day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" }) }
-function money(value) {
-  const n = Number(value)
-  return Number.isFinite(n) && n ? n.toLocaleString("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }) : "—"
-}
-function isSolar(deal) {
-  return /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
-}
-
 const MILESTONES=[
 {key:"sold",label:"Job sold"},{key:"sales_survey",label:"Sales survey uploaded"},{key:"technical_survey",label:"Technical survey uploaded"},{key:"cover_called",label:"Cover called"},{key:"epvs",label:"EPVS application completed"},{key:"installation_booked",label:"Booked for installation"},{key:"product_ordered",label:"Product ordered"},{key:"installation_complete",label:"Installation takes place"},{key:"dno_submitted",label:"DNO application submitted"},{key:"handover_sent",label:"Handover pack sent out"},{key:"export_mpan_sent",label:"Export MPAN sent out"},{key:"napit_signed",label:"NAPIT sign off"}
 ]
