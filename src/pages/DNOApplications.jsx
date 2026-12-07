@@ -46,6 +46,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [turnaroundPeriodStats,setTurnaroundPeriodStats] = useState({ytd:{G98:null,G99:null},last4Weeks:{G98:null,G99:null},lastWeek:{G98:null,G99:null}})
   const [openSearch,setOpenSearch] = useState("")
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
+  const [openTypeFilter,setOpenTypeFilter] = useState("All types")
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
   const [includeCompletedDeals,setIncludeCompletedDeals] = useState(false)
@@ -208,14 +209,15 @@ export default function DNOApplications({ onSelectDeal }) {
       const d=row.deals || {}
       const matchesSearch = !term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,row.status].some(v=>clean(v).toLowerCase().includes(term))
       const matchesStatus = openStatusFilter === "All statuses" || row.status === openStatusFilter
-      return matchesSearch && matchesStatus
+      const matchesType = openTypeFilter === "All types" || String(row.application_type || "").toUpperCase() === openTypeFilter
+      return matchesSearch && matchesStatus && matchesType
     }).sort((a,b)=>{
       if(!a.submitted_at && !b.submitted_at) return 0
       if(!a.submitted_at) return 1
       if(!b.submitted_at) return -1
       return new Date(a.submitted_at).getTime() - new Date(b.submitted_at).getTime()
     })
-  },[openRows,openSearch,openStatusFilter])
+  },[openRows,openSearch,openStatusFilter,openTypeFilter])
 
   const filteredComplete = useMemo(()=>{
     const term=completeSearch.trim().toLowerCase()
@@ -442,6 +444,7 @@ export default function DNOApplications({ onSelectDeal }) {
           <input value={tab==="open"?openSearch:tab==="complete"?completeSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):tab==="complete"?setCompleteSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"||tab==="complete"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
         </div>
         {tab==="open" && <select value={openStatusFilter} onChange={e=>{setOpenStatusFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by status" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:170,color:"#344054"}}><option>All statuses</option>{OPEN_STATUSES.map(status=><option key={status} value={status}>{status}</option>)}</select>}
+        {tab==="open" && <select value={openTypeFilter} onChange={e=>{setOpenTypeFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by G98 or G99" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:140,color:"#344054"}}><option>All types</option><option value="G98">G98</option><option value="G99">G99</option></select>}
         {tab==="missing" && <div style={{display:"flex",alignItems:"center",gap:18,flexWrap:"wrap"}}>
           <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
             <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
