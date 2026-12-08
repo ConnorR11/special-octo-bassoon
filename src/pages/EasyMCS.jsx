@@ -71,7 +71,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -108,8 +108,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
-                  <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
-                  {doc.refresh && (doc.ref === "F12IH" ? <><button type="button" onClick={onViewSafetyLetter} disabled={viewingSafetyLetter} title="View the generated safety letter" style={{ ...smallButton, cursor: viewingSafetyLetter ? "wait" : "pointer", opacity: viewingSafetyLetter ? .55 : 1 }}><Eye size={15}/></button><button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button></> : <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>)}
+                  {doc.ref === "F13IH" ? (contractStatus === "Complete" && <button type="button" onClick={onViewContract} disabled={viewingContract} title="View contract PDF" style={{ ...smallButton, cursor: viewingContract ? "wait" : "pointer", opacity: viewingContract ? .55 : 1 }}><Eye size={15}/></button>) : doc.ref === "F12IH" ? <>{(statuses.F12IH === "Complete") && <button type="button" onClick={onViewSafetyLetter} disabled={viewingSafetyLetter} title="View generated safety letter" style={{ ...smallButton, cursor: viewingSafetyLetter ? "wait" : "pointer", opacity: viewingSafetyLetter ? .55 : 1 }}><Eye size={15}/></button>}<button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button></> : <>{doc.refresh && <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button><button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button></>}</>}
                 </div>
               </td>
             </tr>
@@ -315,6 +314,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [statusSaveError, setStatusSaveError] = useState("")
   const [generatingSafetyLetter, setGeneratingSafetyLetter] = useState(false)
   const [safetyLetterUrl, setSafetyLetterUrl] = useState("")
+  const [documentPreviewTitle, setDocumentPreviewTitle] = useState("F12IH – Ensuring Safety at Home During Installation Work")
+  const [viewingContract, setViewingContract] = useState(false)
   const [viewingSafetyLetter, setViewingSafetyLetter] = useState(false)
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
@@ -396,6 +397,30 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       return
     }
     onProjectUpdate?.(project.id, persisted)
+  }
+  const viewContract = async () => {
+    if (viewingContract) return
+    setViewingContract(true)
+    setStatusSaveError("")
+    try {
+      const appointmentRowId = String(project.appointment_row_id || "").trim()
+      if (!appointmentRowId || appointmentRowId.includes("/") || appointmentRowId.includes("..")) throw new Error("The contract folder could not be identified.")
+      const folder = "contract-pdfs/" + appointmentRowId
+      const { data: files, error: listError } = await supabase.storage.from("signatures").list(folder, { limit:100, sortBy:{ column:"name", order:"desc" } })
+      if (listError) throw listError
+      const pdf = (files || []).find(file => file?.name && !file.name.startsWith(".") && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+      if (!pdf) throw new Error("No contract PDF is currently available.")
+      const { data, error } = await supabase.storage.from("signatures").createSignedUrl(folder + "/" + pdf.name, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link for the contract.")
+      setDocumentPreviewTitle("Contract of Sale")
+      setDocumentPreviewTitle("F12IH – Ensuring Safety at Home During Installation Work")
+      setSafetyLetterUrl(data.signedUrl)
+    } catch (error) {
+      setStatusSaveError("Unable to open the contract: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingContract(false)
+    }
   }
   const viewSafetyLetter = async () => {
     setViewingSafetyLetter(true)
@@ -485,7 +510,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         pdf.text("Page " + page + " of " + pageCount, pageWidth - margin, 287, { align: "right" })
       }
       const blob = pdf.output("blob")
-      const path = String(project.id) + "/mcs_certificate/F12IH-Ensuring-Safety.pdf"
+      const path = String(project.id) + "/F12IH-Ensuring-Safety.pdf"
       const { error: uploadError } = await supabase.storage.from("F12IH-Ensuring-Safety").upload(path, blob, {
         contentType: "application/pdf",
         upsert: true,
@@ -600,14 +625,14 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     {safetyLetterUrl && <div role="dialog" aria-modal="true" aria-label="Safety letter preview" onClick={event => { if (event.target === event.currentTarget) setSafetyLetterUrl("") }} style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(15,23,42,.68)", display:"flex", alignItems:"center", justifyContent:"center", padding:24 }}>
       <div style={{ width:"min(1100px, 96vw)", height:"min(850px, 92vh)", background:"#fff", borderRadius:12, boxShadow:"0 20px 60px rgba(0,0,0,.3)", display:"flex", flexDirection:"column", overflow:"hidden" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", borderBottom:"1px solid #e4e7ec", color:"#344054", fontSize:13, fontWeight:700 }}>
-          <span>F12IH – Ensuring Safety at Home During Installation Work</span>
+          <span>{documentPreviewTitle}</span>
           <button type="button" onClick={() => setSafetyLetterUrl("")} aria-label="Close document preview" style={{ border:0, background:"transparent", color:"#667085", cursor:"pointer", padding:5, display:"inline-flex" }}><X size={19}/></button>
         </div>
         <iframe title="F12IH safety letter PDF preview" src={safetyLetterUrl} style={{ flex:1, width:"100%", border:0, background:"#f2f4f7" }}/>
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
