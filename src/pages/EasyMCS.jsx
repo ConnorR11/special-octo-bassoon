@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info } from "lucide-react"
 import { supabase } from "../lib/supabase"
+import { jsPDF } from "jspdf"
 
 const PAGE_SIZE = 10
 const isSolar = deal => /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
@@ -70,7 +71,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -108,7 +109,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
                   <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
-                  {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
+                  {doc.refresh && (doc.ref === "F12IH" ? <button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button> : <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>)}
                 </div>
               </td>
             </tr>
@@ -312,6 +313,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [activeTab, setActiveTab] = useState("Proposal")
   const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.easy_mcs_document_status))
   const [statusSaveError, setStatusSaveError] = useState("")
+  const [generatingSafetyLetter, setGeneratingSafetyLetter] = useState(false)
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
   const [contractCheckError, setContractCheckError] = useState("")
@@ -392,6 +394,93 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       return
     }
     onProjectUpdate?.(project.id, persisted)
+  }
+  const generateSafetyLetter = async () => {
+    if (generatingSafetyLetter) return
+    setGeneratingSafetyLetter(true)
+    setStatusSaveError("")
+    try {
+      const pdf = new jsPDF({ unit: "mm", format: "a4" })
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const margin = 22
+      const contentWidth = pageWidth - margin * 2
+      let y = 22
+      pdf.setFont("helvetica", "bold")
+      pdf.setFontSize(15)
+      pdf.text("Homeshield Renewables", pageWidth - margin, y, { align: "right" })
+      y += 7
+      pdf.setFont("helvetica", "normal")
+      pdf.setFontSize(9)
+      ;["515 Lawmoor Street", "Glasgow", "Lanarkshire", "G5 0TT", "0800 611 8118", "info@homeshield.ltd"].forEach(line => {
+        pdf.text(line, pageWidth - margin, y, { align: "right" })
+        y += 4.2
+      })
+      y += 12
+      pdf.setFont("helvetica", "bold")
+      pdf.setFontSize(16)
+      pdf.text("Ensuring Safety at Home During Installation Work", margin, y, { maxWidth: contentWidth })
+      y += 12
+      pdf.setFont("helvetica", "normal")
+      pdf.setFontSize(10)
+      const paragraphs = [
+        "As a company we take responsibility and ensure best practices are put into place to safeguard children and any pets within a consumer's home.",
+        "We ensure our members of staff will not be alone with children within the home.",
+        "During installations, we will ensure to protect the health, safety and wellbeing of any children and pets living at or visiting the premises, including taking action to secure items or equipment that may cause an accident or injury.",
+        "We will take every precaution to prevent damage to the consumers' home. We will use adequate sheeting, protective covering and barriers to prevent unnecessary damage to a consumers' home. We will look to prevent, as far as is reasonably practicable, the spread of dust or rubble.",
+        "We will request householders to remove any precious or valuable items from work areas and will try to plan our work so as to minimise disruption to consumers.",
+        "As a company we will ensure that staff maintain cleanliness and leave the property clean and tidy at the conclusion of any works completed.",
+        "The best way to protect children or pets is to keep them out of the area where you are working. If work is being done in occupied premises, clear responsibilities for maintaining any applicable scaffolding or fencing and keeping those not involved in the work away need to be agreed with the building occupier.",
+        "Many children see construction sites as adventure playgrounds. Even though they may be entering the site when not suitable, they should still be protected from site dangers; many will be too young to appreciate the risks they are running.",
+        "The following steps to reduce the chance of children injuring themselves if they do get onto the site. At the end of the working day:"
+      ]
+      const addParagraph = text => {
+        const lines = pdf.splitTextToSize(text, contentWidth)
+        const height = lines.length * 4.7
+        if (y + height > 265) { pdf.addPage(); y = 22 }
+        pdf.text(lines, margin, y)
+        y += height + 3.2
+      }
+      paragraphs.forEach(addParagraph)
+      const bullets = [
+        "barrier off or cover over excavations, pits etc;",
+        "isolate and immobilise vehicles and plant; if possible lock them in a compound;",
+        "store building materials (such as pipes, manhole rings, cement bags etc) so that they cannot topple or roll over;",
+        "remove access ladders from excavations and scaffolds; and",
+        "lock away hazardous substances."
+      ]
+      bullets.forEach(item => {
+        const lines = pdf.splitTextToSize(item, contentWidth - 7)
+        const height = lines.length * 4.7
+        if (y + height > 265) { pdf.addPage(); y = 22 }
+        pdf.text("•", margin + 1, y)
+        pdf.text(lines, margin + 7, y)
+        y += height + 2
+      })
+      addParagraph("Construction work should be suitably signed and fenced off if applicable. This will protect people (especially children) from site dangers and the site from vandalism and theft.")
+      const pageCount = pdf.getNumberOfPages()
+      for (let page = 1; page <= pageCount; page++) {
+        pdf.setPage(page)
+        pdf.setFont("helvetica", "normal")
+        pdf.setFontSize(8)
+        pdf.text("Homeshield Scotland Limited Registered in Scotland SC451255", pageWidth / 2, 282, { align: "center" })
+        pdf.text("VAT #: 1664404409    MCS #: NAP-67361", pageWidth / 2, 287, { align: "center" })
+        pdf.text("© Easy MCS 2026", margin, 287)
+        pdf.text("Page " + page + " of " + pageCount, pageWidth - margin, 287, { align: "right" })
+      }
+      const blob = pdf.output("blob")
+      const path = String(project.id) + "/mcs_certificate/F12IH-Ensuring-Safety.pdf"
+      const { error: uploadError } = await supabase.storage.from("deal-documents").upload(path, blob, {
+        contentType: "application/pdf",
+        upsert: true,
+      })
+      if (uploadError) throw uploadError
+      await updateDocumentStatus("Proposal", "F12IH", "Complete")
+    } catch (error) {
+      console.error("Unable to generate F12IH safety letter:", error)
+      setStatusSaveError("Unable to generate and save the safety letter: " + (error?.message || "Please try again."))
+    } finally {
+      setGeneratingSafetyLetter(false)
+    }
   }
   const getProgress = section => {
     if (section === "Files") return { count: 0 }
@@ -492,7 +581,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     </nav>
 
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
