@@ -68,7 +68,6 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "F71", name: "Solar PV & Battery Performance Estimate", panels: false, battery: true, refresh: true },
   { ref: "CC1", name: "Consumer Code Leaflet", panels: true, battery: true, refresh: false },
   { ref: "CC6", name: "Manufacturers Data Sheets", panels: true, battery: true, refresh: false },
-  { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
 function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false }) {
