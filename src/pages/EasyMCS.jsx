@@ -118,6 +118,71 @@ function ProposalTab() {
   </div>
 }
 
+const IN_HOUSE_DOCUMENTS = [
+  { ref: "F01", name: "Enquiry Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F02AH", name: "Late Sales Visit Consent Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F02H", name: "Overstay Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F03", name: "Non-Conformity Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F70A", name: "Solar PV & Battery Survey Form", panels: false, battery: true, refresh: true },
+  { ref: "F05H", name: "Subcontractor Agreement Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F09", name: "Purchase Order", panels: true, battery: true, refresh: true },
+  { ref: "F11", name: "Customer Complaint Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F14", name: "Variation of Contract Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F42", name: "Solar PV & Battery Risk Assessment Example", panels: true, battery: true, refresh: true },
+  { ref: "F73", name: "Battery Method Statement Example", panels: false, battery: true, refresh: true },
+  { ref: "F45", name: "Solar PV Method Statement Example", panels: true, battery: false, refresh: true },
+  { ref: "CC2", name: "Structural Survey Report/Calculations", panels: true, battery: true, refresh: false },
+  { ref: "CC18", name: "Project Photographs", panels: true, battery: true, refresh: false },
+  { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
+  { ref: "CCMC", name: "Miscellaneous Contract Documents", panels: true, battery: true, refresh: false },
+]
+
+function InHouseTab() {
+  const [statuses, setStatuses] = useState({})
+  const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
+  const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
+  const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
+  const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
+  const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  return <div style={{ padding: "16px 0 24px" }}>
+    <h2 style={{ margin: "0 0 16px", color: "#4b5563", fontSize: 22, fontWeight: 700 }}>In-House</h2>
+    <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
+      <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
+        <thead><tr>
+          <th style={{ ...headerStyle, width: "9%" }}>REF</th>
+          <th style={{ ...headerStyle, width: "67%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
+          <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
+        </tr></thead>
+        <tbody>
+          {IN_HOUSE_DOCUMENTS.map(doc => <tr key={doc.ref}>
+            <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
+            <td style={cellStyle}>
+              <span style={{ textDecoration: "underline" }}>{doc.name}</span>
+              {doc.applicable && <span style={{ marginLeft: 4, color: "#667085", fontStyle: "italic" }}>(if applicable)</span>}
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
+                {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
+                {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
+              </span>
+            </td>
+            <td style={cellStyle}>
+              <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>setStatuses(current=>({...current,[doc.ref]:event.target.value}))} style={statusStyle}>
+                {statusOptions.map(option=><option key={option}>{option}</option>)}
+              </select>
+            </td>
+            <td style={cellStyle}>
+              <div style={{ display: "flex", gap: 5 }}>
+                <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
+              </div>
+            </td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
 function ProjectWorkspace({ project, onBack, onOpenDeal }) {
   const [activeTab, setActiveTab] = useState("Proposal")
   const equipment = getProjectEquipment(project)
@@ -192,7 +257,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
       {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
     </nav>
 
-    {activeTab === "Proposal" ? <ProposalTab/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab/> : activeTab === "In-House" ? <InHouseTab/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
