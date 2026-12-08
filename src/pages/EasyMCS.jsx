@@ -618,21 +618,20 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
 
     </div>
 
-    <nav aria-label="Project document sections" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 7, marginTop: 22, padding: 7, border: "1px solid #d7dfeb", borderRadius: 13, background: "#edf2f8", boxShadow: "0 2px 5px rgba(16,24,40,.05)" }}>
+    <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 20 }}>
       {tabs.map(tab => {
         const progress = getProgress(tab)
         const isFilesTab = tab === "Files"
         const isComplete = !isFilesTab && progress.total > 0 && progress.complete === progress.total
         const hasProgress = !isFilesTab && progress.complete > 0
-        const isActive = activeTab === tab
         const pillStyle = {
           display: "inline-flex", alignItems: "center", justifyContent: "center",
-          minWidth: 38, padding: "5px 9px", borderRadius: 999, marginLeft: 9,
-          fontSize: 11, lineHeight: 1.2, fontWeight: 800,
+          minWidth: 30, padding: "3px 7px", borderRadius: 999, marginLeft: 8,
+          fontSize: 10, lineHeight: 1.3, fontWeight: 750,
           color: isFilesTab ? "#175cd3" : isComplete ? "#067647" : hasProgress ? "#9a6700" : "#667085",
-          background: isFilesTab ? "#dbeafe" : isComplete ? "#dcfae6" : hasProgress ? "#fef0c7" : "#e9edf2",
+          background: isFilesTab ? "#dbeafe" : isComplete ? "#dcfae6" : hasProgress ? "#fef0c7" : "#eef0f3",
         }
-        return <button key={tab} type="button" aria-pressed={isActive} onClick={() => setActiveTab(tab)} style={{ minHeight: 66, display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 2, padding: "12px 10px", border: isActive ? "1px solid #9aafd0" : "1px solid transparent", borderRadius: 10, background: isActive ? "#fff" : "transparent", color: isActive ? "#244775" : "#475467", fontSize: 15, fontWeight: isActive ? 800 : 650, cursor: "pointer", boxShadow: isActive ? "0 2px 7px rgba(31,61,102,.13)" : "none", transition: "background .15s ease, box-shadow .15s ease" }}>
+        return <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>
           {tab}<span style={pillStyle}>{isFilesTab ? progress.count : `${progress.complete}/${progress.total}`}</span>
         </button>
       })}
