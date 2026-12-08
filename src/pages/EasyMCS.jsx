@@ -132,7 +132,6 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
 }
 
 const IN_HOUSE_DOCUMENTS = [
-  { ref: "F02AH", name: "Late Sales Visit Consent Form", applicable: true, panels: true, battery: true, refresh: true },
   { ref: "F02H", name: "Overstay Form", applicable: true, panels: true, battery: true, refresh: true },
   { ref: "F03", name: "Non-Conformity Form", applicable: true, panels: true, battery: true, refresh: true },
   { ref: "F70A", name: "Solar PV & Battery Survey Form", panels: false, battery: true, refresh: true },
