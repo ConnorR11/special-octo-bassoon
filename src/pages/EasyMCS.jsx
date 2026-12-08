@@ -328,7 +328,11 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     if (section === "Files") return { count: 0 }
     const docs = REQUIRED_DOCUMENTS[section] || []
     const statuses = documentStatuses[section] || {}
-    return { complete: docs.filter(doc => statuses[doc.ref] === "Complete").length, total: docs.length }
+    const complete = docs.filter(doc => {
+      if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
+      return statuses[doc.ref] === "Complete"
+    }).length
+    return { complete, total: docs.length }
   }
   const equipment = getProjectEquipment(project)
   const customerEmail = project.email || project.email_address || project.customer_email || ""
