@@ -48,8 +48,84 @@ function TechnologyCell({ deal }) {
   </span>
 }
 
+function ProjectWorkspace({ project, onBack, onOpenDeal }) {
+  const technology = getTechnology(project)
+  const sections = [
+    { title: "Customer & Property", description: "Customer details, installation address and property information", icon: "user-round" },
+    { title: "System Design", description: "Panels, inverter, battery, roof arrays and system performance", icon: "sun" },
+    { title: "Technical Survey", description: "Roof, electrical, access and installation suitability", icon: "clipboard-check" },
+    { title: "DNO Applications", description: "Application type, provider, reference and approval documents", icon: "zap" },
+    { title: "Installation", description: "Installation planning, installer details, photographs and checks", icon: "calendar-check" },
+    { title: "Commissioning", description: "Electrical testing, commissioning results and installer sign-off", icon: "activity" },
+    { title: "MCS Documentation", description: "Handover pack, declarations, certificates and compliance evidence", icon: "folder-open" },
+  ]
+  const techLabel = !technology.hasJson
+    ? "System information unavailable"
+    : [technology.hasPanels && "Solar panels", technology.hasBattery && "Battery"].filter(Boolean).join(" + ") || "Technology not specified"
+
+  return <section style={{ color: "#263445", padding: "4px 0 28px" }}>
+    <button type="button" onClick={onBack} style={{ ...buttonStyle, marginBottom: 20, background: "transparent" }}>
+      <ChevronLeft size={16}/> Back to Projects
+    </button>
+
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 22 }}>
+      <div>
+        <div style={{ color: "#667085", fontSize: 12, fontWeight: 650, letterSpacing: .8, marginBottom: 6 }}>EASY MCS PROJECT</div>
+        <h1 style={{ margin: 0, color: "#263c62", fontSize: 27, fontWeight: 750 }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</h1>
+        <div style={{ marginTop: 7, fontSize: 17, fontWeight: 650 }}>{project.customer_name || "Unnamed customer"}</div>
+        <div style={{ marginTop: 4, color: "#667085", fontSize: 13 }}>{[project.address, project.postcode].filter(Boolean).join(", ") || "Address not recorded"}</div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ borderRadius: 20, padding: "6px 11px", background: "#ecfdf3", color: "#027a48", fontSize: 12, fontWeight: 650 }}>In Progress</span>
+        <button type="button" onClick={onOpenDeal} style={buttonStyle}>Open CRM Deal <ChevronRight size={15}/></button>
+      </div>
+    </div>
+
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, marginBottom: 22 }}>
+      <div style={{ border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
+        <div style={{ color: "#667085", fontSize: 11, fontWeight: 700, letterSpacing: .7 }}>TECHNOLOGY</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 12 }}>
+          {technology.hasPanels && <Sun size={19} color="#d49a32" title="Solar panels"/>}
+          {technology.hasBattery && <BatteryCharging size={19} color="#8262a8" title="Battery"/>}
+          {!technology.hasPanels && !technology.hasBattery && <span style={{ color: "#98a2b3", fontSize: 13 }}>—</span>}
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{techLabel}</span>
+        </div>
+      </div>
+      <div style={{ border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
+        <div style={{ color: "#667085", fontSize: 11, fontWeight: 700, letterSpacing: .7 }}>DATE SOLD</div>
+        <div style={{ marginTop: 12, fontSize: 17, fontWeight: 650 }}>{dateLabel(project.sale_date)}</div>
+      </div>
+      <div style={{ border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
+        <div style={{ color: "#667085", fontSize: 11, fontWeight: 700, letterSpacing: .7 }}>SALES PERSON</div>
+        <div style={{ marginTop: 12, fontSize: 15, fontWeight: 650 }}>{project.salesperson_name || project.salesperson || "Not recorded"}</div>
+      </div>
+    </div>
+
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "26px 0 12px" }}>
+      <div>
+        <h2 style={{ margin: 0, fontSize: 18, color: "#263c62" }}>Project sections</h2>
+        <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 12 }}>The job workspace is being built section by section.</p>
+      </div>
+      <span style={{ fontSize: 11, color: "#667085" }}>7 sections</span>
+    </div>
+
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+      {sections.map((section, index) => <div key={section.title} style={{ display: "flex", gap: 13, alignItems: "flex-start", border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
+        <div style={{ width: 36, height: 36, flex: "0 0 36px", borderRadius: 9, background: "#f2f4f7", display: "grid", placeItems: "center", color: "#475467", fontSize: 13, fontWeight: 700 }}>{index + 1}</div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#344054" }}>{section.title}</div>
+          <div style={{ marginTop: 5, color: "#667085", fontSize: 12, lineHeight: 1.5 }}>{section.description}</div>
+          <div style={{ marginTop: 11, fontSize: 11, color: "#98a2b3", fontWeight: 600 }}>Not configured yet</div>
+        </div>
+        <ChevronRight size={17} color="#98a2b3"/>
+      </div>)}
+    </div>
+  </section>
+}
+
 export default function EasyMCS({ onSelectDeal }) {
   const [projects, setProjects] = useState([])
+  const [selectedProject, setSelectedProject] = useState(null)
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -97,6 +173,14 @@ export default function EasyMCS({ onSelectDeal }) {
   const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
   useEffect(() => { if (page > pageCount - 1) setPage(Math.max(0, pageCount - 1)) }, [page, pageCount])
 
+  if (selectedProject) {
+    return <ProjectWorkspace
+      project={selectedProject}
+      onBack={() => setSelectedProject(null)}
+      onOpenDeal={() => onSelectDeal?.(selectedProject)}
+    />
+  }
+
   return <section style={{ padding: "4px 0 24px", color: "#263445" }}>
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 24, flexWrap: "wrap" }}>
       <div>
@@ -122,7 +206,7 @@ export default function EasyMCS({ onSelectDeal }) {
       </div>
       {loading ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>Loading solar projects...</div>
       : visible.length === 0 ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>No solar projects found.</div>
-      : visible.map(project => <button key={project.id} type="button" onClick={() => onSelectDeal?.(project)} style={{ width: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(110px, .7fr) minmax(115px, .8fr) 76px", gap: 12, alignItems: "center", padding: "12px 14px", border: 0, borderBottom: "1px solid #e4e7ec", background: "#fff", color: "#344054", fontSize: 13, cursor: "pointer" }}>
+      : visible.map(project => <button key={project.id} type="button" onClick={() => setSelectedProject(project)} style={{ width: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(110px, .7fr) minmax(115px, .8fr) 76px", gap: 12, alignItems: "center", padding: "12px 14px", border: 0, borderBottom: "1px solid #e4e7ec", background: "#fff", color: "#344054", fontSize: 13, cursor: "pointer" }}>
         <strong style={{ fontWeight: 600 }}>{project.contract_number || project.pipedrive_deal_id || "—"}</strong>
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
