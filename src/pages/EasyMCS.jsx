@@ -70,7 +70,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CC6", name: "Manufacturers Data Sheets", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -103,7 +103,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
                 </span>
               </td>
               <td style={cellStyle}>
-                {doc.ref === "F13IH" ? <span title={contractCheckError || "Automatically checked against the contract PDF in Supabase Storage"} style={autoStatusStyle(contractCheckError ? "Check failed" : contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractCheckError ? "#f04438" : contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractCheckError ? "Check failed" : contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span> : doc.ref === "F12IH" ? <span title="Status is set automatically when the safety letter is generated and saved" style={autoStatusStyle(statuses.F12IH || "Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:(statuses.F12IH || "Incomplete") === "Complete" ? "#12b76a" : "#f04438"}}/>{statuses.F12IH || "Incomplete"}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
+                {doc.ref === "F13IH" ? <span title={contractCheckError || "Automatically checked against the contract PDF in Supabase Storage"} style={autoStatusStyle(contractCheckError ? "Check failed" : contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractCheckError ? "#f04438" : contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractCheckError ? "Check failed" : contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span> : doc.ref === "F12IH" ? <span title="Status is set automatically when the safety letter is generated and saved" style={autoStatusStyle(statuses.F12IH || "Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:(statuses.F12IH || "Incomplete") === "Complete" ? "#12b76a" : "#f04438"}}/>{statuses.F12IH || "Incomplete"}</span> : doc.ref === "F71" && hasCurrentEpvsJson ? <span title="A current EPVS calculation is included in the digitally created contract" style={autoStatusStyle("Included Elsewhere")}><span style={{width:7,height:7,borderRadius:"50%",background:"#667085"}}/>Included Elsewhere</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
@@ -249,6 +249,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
     if (section === "Proposal" && doc.ref === "CC6") return datasheetStatus === "Complete"
+    if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
     return saved[section]?.[doc.ref] === "Complete"
   }))
   return { complete: required.filter(Boolean).length, total: required.length }
@@ -385,6 +386,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     return () => { active = false }
   }, [project.id, contractCheckFinished])
   const updateDocumentStatus = async (section, ref, status) => {
+    if (section === "Proposal" && ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return
     const previous = documentStatuses
     const nextStatuses = { ...previous, [section]: { ...previous[section], [ref]: status } }
     const persisted = { ...(project.easy_mcs_document_status || {}), ...nextStatuses }
@@ -547,6 +549,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const complete = docs.filter(doc => {
       if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
       if (section === "Proposal" && doc.ref === "CC6") return datasheetCheck.status === "Complete"
+      if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
       return statuses[doc.ref] === "Complete"
     }).length
     return { complete, total: docs.length }
@@ -648,7 +651,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
