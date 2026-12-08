@@ -66,7 +66,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
   const equipment = getProjectEquipment(project)
   const customerEmail = project.email || project.email_address || project.customer_email || ""
   const customerPhone = project.phone || project.phone_number_1 || project.mobile || ""
-  const startDate = project.installation_start_date || project.installation_date || project.sale_date
+  const soldDate = project.sale_date
   const tabs = ["Proposal", "In-House", "Handover", "Files"]
   const panelText = equipment.panels.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
   const batteryText = equipment.batteries.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
@@ -107,8 +107,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
               <div style={valueStyle}>{project.job_type || project.property_type || "Domestic"}</div>
             </div>
             <div>
-              <div style={labelStyle}>Start Date</div>
-              <div style={valueStyle}>{dateLabel(startDate)}</div>
+              <div style={labelStyle}>Sold Date</div>
+              <div style={valueStyle}>{dateLabel(soldDate)}</div>
             </div>
           </div>
         </div>
