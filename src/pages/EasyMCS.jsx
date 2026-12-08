@@ -62,13 +62,13 @@ function getProjectEquipment(project) {
 }
 
 function ProjectWorkspace({ project, onBack, onOpenDeal }) {
-  const [activeTab, setActiveTab] = useState("Summary")
+  const [activeTab, setActiveTab] = useState("Proposal")
   const equipment = getProjectEquipment(project)
   const templateName = equipment.hasBattery ? "Solar & Battery" : "Solar PV"
   const customerEmail = project.email || project.email_address || project.customer_email || ""
   const customerPhone = project.phone || project.phone_number_1 || project.mobile || ""
   const startDate = project.installation_start_date || project.installation_date || project.sale_date
-  const tabs = ["Summary", "Proposal", "In-House", "Handover", "Files"]
+  const tabs = ["Proposal", "In-House", "Handover", "Files"]
   const panelText = equipment.panels.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
   const batteryText = equipment.batteries.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
   const inverterText = equipment.inverters.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
@@ -89,11 +89,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
       </div>
     </div>
 
-    <nav style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 24 }}>
-      {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
-    </nav>
+    <div style={{ paddingTop: 18 }}>
 
-    {activeTab === "Summary" ? <>
       <h2 style={{ margin: "26px 0 14px", color: "#4b5563", fontSize: 23, fontWeight: 750 }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</h2>
       <div style={{ display: "inline-block", background: "#f0f0f2", color: "#858b93", padding: "5px 8px", fontSize: 12, marginBottom: 26 }}>
         Created with template: <strong style={{ color: "#4b5563" }}>{templateName}</strong>
@@ -134,10 +131,17 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
         </div>
 
       </div>
-    </> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+
+    </div>
+
+    <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 28 }}>
+      {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
+    </nav>
+
+    <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
-    </div>}
+    </div>
   </section>
 }
 
