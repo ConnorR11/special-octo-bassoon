@@ -251,7 +251,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   }))
   return { complete: required.filter(Boolean).length, total: required.length }
 }
-function HandoverTab({ statuses, onStatusChange }) {
+function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onViewCC4, viewingCC4 = false }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const [expanded, setExpanded] = useState({})
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
@@ -285,15 +285,15 @@ function HandoverTab({ statuses, onStatusChange }) {
                 </span>
               </td>
               <td style={cellStyle}>
-                <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
-                </select>
+                </select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
-                  <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                  {doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
                   {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
-                  {doc.download && <button type="button" disabled title="Document download will be connected in a later step" style={smallButton}><Download size={15}/></button>}
+                  {doc.download && <button type="button" disabled title="Document download will be connected in a later step" style={smallButton}><Download size={15}/></button>}</>}
                 </div>
               </td>
             </tr>
@@ -466,7 +466,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         const status = file ? "Complete" : "N/A"
         if (active) {
           setCc4Document({ checked:true, status, path:file ? file.name : "" })
-          await updateDocumentStatus("Proposal", "CC4", status)
+          await updateDocumentStatus("Handover", "CC4", status)
         }
       } catch (error) {
         console.error("Unable to check shared CC4 document:", error)
@@ -745,7 +745,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
