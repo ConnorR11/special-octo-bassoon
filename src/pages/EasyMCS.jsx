@@ -112,14 +112,15 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
               </td>
             </tr>
             {doc.ref === "CC6" && expandedDatasheets && <tr>
-              <td colSpan={5} style={{ ...cellStyle, padding:"0 18px 0 58px", background:"#fafafa" }}>
-                <div style={{ border:"1px solid #eaecf0", borderRadius:7, background:"#fff", overflow:"hidden" }}>
-                  {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"9% minmax(0,1fr) 170px 130px",alignItems:"center",gap:0,padding:"9px 12px",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? 0 : "1px solid #eaecf0"}}>
+              <td colSpan={5} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
+                <div style={{ width:"100%", background:"#fff" }}>
+                  {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318",background:"#fff"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"42px 9% 62% 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? "1px solid #eaecf0" : "1px solid #eaecf0"}}>
                     <div />
-                    <div style={{minWidth:0}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div>{item.product && <div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.product}</div>}</div>
-                    <span style={{fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318"}}>{item.found?"Datasheet found":"Missing"}</span>
-                    <div style={{display:"flex",justifyContent:"center"}}>{item.found && item.datasheetPath ? <button type="button" onClick={()=>onViewDatasheet?.(item)} disabled={viewingDatasheet} title="View datasheet" style={{...smallButton,cursor:viewingDatasheet?"wait":"pointer",opacity:viewingDatasheet ? 0.55 : 1}}><Eye size={15}/></button> : null}</div>
-                  </div>) : <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</div>}
+                    <div style={{minWidth:0,padding:"0 12px"}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div>{item.product && <div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.product}</div>}</div>
+                    <div style={{minWidth:0,padding:"0 12px"}} />
+                    <span style={{fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318",padding:"0 12px"}}>{item.found?"Datasheet found":"Missing"}</span>
+                    <div style={{display:"flex",justifyContent:"center",alignItems:"center"}}>{item.found && item.datasheetPath ? <button type="button" onClick={()=>onViewDatasheet?.(item)} disabled={viewingDatasheet} title="View datasheet" style={{...smallButton,cursor:viewingDatasheet?"wait":"pointer",opacity:viewingDatasheet ? 0.55 : 1}}><Eye size={15}/></button> : null}</div>
+                  </div>) : <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</div>}
                 </div>
               </td>
             </tr>}
