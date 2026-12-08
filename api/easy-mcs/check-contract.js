@@ -56,20 +56,6 @@ export default async function handler(req, res) {
     if (saveError) throw saveError
     return json(res, 200, { exists, status, cached: false, checked_at: checkedAt })
 
-    const folder = `contract-pdfs/${appointmentRowId}`
-    const { data: files, error: storageError } = await supabase.storage
-      .from("signatures")
-      .list(folder, { limit: 100, sortBy: { column: "name", order: "desc" } })
-    if (storageError) throw storageError
-
-    const exists = (files || []).some(file =>
-      file?.name &&
-      !file.name.startsWith(".") &&
-      String(file.name).toLowerCase().endsWith(".pdf") &&
-      !file.id?.startsWith("folder")
-    )
-
-    return json(res, 200, { exists, status: exists ? "Complete" : "Incomplete" })
   } catch (error) {
     console.error("Easy MCS contract storage check failed:", error)
     return json(res, 500, { error: "Unable to check the contract PDF in storage." })
