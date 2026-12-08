@@ -207,7 +207,7 @@ const HANDOVER_DOCUMENTS = [
   { ref: "F49", name: "Solar PV Maintenance Schedule", panels: true, battery: false },
   { ref: "F49A", name: "Solar PV Maintenance Agreement", applicable: true, panels: true, battery: false },
   { ref: "F76", name: "G99 A1.2 Issue 1.9", panels: true, battery: true, complete: true, expandable: true, refresh: true },
-  { ref: "CC4", name: "Start Up and Shutdown Procedures", panels: true, battery: true },
+  { ref: "CC4", name: "Start Up and Shutdown Procedures", panels: true, battery: true, complete: true },
   { ref: "CC5", name: "Manufacturer Information", panels: true, battery: true, info: true },
   { ref: "CC10", name: "Schematic Diagram(s)", panels: true, battery: true, complete: true, expandable: true },
   { ref: "CC13", name: "Paid Invoice", panels: true, battery: true },
@@ -243,6 +243,7 @@ const buildDocumentStatuses = saved => ({
 const getOverallCompletion = (project, contractStatus = null, datasheetStatus = null) => {
   const saved = buildDocumentStatuses(project?.easy_mcs_document_status)
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
+    if (section === "Handover" && doc.ref === "CC4") return true
     if (section === "In-House" && doc.ref === "F02H" && saved[section]?.[doc.ref] === "N/A") return true
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
     if (section === "Proposal" && doc.ref === "CC6") return datasheetStatus === "Complete"
@@ -635,6 +636,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const docs = REQUIRED_DOCUMENTS[section] || []
     const statuses = documentStatuses[section] || {}
     const complete = docs.filter(doc => {
+      if (section === "Handover" && doc.ref === "CC4") return cc4Document.status === "Complete"
       if (section === "In-House" && doc.ref === "F02H" && statuses[doc.ref] === "N/A") return true
       if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
       if (section === "Proposal" && doc.ref === "CC6") return datasheetCheck.status === "Complete"
