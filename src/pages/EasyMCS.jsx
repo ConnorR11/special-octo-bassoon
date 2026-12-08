@@ -211,8 +211,8 @@ const HANDOVER_DOCUMENTS = [
 
 const REQUIRED_DOCUMENTS = {
   Proposal: PROPOSAL_DOCUMENTS,
-  "In-House": IN_HOUSE_DOCUMENTS.filter(doc => !doc.applicable),
-  Handover: HANDOVER_DOCUMENTS.filter(doc => !doc.applicable),
+  "In-House": IN_HOUSE_DOCUMENTS,
+  Handover: HANDOVER_DOCUMENTS,
 }
 const DEFAULT_DOCUMENT_STATUSES = {
   Proposal: Object.fromEntries(PROPOSAL_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
