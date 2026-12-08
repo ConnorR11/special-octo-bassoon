@@ -64,7 +64,6 @@ function getProjectEquipment(project) {
 function ProjectWorkspace({ project, onBack, onOpenDeal }) {
   const [activeTab, setActiveTab] = useState("Proposal")
   const equipment = getProjectEquipment(project)
-  const templateName = equipment.hasBattery ? "Solar & Battery" : "Solar PV"
   const customerEmail = project.email || project.email_address || project.customer_email || ""
   const customerPhone = project.phone || project.phone_number_1 || project.mobile || ""
   const startDate = project.installation_start_date || project.installation_date || project.sale_date
@@ -90,11 +89,6 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
     </div>
 
     <div style={{ paddingTop: 18 }}>
-
-      <h2 style={{ margin: "12px 0 10px", color: "#4b5563", fontSize: 23, fontWeight: 750 }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</h2>
-      <div style={{ display: "inline-block", background: "#f0f0f2", color: "#858b93", padding: "5px 8px", fontSize: 12, marginBottom: 18 }}>
-        Created with template: <strong style={{ color: "#4b5563" }}>{templateName}</strong>
-      </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .85fr) minmax(420px, 1.65fr)", gap: 0, alignItems: "stretch" }}>
         <div style={{ padding: "0 28px 12px 0", borderRight: "1px solid #e6e7e9" }}>
