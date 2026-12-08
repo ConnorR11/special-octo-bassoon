@@ -553,6 +553,23 @@ export default function EasyMCS({ onSelectDeal }) {
   const visibleProjectIds = visible.map(project => project.id).join(",")
   useEffect(() => { if (page > pageCount - 1) setPage(Math.max(0, pageCount - 1)) }, [page, pageCount])
 
+  const openProject = async project => {
+    setSelectedProject(project)
+    // Supabase Storage folders are virtual. A small placeholder makes the
+    // per-deal Easy MCS folder visible before any documents are uploaded.
+    const folderMarker = String(project.id) + "/Easy MCS/.keep"
+    const { error: folderError } = await supabase.storage
+      .from("deal-documents")
+      .upload(folderMarker, new Blob(["Easy MCS documents for this deal."], { type: "text/plain" }), {
+        contentType: "text/plain",
+        upsert: true,
+      })
+    if (folderError) {
+      console.warn("Unable to initialise Easy MCS storage folder:", project.id, folderError.message)
+      setError("Unable to create the Easy MCS storage folder for deal " + (project.contract_number || project.id) + ": " + folderError.message)
+    }
+  }
+
   if (selectedProject) {
     return <ProjectWorkspace
       project={selectedProject}
@@ -590,7 +607,7 @@ export default function EasyMCS({ onSelectDeal }) {
       </div>
       {loading ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>Loading solar projects...</div>
       : visible.length === 0 ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>No solar projects found.</div>
-      : visible.map(project => <button key={project.id} type="button" onClick={() => setSelectedProject(project)} style={{ width: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(115px, .8fr) 76px", gap: 12, alignItems: "center", padding: "12px 14px", border: 0, borderBottom: "1px solid #e4e7ec", background: "#fff", color: "#344054", fontSize: 13, cursor: "pointer" }}>
+      : visible.map(project => <button key={project.id} type="button" onClick={() => openProject(project)} style={{ width: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(115px, .8fr) 76px", gap: 12, alignItems: "center", padding: "12px 14px", border: 0, borderBottom: "1px solid #e4e7ec", background: "#fff", color: "#344054", fontSize: 13, cursor: "pointer" }}>
         <strong style={{ fontWeight: 600 }}>{project.contract_number || project.pipedrive_deal_id || "—"}</strong>
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
