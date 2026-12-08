@@ -71,7 +71,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -115,13 +115,12 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
             {doc.ref === "CC6" && expandedDatasheets && <tr>
               <td colSpan={5} style={{ ...cellStyle, padding:"9px 18px 9px 58px", background:"#fafafa" }}>
                 <div style={{ fontSize:11, color:"#667085", marginBottom:8, fontWeight:600 }}>Datasheet breakdown {datasheetCheck?.components?.length > 0 ? "(" + (datasheetCheck.found?.length || 0) + "/" + datasheetCheck.components.length + " found)" : ""}</div>
-                <div style={{ padding:"10px 12px", border:"1px solid #eaecf0", borderRadius:7, background:"#fff" }}>
-                  {!datasheetCheck || datasheetCheck.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking product datasheets…</span> : datasheetCheck.error ? <span style={{fontSize:11,color:"#b42318"}}>{datasheetCheck.error}</span> : datasheetCheck.components?.length ? <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
-                    {datasheetCheck.components.map(item=><div key={item.type} style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10,padding:"8px 10px",background:"#fff",border:"1px solid #eaecf0",borderRadius:6}}>
-                      <div style={{minWidth:0}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div><div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.equipment}</div>{item.product && <div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>Matched: {item.product}</div>}</div>
-                      <span style={{flexShrink:0,fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318"}}>{item.found?"Datasheet found":"Missing"}</span>
-                    </div>)}
-                  </div> : <span style={{fontSize:11,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</span>}
+                <div style={{ border:"1px solid #eaecf0", borderRadius:7, background:"#fff", overflow:"hidden" }}>
+                  {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 130px 52px",alignItems:"center",gap:12,padding:"9px 12px",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? 0 : "1px solid #eaecf0"}}>
+                    <div style={{minWidth:0}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div><div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.equipment}</div>{item.product && <div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>Matched: {item.product}</div>}</div>
+                    <span style={{fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318"}}>{item.found?"Datasheet found":"Missing"}</span>
+                    <div style={{display:"flex",justifyContent:"center"}}>{item.found && item.datasheetPath ? <button type="button" onClick={()=>onViewDatasheet?.(item)} disabled={viewingDatasheet} title="View datasheet" style={{...smallButton,cursor:viewingDatasheet?"wait":"pointer",opacity:viewingDatasheet?.55:1}}><Eye size={15}/></button> : null}</div>
+                  </div>) : <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</div>}
                 </div>
               </td>
             </tr>}
@@ -316,6 +315,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [safetyLetterUrl, setSafetyLetterUrl] = useState("")
   const [documentPreviewTitle, setDocumentPreviewTitle] = useState("F12IH – Ensuring Safety at Home During Installation Work")
   const [viewingContract, setViewingContract] = useState(false)
+  const [viewingDatasheet, setViewingDatasheet] = useState(false)
   const [viewingSafetyLetter, setViewingSafetyLetter] = useState(false)
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
@@ -397,6 +397,22 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       return
     }
     onProjectUpdate?.(project.id, persisted)
+  }
+  const viewDatasheet = async item => {
+    if (viewingDatasheet || !item?.found || !item?.datasheetPath) return
+    setViewingDatasheet(true)
+    setStatusSaveError("")
+    try {
+      const { data, error } = await supabase.storage.from("product-datasheets").createSignedUrl(item.datasheetPath, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link for this datasheet.")
+      setDocumentPreviewTitle((item.type === "panels" ? "Solar panels" : item.type) + " – " + (item.product || item.equipment))
+      setSafetyLetterUrl(data.signedUrl)
+    } catch(error) {
+      setStatusSaveError("Unable to open datasheet: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingDatasheet(false)
+    }
   }
   const viewContract = async () => {
     if (viewingContract) return
@@ -632,7 +648,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
