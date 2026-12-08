@@ -94,7 +94,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, datashee
             <tr>
               <td style={cellStyle}>{doc.ref === "F13IH" || doc.ref === "CC6" ? "-" : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
               <td style={cellStyle}>
-                <span style={{ textDecoration: "underline" }}>{doc.name}</span>
+                <span>{doc.name}</span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
                   {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
                   {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
@@ -172,7 +172,7 @@ function InHouseTab({ statuses, onStatusChange }) {
           {IN_HOUSE_DOCUMENTS.map(doc => <tr key={doc.ref}>
             <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
             <td style={cellStyle}>
-              <span style={{ textDecoration: "underline" }}>{doc.name}</span>
+              <span>{doc.name}</span>
               {doc.applicable && <span style={{ marginLeft: 4, color: "#667085", fontStyle: "italic" }}>(if applicable)</span>}
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
                 {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
@@ -281,7 +281,7 @@ function HandoverTab({ statuses, onStatusChange }) {
               </td>
               <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: doc.expandable ? "underline" : "none" }}>{doc.ref}</a></td>
               <td style={cellStyle}>
-                <span style={{ textDecoration: doc.expandable ? "underline" : "none" }}>{doc.name}</span>
+                <span>{doc.name}</span>
                 {doc.applicable && <span style={{ marginLeft: 4, color: "#667085", fontStyle: "italic" }}>(if applicable)</span>}
                 {doc.info && <Info size={15} style={{ marginLeft: 7, verticalAlign: "middle" }} color="#475467" title="Additional information"/>}
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
