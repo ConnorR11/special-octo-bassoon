@@ -92,7 +92,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, datashee
         <tbody>
           {PROPOSAL_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}>
             <tr>
-              <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
+              <td style={cellStyle}>{doc.ref === "F13IH" || doc.ref === "CC6" ? "-" : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
               <td style={cellStyle}>
                 <span style={{ textDecoration: "underline" }}>{doc.name}</span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
