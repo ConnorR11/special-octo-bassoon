@@ -276,7 +276,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
     [section]: { ...current[section], [ref]: status },
   }))
   const getProgress = section => {
-    const docs = section === "Proposal" ? PROPOSAL_DOCUMENTS : section === "In-House" ? IN_HOUSE_DOCUMENTS : section === "Handover" ? HANDOVER_DOCUMENTS : []
+    if (section === "Files") return { count: 0 }
+    const docs = section === "Proposal" ? PROPOSAL_DOCUMENTS : section === "In-House" ? IN_HOUSE_DOCUMENTS : HANDOVER_DOCUMENTS
     const statuses = documentStatuses[section] || {}
     return { complete: docs.filter(doc => statuses[doc.ref] === "Complete").length, total: docs.length }
   }
@@ -351,17 +352,18 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
     <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 20 }}>
       {tabs.map(tab => {
         const progress = getProgress(tab)
-        const isComplete = progress.total > 0 && progress.complete === progress.total
-        const hasProgress = progress.complete > 0
+        const isFilesTab = tab === "Files"
+        const isComplete = !isFilesTab && progress.total > 0 && progress.complete === progress.total
+        const hasProgress = !isFilesTab && progress.complete > 0
         const pillStyle = {
           display: "inline-flex", alignItems: "center", justifyContent: "center",
-          minWidth: 38, padding: "3px 7px", borderRadius: 999, marginLeft: 8,
+          minWidth: 30, padding: "3px 7px", borderRadius: 999, marginLeft: 8,
           fontSize: 10, lineHeight: 1.3, fontWeight: 750,
-          color: isComplete ? "#067647" : hasProgress ? "#9a6700" : "#667085",
-          background: isComplete ? "#dcfae6" : hasProgress ? "#fef0c7" : "#eef0f3",
+          color: isFilesTab ? "#175cd3" : isComplete ? "#067647" : hasProgress ? "#9a6700" : "#667085",
+          background: isFilesTab ? "#dbeafe" : isComplete ? "#dcfae6" : hasProgress ? "#fef0c7" : "#eef0f3",
         }
         return <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>
-          {tab}<span style={pillStyle}>{progress.complete}/{progress.total}</span>
+          {tab}<span style={pillStyle}>{isFilesTab ? progress.count : `${progress.complete}/${progress.total}`}</span>
         </button>
       })}
     </nav>
