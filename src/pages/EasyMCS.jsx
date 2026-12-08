@@ -247,10 +247,11 @@ const buildDocumentStatuses = saved => ({
   "In-House": { ...DEFAULT_DOCUMENT_STATUSES["In-House"], ...normalizeDocumentStatuses(saved?.["In-House"]) },
   Handover: { ...DEFAULT_DOCUMENT_STATUSES.Handover, ...normalizeDocumentStatuses(saved?.Handover) },
 })
-const getOverallCompletion = (project, contractStatus = null) => {
+const getOverallCompletion = (project, contractStatus = null, datasheetStatus = null) => {
   const saved = buildDocumentStatuses(project?.easy_mcs_document_status)
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
+    if (section === "Proposal" && doc.ref === "CC6") return datasheetStatus === "Complete"
     return saved[section]?.[doc.ref] === "Complete"
   }))
   return { complete: required.filter(Boolean).length, total: required.length }
@@ -493,6 +494,7 @@ export default function EasyMCS({ onSelectDeal }) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
   const [overviewContractStatuses, setOverviewContractStatuses] = useState({})
+  const [overviewDatasheetStatuses, setOverviewDatasheetStatuses] = useState({})
 
   const loadProjects = useCallback(async () => {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
@@ -558,7 +560,22 @@ export default function EasyMCS({ onSelectDeal }) {
             return [project.id, "Check Failed"]
           }
         }))
-        if (active) setOverviewContractStatuses(current => ({ ...current, ...Object.fromEntries(results) }))
+        const datasheetResults = await Promise.all(visibleProjects.map(async project => {
+          try {
+            const response = await fetch("/api/easy-mcs/check-product-datasheets", {
+              method:"POST",
+              headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token },
+              body:JSON.stringify({ deal_id:project.id })
+            })
+            if (!response.ok) return [project.id, "Check Failed"]
+            const result = await response.json()
+            return [project.id, result.status || "Check Failed"]
+          } catch { return [project.id, "Check Failed"] }
+        }))
+        if (active) {
+          setOverviewContractStatuses(current => ({ ...current, ...Object.fromEntries(results) }))
+          setOverviewDatasheetStatuses(current => ({ ...current, ...Object.fromEntries(datasheetResults) }))
+        }
       } catch (checkError) {
         console.error("Easy MCS overview contract checks failed:", checkError)
       }
@@ -611,7 +628,7 @@ export default function EasyMCS({ onSelectDeal }) {
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
         <span>In Progress</span>
-        {(() => { const progress = getOverallCompletion(project, overviewContractStatuses[project.id]); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
+        {(() => { const progress = getOverallCompletion(project, overviewContractStatuses[project.id], overviewDatasheetStatuses[project.id]); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
         <span>{dateLabel(project.created_at || project.sale_date)}</span>
         <TechnologyCell deal={project}/>
       </button>)}
