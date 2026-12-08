@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload } from "lucide-react"
+import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info } from "lucide-react"
 import { supabase } from "../lib/supabase"
 
 const PAGE_SIZE = 10
@@ -182,6 +182,90 @@ function InHouseTab() {
   </div>
 }
 
+const HANDOVER_DOCUMENTS = [
+  { ref: "F07BI", name: "Handover Cover Letter", panels: true, battery: true, complete: true, expandable: true, download: true, refresh: true },
+  { ref: "F74", name: "Battery Testing Checklist", panels: false, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "F19IH", name: "Workmanship Guarantee", panels: true, battery: true, complete: true, expandable: true, download: true, refresh: true },
+  { ref: "F43", name: "Solar PV Array Test Form", panels: true, battery: false, complete: true, expandable: true, refresh: true },
+  { ref: "F75", name: "Battery Commissioning Checklist", panels: false, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "F44", name: "Solar PV Installation Checklist", panels: true, battery: false, complete: true, expandable: true, refresh: true },
+  { ref: "F44A", name: "Solar PV Commissioning Checklist", panels: true, battery: false, complete: true, expandable: true, refresh: true },
+  { ref: "F78", name: "Solar PV & Battery Handover Document", panels: false, battery: true, complete: true, refresh: true },
+  { ref: "F74B", name: "PAS 63100 Statement of Conformity (Battery)", applicable: true, panels: false, battery: true },
+  { ref: "F16E", name: "Completion of Works Record", panels: true, battery: true },
+  { ref: "F47", name: "G98 Form B", panels: true, battery: false },
+  { ref: "F48I", name: "Solar PV Shading and Maintenance", panels: true, battery: false, complete: true, expandable: true, download: true, refresh: true },
+  { ref: "F74A", name: "PAS 63100 Verification Checklist (Battery)", applicable: true, panels: false, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "F49", name: "Solar PV Maintenance Schedule", panels: true, battery: false },
+  { ref: "F49A", name: "Solar PV Maintenance Agreement", applicable: true, panels: true, battery: false },
+  { ref: "F76", name: "G99 A1.2 Issue 1.9", panels: true, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "CC4", name: "Start Up and Shutdown Procedures", panels: true, battery: true },
+  { ref: "CC5", name: "Manufacturer Information", panels: true, battery: true, info: true },
+  { ref: "CC10", name: "Schematic Diagram(s)", panels: true, battery: true, complete: true, expandable: true },
+  { ref: "CC13", name: "Paid Invoice", panels: true, battery: true },
+  { ref: "CC14", name: "Building Control Notifications", panels: true, battery: true },
+  { ref: "CC21", name: "Electrical Testing Certificates", panels: true, battery: true },
+  { ref: "CC15", name: "Design Calculations", panels: true, battery: true },
+  { ref: "CC16", name: "Insurance Backed Guarantee", panels: true, battery: true },
+  { ref: "CC17", name: "MCS Certificate", panels: true, battery: true, complete: true, expandable: true },
+  { ref: "CCMH", name: "Miscellaneous Handover Documents", panels: true, battery: true },
+]
+
+function HandoverTab() {
+  const [statuses, setStatuses] = useState(() => Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])))
+  const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
+  const [expanded, setExpanded] = useState({})
+  const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
+  const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
+  const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
+  const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  return <div style={{ padding: "0 0 24px" }}>
+    <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
+      <table style={{ width: "100%", minWidth: 900, borderCollapse: "collapse" }}>
+        <thead><tr>
+          <th style={{ ...headerStyle, width: 42 }}></th>
+          <th style={{ ...headerStyle, width: "9%" }}>REF</th>
+          <th style={{ ...headerStyle, width: "62%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
+          <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
+        </tr></thead>
+        <tbody>
+          {HANDOVER_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}>
+            <tr>
+              <td style={{ ...cellStyle, textAlign: "center", padding: "8px 4px" }}>
+                {doc.expandable && <button type="button" aria-label={"Expand "+doc.ref} onClick={() => setExpanded(current => ({ ...current, [doc.ref]: !current[doc.ref] }))} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expanded[doc.ref] ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button>}
+              </td>
+              <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: doc.expandable ? "underline" : "none" }}>{doc.ref}</a></td>
+              <td style={cellStyle}>
+                <span style={{ textDecoration: doc.expandable ? "underline" : "none" }}>{doc.name}</span>
+                {doc.applicable && <span style={{ marginLeft: 4, color: "#667085", fontStyle: "italic" }}>(if applicable)</span>}
+                {doc.info && <Info size={15} style={{ marginLeft: 7, verticalAlign: "middle" }} color="#475467" title="Additional information"/>}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
+                  {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
+                  {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
+                </span>
+              </td>
+              <td style={cellStyle}>
+                <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>setStatuses(current=>({...current,[doc.ref]:event.target.value}))} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                  {statusOptions.map(option=><option key={option}>{option}</option>)}
+                </select>
+              </td>
+              <td style={cellStyle}>
+                <div style={{ display: "flex", gap: 5 }}>
+                  <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                  {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
+                  {doc.download && <button type="button" disabled title="Document download will be connected in a later step" style={smallButton}><Download size={15}/></button>}
+                </div>
+              </td>
+            </tr>
+            {expanded[doc.ref] && <tr><td colSpan={5} style={{ ...cellStyle, padding: "9px 18px 9px 58px", background: "#fafafa", color: "#98a2b3", fontSize: 11 }}>Document details will be available when file management is connected.</td></tr>}
+          </React.Fragment>)}
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
 function ProjectWorkspace({ project, onBack, onOpenDeal }) {
   const [activeTab, setActiveTab] = useState("Proposal")
   const equipment = getProjectEquipment(project)
@@ -256,7 +340,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
       {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
     </nav>
 
-    {activeTab === "Proposal" ? <ProposalTab/> : activeTab === "In-House" ? <InHouseTab/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab/> : activeTab === "In-House" ? <InHouseTab/> : activeTab === "Handover" ? <HandoverTab/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
