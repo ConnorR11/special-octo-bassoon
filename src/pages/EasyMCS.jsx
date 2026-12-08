@@ -243,6 +243,7 @@ const buildDocumentStatuses = saved => ({
 const getOverallCompletion = (project, contractStatus = null, datasheetStatus = null) => {
   const saved = buildDocumentStatuses(project?.easy_mcs_document_status)
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
+    if (section === "In-House" && doc.ref === "F02H" && saved[section]?.[doc.ref] === "N/A") return true
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
     if (section === "Proposal" && doc.ref === "CC6") return datasheetStatus === "Complete"
     if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
@@ -403,7 +404,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const findOverstayForm = async () => {
       const appointmentId = String(project.appointment_row_id || "").trim()
       if (!appointmentId) {
-        if (active) setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" })
+        if (active) { setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" }); await updateDocumentStatus("In-House", "F02H", "N/A") }
         return
       }
       try {
@@ -411,7 +412,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         if (appointmentError) throw appointmentError
         const savedLink = String(appointment?.overstay_form_link || "").trim()
         if (savedLink.startsWith("http://") || savedLink.startsWith("https://")) {
-          if (active) setOverstayDocument({ checked:true, status:"Complete", storagePath:"", externalUrl:savedLink })
+          if (active) { setOverstayDocument({ checked:true, status:"Complete", storagePath:"", externalUrl:savedLink }); await updateDocumentStatus("In-House", "F02H", "Complete") }
           return
         }
         let storagePath = savedLink
@@ -423,10 +424,10 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         } else if (!storagePath.includes("/")) {
           storagePath = appointmentId + "/" + storagePath
         }
-        if (active) setOverstayDocument({ checked:true, status:storagePath ? "Complete" : "N/A", storagePath, externalUrl:"" })
+        if (active) { const status = storagePath ? "Complete" : "N/A"; setOverstayDocument({ checked:true, status, storagePath, externalUrl:"" }); await updateDocumentStatus("In-House", "F02H", status) }
       } catch (error) {
         console.error("Unable to check stored overstay form:", error)
-        if (active) setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" })
+        if (active) { setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" }); await updateDocumentStatus("In-House", "F02H", "N/A") }
       }
     }
     setOverstayDocument({ checked:false, status:"N/A", storagePath:"", externalUrl:"" })
@@ -600,6 +601,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const docs = REQUIRED_DOCUMENTS[section] || []
     const statuses = documentStatuses[section] || {}
     const complete = docs.filter(doc => {
+      if (section === "In-House" && doc.ref === "F02H" && statuses[doc.ref] === "N/A") return true
       if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
       if (section === "Proposal" && doc.ref === "CC6") return datasheetCheck.status === "Complete"
       if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
