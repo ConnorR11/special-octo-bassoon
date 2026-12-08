@@ -425,8 +425,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     setViewingSafetyLetter(true)
     setStatusSaveError("")
     try {
-      const path = String(project.id) + "/F12IH-Ensuring-Safety.pdf"
-      const { data, error } = await supabase.storage.from("F12IH-Ensuring-Safety").createSignedUrl(path, 300)
+      const path = String(project.id) + "/F12IH-Ensuring-Safety/F12IH-Ensuring-Safety.pdf"
+      const { data, error } = await supabase.storage.from("deal-documents").createSignedUrl(path, 300)
       if (error) throw error
       if (!data?.signedUrl) throw new Error("The safety letter has not been generated yet.")
       setDocumentPreviewTitle("F12IH – Ensuring Safety at Home During Installation Work")
@@ -511,7 +511,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       }
       const blob = pdf.output("blob")
       const path = String(project.id) + "/F12IH-Ensuring-Safety.pdf"
-      const { error: uploadError } = await supabase.storage.from("F12IH-Ensuring-Safety").upload(path, blob, {
+      const { error: uploadError } = await supabase.storage.from("deal-documents").upload(path, blob, {
         contentType: "application/pdf",
         upsert: true,
       })
@@ -695,16 +695,16 @@ export default function EasyMCS({ onSelectDeal }) {
     setSelectedProject(project)
     // Supabase Storage folders are virtual. A small placeholder makes the
     // per-deal Easy MCS folder visible before any documents are uploaded.
-    const folderMarker = String(project.id) + "/.keep"
+    const folderMarker = String(project.id) + "/F12IH-Ensuring-Safety/.keep"
     const { error: folderError } = await supabase.storage
-      .from("F12IH-Ensuring-Safety")
+      .from("deal-documents")
       .upload(folderMarker, new Blob(["MCS certificate documents for this deal."], { type: "text/plain" }), {
         contentType: "text/plain",
         upsert: true,
       })
     if (folderError) {
-      console.warn("Unable to initialise Safety Letter storage folder:", project.id, folderError.message)
-      setError("Unable to create the Safety Letter storage folder for deal " + (project.contract_number || project.id) + ": " + folderError.message)
+      console.warn("Unable to initialise F12IH-Ensuring-Safety folder:", project.id, folderError.message)
+      setError("Unable to create the F12IH-Ensuring-Safety folder for deal " + (project.contract_number || project.id) + ": " + folderError.message)
     }
   }
 
