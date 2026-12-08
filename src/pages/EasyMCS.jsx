@@ -84,14 +84,18 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, datashee
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
         <thead><tr>
+          <th style={{ ...headerStyle, width: 42 }}></th>
           <th style={{ ...headerStyle, width: "9%" }}>REF</th>
-          <th style={{ ...headerStyle, width: "67%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: "62%" }}>DOCUMENT</th>
           <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
           <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
         </tr></thead>
         <tbody>
           {PROPOSAL_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}>
             <tr>
+              <td style={{ ...cellStyle, textAlign: "center", padding: "8px 4px" }}>
+                {doc.ref === "CC6" && <button type="button" aria-label="Expand CC6" aria-expanded={expandedDatasheets} onClick={() => setExpandedDatasheets(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedDatasheets ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button>}
+              </td>
               <td style={cellStyle}>{doc.ref === "F13IH" || doc.ref === "CC6" ? "-" : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
               <td style={cellStyle}>
                 <span>{doc.name}</span>
@@ -110,21 +114,17 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, datashee
                 </div>
               </td>
             </tr>
-            {doc.ref === "CC6" && <tr>
-              <td colSpan={4} style={{ padding:"0 12px 10px 12px", borderBottom:"1px solid #d0d5dd" }}>
-                <button type="button" onClick={()=>setExpandedDatasheets(value=>!value)} aria-expanded={expandedDatasheets} style={{ display:"inline-flex", alignItems:"center", gap:7, border:0, background:"transparent", color:"#475467", fontSize:11, fontWeight:600, padding:"3px 0", cursor:"pointer" }}>
-                  <span style={{ display:"inline-flex", transform:expandedDatasheets?"rotate(90deg)":"rotate(0deg)", transition:"transform .15s" }}><ChevronRight size={14}/></span>
-                  {expandedDatasheets ? "Hide datasheet breakdown" : "Show datasheet breakdown"}
-                  {datasheetCheck?.components?.length > 0 && <span style={{ color:"#667085", fontWeight:500 }}>({datasheetCheck.found?.length || 0}/{datasheetCheck.components.length} found)</span>}
-                </button>
-                {expandedDatasheets && <div style={{ marginTop:8, padding:"10px 12px", border:"1px solid #eaecf0", borderRadius:7, background:"#fcfcfd" }}>
+            {doc.ref === "CC6" && expandedDatasheets && <tr>
+              <td colSpan={5} style={{ ...cellStyle, padding:"9px 18px 9px 58px", background:"#fafafa" }}>
+                <div style={{ fontSize:11, color:"#667085", marginBottom:8, fontWeight:600 }}>Datasheet breakdown {datasheetCheck?.components?.length > 0 ? "(" + (datasheetCheck.found?.length || 0) + "/" + datasheetCheck.components.length + " found)" : ""}</div>
+                <div style={{ padding:"10px 12px", border:"1px solid #eaecf0", borderRadius:7, background:"#fff" }}>
                   {!datasheetCheck || datasheetCheck.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking product datasheets…</span> : datasheetCheck.error ? <span style={{fontSize:11,color:"#b42318"}}>{datasheetCheck.error}</span> : datasheetCheck.components?.length ? <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
                     {datasheetCheck.components.map(item=><div key={item.type} style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10,padding:"8px 10px",background:"#fff",border:"1px solid #eaecf0",borderRadius:6}}>
                       <div style={{minWidth:0}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div><div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.equipment}</div>{item.product && <div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>Matched: {item.product}</div>}</div>
                       <span style={{flexShrink:0,fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318"}}>{item.found?"Datasheet found":"Missing"}</span>
                     </div>)}
                   </div> : <span style={{fontSize:11,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</span>}
-                </div>}
+                </div>
               </td>
             </tr>}
           </React.Fragment>)}
