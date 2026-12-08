@@ -9,12 +9,7 @@ const clean = value => String(value || "").trim().toLowerCase().replace(/\s+/g, 
 const asArray = value => Array.isArray(value) ? value.filter(item => item && typeof item === "object") : []
 
 function getHardwareData(deal) {
-  const calculation =
-    deal?.current_epvs_calculation ||
-    deal?.updated_epvs_calculation ||
-    deal?.original_epvs_calculation ||
-    deal?.epvs_calculation ||
-    {}
+  const calculation = deal?.current_epvs_calculation || {}
   return calculation?.data || calculation || {}
 }
 
@@ -103,19 +98,11 @@ export default async function handler(req, res) {
     const dealId = String(body.deal_id || "").trim()
     if (!dealId) return json(res, 400, { error: "deal_id is required." })
 
-    const { data: deal, error: dealError } = await supabase.from("deals").select("*").eq("id", dealId).maybeSingle()
+    const { data: deal, error: dealError } = await supabase.from("deals").select("id,appointment_row_id,current_epvs_calculation").eq("id", dealId).maybeSingle()
     if (dealError) throw dealError
     if (!deal) return json(res, 404, { error: "Project not found." })
 
     let data = getHardwareData(deal)
-    if (!Object.keys(data || {}).length && deal.appointment_row_id) {
-      const { data: appointment, error: appointmentError } = await supabase
-        .from("appointments").select("epvs_calculation")
-        .eq("appointment_row_id", deal.appointment_row_id).maybeSingle()
-      if (appointmentError) throw appointmentError
-      data = appointment?.epvs_calculation?.data || appointment?.epvs_calculation || {}
-    }
-
     const required = getComponents(data)
     if (!required.length) {
       return json(res, 200, { status: "Incomplete", required: [], found: [], missing: [], message: "No panel, battery or inverter equipment was found in the current JSON." })
