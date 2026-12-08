@@ -132,7 +132,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
 }
 
 const IN_HOUSE_DOCUMENTS = [
-  { ref: "F02H", name: "Overstay Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F02H", name: "Overstay Form", applicable: true, panels: true, battery: true, refresh: false, storageLinked: true },
   { ref: "F03", name: "Non-Conformity Form", applicable: true, panels: true, battery: true, refresh: true },
   { ref: "F70A", name: "Solar PV & Battery Survey Form", panels: false, battery: true, refresh: true },
   { ref: "F05H", name: "Subcontractor Agreement Form", applicable: true, panels: true, battery: true, refresh: true },
@@ -146,7 +146,7 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
 ]
 
-function InHouseTab({ statuses, onStatusChange }) {
+function InHouseTab({ statuses, onStatusChange, overstayStatus = "N/A", onViewOverstay, viewingOverstay = false }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -173,14 +173,14 @@ function InHouseTab({ statuses, onStatusChange }) {
               </span>
             </td>
             <td style={cellStyle}>
-              <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>
+              {doc.ref === "F02H" ? <span style={{ display:"inline-flex", alignItems:"center", padding:"7px 11px", borderRadius:6, background:overstayStatus === "Complete" ? "#dcfae6" : "#eef0f3", color:overstayStatus === "Complete" ? "#067647" : "#667085", fontSize:11, fontWeight:700 }}>{overstayStatus}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>
                 {statusOptions.map(option=><option key={option}>{option}</option>)}
-              </select>
+              </select>}
             </td>
             <td style={cellStyle}>
               <div style={{ display: "flex", gap: 5 }}>
-                <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
-                {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
+                {doc.ref === "F02H" ? (overstayStatus === "Complete" ? <button type="button" onClick={onViewOverstay} disabled={viewingOverstay} title="View overstay form from storage" style={{...smallButton,background:"#e0e7ff",color:"#344a78",cursor:viewingOverstay?"wait":"pointer",opacity:viewingOverstay ? 0.55 : 1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}</>}
               </div>
             </td>
           </tr>)}
@@ -314,6 +314,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [viewingContract, setViewingContract] = useState(false)
   const [viewingDatasheet, setViewingDatasheet] = useState(false)
   const [viewingSafetyLetter, setViewingSafetyLetter] = useState(false)
+  const [overstayDocument, setOverstayDocument] = useState({ checked:false, status:"N/A", storagePath:"", externalUrl:"" })
+  const [viewingOverstay, setViewingOverstay] = useState(false)
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
   const [contractCheckError, setContractCheckError] = useState("")
@@ -395,6 +397,61 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       return
     }
     onProjectUpdate?.(project.id, persisted)
+  }
+  useEffect(() => {
+    let active = true
+    const findOverstayForm = async () => {
+      const appointmentId = String(project.appointment_row_id || "").trim()
+      if (!appointmentId) {
+        if (active) setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" })
+        return
+      }
+      try {
+        const { data: appointment, error: appointmentError } = await supabase.from("appointments").select("overstay_form_link").eq("appointment_row_id", appointmentId).maybeSingle()
+        if (appointmentError) throw appointmentError
+        const savedLink = String(appointment?.overstay_form_link || "").trim()
+        if (savedLink.startsWith("http://") || savedLink.startsWith("https://")) {
+          if (active) setOverstayDocument({ checked:true, status:"Complete", storagePath:"", externalUrl:savedLink })
+          return
+        }
+        let storagePath = savedLink
+        if (!storagePath) {
+          const { data: files, error: listError } = await supabase.storage.from("overstay-forms").list(appointmentId, { limit:100, sortBy:{column:"name",order:"desc"} })
+          if (listError) throw listError
+          const pdf = (files || []).find(file => file.name && file.name.toLowerCase().endsWith(".pdf"))
+          if (pdf) storagePath = appointmentId + "/" + pdf.name
+        } else if (!storagePath.includes("/")) {
+          storagePath = appointmentId + "/" + storagePath
+        }
+        if (active) setOverstayDocument({ checked:true, status:storagePath ? "Complete" : "N/A", storagePath, externalUrl:"" })
+      } catch (error) {
+        console.error("Unable to check stored overstay form:", error)
+        if (active) setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" })
+      }
+    }
+    setOverstayDocument({ checked:false, status:"N/A", storagePath:"", externalUrl:"" })
+    findOverstayForm()
+    return () => { active = false }
+  }, [project.appointment_row_id])
+  const viewOverstayForm = async () => {
+    if (viewingOverstay || overstayDocument.status !== "Complete") return
+    setViewingOverstay(true)
+    setStatusSaveError("")
+    try {
+      let url = overstayDocument.externalUrl
+      if (!url && overstayDocument.storagePath) {
+        const { data, error } = await supabase.storage.from("overstay-forms").createSignedUrl(overstayDocument.storagePath, 300)
+        if (error) throw error
+        url = data?.signedUrl
+      }
+      if (!url) throw new Error("The stored overstay form could not be opened.")
+      setDocumentPreviewTitle("F02H – Overstay Form")
+      setSafetyLetterUrl(url)
+    } catch (error) {
+      setStatusSaveError("Unable to open the overstay form: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingOverstay(false)
+    }
   }
   const viewDatasheet = async item => {
     if (viewingDatasheet || !item?.found || !item?.datasheetPath) return
@@ -647,7 +704,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
