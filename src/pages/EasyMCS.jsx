@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase"
 
 const PAGE_SIZE = 10
 const isSolar = deal => /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
-const isCancelled = deal => /customer\s+cancelled|decline|cancelled/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || ""))
+const isCancelled = deal => /customer\s+cancelled|\bdecline\b/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || ""))
 const getTechnology = deal => {
   // Match the deal's current EPVS JSON, using the original snapshot only
   // where a current calculation has not yet been created.
@@ -426,7 +426,7 @@ export default function EasyMCS({ onSelectDeal }) {
         all.push(...(data || []))
         if (!data || data.length < 1000) break
       }
-      setProjects(all.filter(deal => isSolar(deal) && !isCancelled(deal)))
+      setProjects(all.filter(deal => isSolar(deal) && Boolean(deal.sale_date) && !isCancelled(deal)))
     } catch (err) {
       console.error("Unable to load Easy MCS projects:", err)
       setError(err?.message || "Unable to load projects.")
