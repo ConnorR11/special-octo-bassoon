@@ -283,21 +283,26 @@ function HandoverTab({ statuses, onStatusChange }) {
   </div>
 }
 
-function ProjectWorkspace({ project, onBack, onOpenDeal }) {
+function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [activeTab, setActiveTab] = useState("Proposal")
-  const [documentStatuses, setDocumentStatuses] = useState(() => ({
-    Proposal: Object.fromEntries(PROPOSAL_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
-    "In-House": Object.fromEntries(IN_HOUSE_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
-    Handover: Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])),
-    Files: {},
-  }))
-  const updateDocumentStatus = (section, ref, status) => setDocumentStatuses(current => ({
-    ...current,
-    [section]: { ...current[section], [ref]: status },
-  }))
+  const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.easy_mcs_document_status))
+  const [statusSaveError, setStatusSaveError] = useState("")
+  const updateDocumentStatus = async (section, ref, status) => {
+    const previous = documentStatuses
+    const nextStatuses = { ...previous, [section]: { ...previous[section], [ref]: status } }
+    setDocumentStatuses(nextStatuses)
+    setStatusSaveError("")
+    const { error } = await supabase.from("deals").update({ easy_mcs_document_status: nextStatuses }).eq("id", project.id)
+    if (error) {
+      setStatusSaveError("Unable to save document status. Please try again.")
+      setDocumentStatuses(previous)
+      return
+    }
+    onProjectUpdate?.(project.id, nextStatuses)
+  }
   const getProgress = section => {
     if (section === "Files") return { count: 0 }
-    const docs = section === "Proposal" ? PROPOSAL_DOCUMENTS : section === "In-House" ? IN_HOUSE_DOCUMENTS : HANDOVER_DOCUMENTS
+    const docs = REQUIRED_DOCUMENTS[section] || []
     const statuses = documentStatuses[section] || {}
     return { complete: docs.filter(doc => statuses[doc.ref] === "Complete").length, total: docs.length }
   }
@@ -388,6 +393,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
       })}
     </nav>
 
+    {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
     {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
@@ -450,6 +456,10 @@ export default function EasyMCS({ onSelectDeal }) {
       project={selectedProject}
       onBack={() => setSelectedProject(null)}
       onOpenDeal={() => onSelectDeal?.(selectedProject)}
+      onProjectUpdate={(id, statuses) => {
+        setProjects(current => current.map(item => item.id === id ? { ...item, easy_mcs_document_status: statuses } : item))
+        setSelectedProject(current => current?.id === id ? { ...current, easy_mcs_document_status: statuses } : current)
+      }}
     />
   }
 
