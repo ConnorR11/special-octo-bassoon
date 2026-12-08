@@ -68,7 +68,6 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
   const customerEmail = project.email || project.email_address || project.customer_email || ""
   const customerPhone = project.phone || project.phone_number_1 || project.mobile || ""
   const startDate = project.installation_start_date || project.installation_date || project.sale_date
-  const [status, setStatus] = useState("In Progress")
   const tabs = ["Summary", "Proposal", "In-House", "Handover", "Files"]
   const panelText = equipment.panels.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
   const batteryText = equipment.batteries.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
@@ -100,7 +99,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
         Created with template: <strong style={{ color: "#4b5563" }}>{templateName}</strong>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(205px, 1fr) minmax(300px, 1.8fr) minmax(210px, 1.25fr) minmax(205px, .9fr)", gap: 0, minHeight: 320 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(260px, .8fr) minmax(360px, 1.8fr)", gap: 0, minHeight: 320 }}>
         <div style={{ padding: "0 22px 20px 0", borderRight: "1px solid #e6e7e9" }}>
           <div style={labelStyle}>Customer Details</div>
           <div style={valueStyle}>
@@ -132,28 +131,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
             {batteryText && <div>Battery: {batteryText}</div>}
             {inverterText && <div>Inverter: {inverterText}</div>}
           </div>}
-          <div style={{ border: "1px solid #536b9b", borderRadius: 6, padding: 11, marginTop: 10, fontSize: 11, lineHeight: 1.5, color: "#59616b" }}>
-            <div style={{ color: "#059669", fontWeight: 700, marginBottom: 5 }}>▣ &nbsp;NEW! Toolkit Auto Solar Design (Beta)</div>
-            Complete your solar designs with roof detection and automatic MCS shading information. This CRM design workspace will be developed in a later step.
-          </div>
         </div>
 
-        <div style={{ padding: "0 20px" }}>
-          <div style={labelStyle}>Technical supervisor</div>
-          <button type="button" disabled title="Supervisor assignment will be added later" style={{ border: 0, background: "none", color: "#059669", padding: 0, fontSize: 13, fontWeight: 700, cursor: "not-allowed" }}>ⓘ &nbsp;+ Add Technical Supervisor(s)</button>
-        </div>
-
-        <div style={{ padding: "0 0 20px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
-          <select value={status} onChange={event=>setStatus(event.target.value)} style={{ width: "100%", border: "1px solid #d0d5da", borderRadius: 6, padding: "10px 9px", color: "#d58c52", background: "#fff", fontSize: 13 }}>
-            <option>In Progress</option><option>Completed</option><option>On Hold</option>
-          </select>
-          <button type="button" disabled title="Project deletion will not be enabled in this first version" style={{ ...mutedButton, color: "#a34f4f", borderColor: "#a34f4f", justifyContent: "center" }}>Delete Project</button>
-          <button type="button" disabled title="This project is linked to its Homeshield CRM deal" style={{ ...mutedButton, justifyContent: "center" }}>♧ Linked</button>
-          <div style={{ marginTop: 26 }}>
-            <div style={{ color: "#9299a3", fontSize: 11, marginBottom: 9 }}>Solar DNO & Commissioning</div>
-            <button type="button" disabled title="DNO application workflow will be built in a later step" style={{ width: "100%", border: 0, borderRadius: 6, padding: "10px 8px", background: "#9bd8c2", color: "#fff", fontWeight: 700, fontSize: 12 }}>Submit DNO application</button>
-          </div>
-        </div>
       </div>
     </> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
