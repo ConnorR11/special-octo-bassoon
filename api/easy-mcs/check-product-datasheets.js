@@ -98,14 +98,25 @@ export default async function handler(req, res) {
     const dealId = String(body.deal_id || "").trim()
     if (!dealId) return json(res, 400, { error: "deal_id is required." })
 
-    const { data: deal, error: dealError } = await supabase.from("deals").select("id,appointment_row_id,current_epvs_calculation").eq("id", dealId).maybeSingle()
+    const { data: deal, error: dealError } = await supabase.from("deals").select("id,appointment_row_id,current_epvs_calculation,easy_mcs_document_status").eq("id", dealId).maybeSingle()
     if (dealError) throw dealError
     if (!deal) return json(res, 404, { error: "Project not found." })
 
     let data = getHardwareData(deal)
     const required = getComponents(data)
+    const saved = deal.easy_mcs_document_status || {}
+    const automatic = saved._automatic || {}
+    const signature = JSON.stringify(deal.current_epvs_calculation || null)
+    if (!body.force && automatic.CC6?.signature === signature && automatic.CC6?.status && automatic.CC6?.result) {
+      return json(res, 200, { ...automatic.CC6.result, cached: true, checked_at: automatic.CC6.checked_at })
+    }
     if (!required.length) {
-      return json(res, 200, { status: "Incomplete", required: [], found: [], missing: [], message: "No panel, battery or inverter equipment was found in the current JSON." })
+      const result = { status: "Incomplete", required: [], found: [], missing: [], components: [], message: "No panel, battery or inverter equipment was found in the current JSON." }
+      const checkedAt = new Date().toISOString()
+      const next = { ...saved, Proposal: { ...(saved.Proposal || {}), CC6: result.status }, _automatic: { ...automatic, CC6: { status: result.status, signature, checked_at: checkedAt, result } } }
+      const { error: saveError } = await supabase.from("deals").update({ easy_mcs_document_status: next }).eq("id", dealId)
+      if (saveError) throw saveError
+      return json(res, 200, { ...result, cached: false, checked_at: checkedAt })
     }
 
     const { data: products, error: productsError } = await supabase
@@ -139,7 +150,12 @@ export default async function handler(req, res) {
     const found = results.filter(item => item.found).map(item => item.type)
     const missing = results.filter(item => !item.found).map(item => item.type)
     const status = found.length === 0 ? "Incomplete" : found.length === required.length ? "Complete" : "In Progress"
-    return json(res, 200, { status, required: required.map(item => item.key), found, missing, components: results })
+    const result = { status, required: required.map(item => item.key), found, missing, components: results }
+    const checkedAt = new Date().toISOString()
+    const next = { ...saved, Proposal: { ...(saved.Proposal || {}), CC6: status }, _automatic: { ...automatic, CC6: { status, signature, checked_at: checkedAt, result } } }
+    const { error: saveError } = await supabase.from("deals").update({ easy_mcs_document_status: next }).eq("id", dealId)
+    if (saveError) throw saveError
+    return json(res, 200, { ...result, cached: false, checked_at: checkedAt })
   } catch (error) {
     console.error("Easy MCS product datasheet check failed:", error)
     return json(res, 500, { error: "Unable to check product datasheets." })
