@@ -72,7 +72,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, datasheetCheck = null }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -482,7 +482,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     </nav>
 
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} datasheetCheck={datasheetCheck}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
