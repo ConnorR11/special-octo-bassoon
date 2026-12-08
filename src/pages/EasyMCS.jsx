@@ -314,29 +314,22 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [activeTab, setActiveTab] = useState("Proposal")
   const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.easy_mcs_document_status))
   const [statusSaveError, setStatusSaveError] = useState("")
-  const [contractFileStatus, setContractFileStatus] = useState(null)
-  const [datasheetCheck, setDatasheetCheck] = useState({ loading:true, status:null, components:[], found:[] })
+  const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
+  const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
+  const [datasheetCheck, setDatasheetCheck] = useState(() => savedAutomatic.CC6?.result ? { ...savedAutomatic.CC6.result, loading:false } : { loading:true, status:project.easy_mcs_document_status?.Proposal?.CC6 || null, components:[], found:[] })
   useEffect(() => {
     let active = true
     const checkContract = async () => {
-      setContractFileStatus(null)
+      if (savedAutomatic.F13IH?.status && savedAutomatic.F13IH?.signature === String(project.appointment_row_id || "").trim()) return
       try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-        if (sessionError) throw sessionError
+        const { data: sessionData } = await supabase.auth.getSession()
         const token = sessionData?.session?.access_token
-        if (!token) throw new Error("Please sign in again.")
-        const response = await fetch("/api/easy-mcs/check-contract", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-          body: JSON.stringify({ deal_id: project.id })
-        })
-        const result = await response.json().catch(() => ({}))
+        if (!token) return
+        const response = await fetch("/api/easy-mcs/check-contract", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token }, body:JSON.stringify({ deal_id:project.id }) })
+        const result = await response.json().catch(()=>({}))
         if (!response.ok) throw new Error(result.error || "Unable to check contract file.")
-        if (active) setContractFileStatus(result.exists ? "Complete" : "Incomplete")
-      } catch (error) {
-        console.error("Easy MCS contract check failed:", error)
-        if (active) setContractFileStatus("Check Failed")
-      }
+        if (active) setContractFileStatus(result.status || "Incomplete")
+      } catch(error) { console.error("Easy MCS contract check failed:", error) }
     }
     checkContract()
     return () => { active = false }
@@ -344,24 +337,17 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   useEffect(() => {
     let active = true
     const checkDatasheets = async () => {
-      setDatasheetCheck({ loading:true, status:null, components:[], found:[] })
+      const signature = JSON.stringify(project.current_epvs_calculation || null)
+      if (savedAutomatic.CC6?.status && savedAutomatic.CC6?.signature === signature && savedAutomatic.CC6?.result) return
       try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-        if (sessionError) throw sessionError
+        const { data: sessionData } = await supabase.auth.getSession()
         const token = sessionData?.session?.access_token
-        if (!token) throw new Error("Please sign in again.")
-        const response = await fetch("/api/easy-mcs/check-product-datasheets", {
-          method:"POST",
-          headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token },
-          body:JSON.stringify({ deal_id:project.id })
-        })
+        if (!token) return
+        const response = await fetch("/api/easy-mcs/check-product-datasheets", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token }, body:JSON.stringify({ deal_id:project.id }) })
         const result = await response.json().catch(()=>({}))
         if (!response.ok) throw new Error(result.error || "Unable to check product datasheets.")
         if (active) setDatasheetCheck({ ...result, loading:false, error:null })
-      } catch(error) {
-        console.error("Easy MCS datasheet check failed:", error)
-        if (active) setDatasheetCheck({ loading:false, status:"Check Failed", components:[], found:[], error:error.message || "Unable to check product datasheets." })
-      }
+      } catch(error) { console.error("Easy MCS datasheet check failed:", error); if(active) setDatasheetCheck(current=>({...current,loading:false,error:error.message})) }
     }
     checkDatasheets()
     return () => { active = false }
@@ -369,15 +355,16 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const updateDocumentStatus = async (section, ref, status) => {
     const previous = documentStatuses
     const nextStatuses = { ...previous, [section]: { ...previous[section], [ref]: status } }
+    const persisted = { ...(project.easy_mcs_document_status || {}), ...nextStatuses }
     setDocumentStatuses(nextStatuses)
     setStatusSaveError("")
-    const { error } = await supabase.from("deals").update({ easy_mcs_document_status: nextStatuses }).eq("id", project.id)
+    const { error } = await supabase.from("deals").update({ easy_mcs_document_status: persisted }).eq("id", project.id)
     if (error) {
       setStatusSaveError("Unable to save document status. Please try again.")
       setDocumentStatuses(previous)
       return
     }
-    onProjectUpdate?.(project.id, nextStatuses)
+    onProjectUpdate?.(project.id, persisted)
   }
   const getProgress = section => {
     if (section === "Files") return { count: 0 }
@@ -493,8 +480,7 @@ export default function EasyMCS({ onSelectDeal }) {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
-  const [overviewContractStatuses, setOverviewContractStatuses] = useState({})
-  const [overviewDatasheetStatuses, setOverviewDatasheetStatuses] = useState({})
+
 
   const loadProjects = useCallback(async () => {
     if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
@@ -536,54 +522,6 @@ export default function EasyMCS({ onSelectDeal }) {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
   const visibleProjectIds = visible.map(project => project.id).join(",")
-  useEffect(() => {
-    let active = true
-    const checkVisibleContracts = async () => {
-      if (!visibleProjectIds || !supabase) return
-      try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-        if (sessionError) throw sessionError
-        const token = sessionData?.session?.access_token
-        if (!token) return
-        const visibleProjects = projects.filter(project => visibleProjectIds.split(",").includes(String(project.id)))
-        const results = await Promise.all(visibleProjects.map(async project => {
-          try {
-            const response = await fetch("/api/easy-mcs/check-contract", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-              body: JSON.stringify({ deal_id: project.id })
-            })
-            if (!response.ok) return [project.id, "Check Failed"]
-            const result = await response.json()
-            return [project.id, result.exists ? "Complete" : "Incomplete"]
-          } catch {
-            return [project.id, "Check Failed"]
-          }
-        }))
-        const datasheetResults = await Promise.all(visibleProjects.map(async project => {
-          try {
-            const response = await fetch("/api/easy-mcs/check-product-datasheets", {
-              method:"POST",
-              headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token },
-              body:JSON.stringify({ deal_id:project.id })
-            })
-            if (!response.ok) return [project.id, "Check Failed"]
-            const result = await response.json()
-            return [project.id, result.status || "Check Failed"]
-          } catch { return [project.id, "Check Failed"] }
-        }))
-        if (active) {
-          setOverviewContractStatuses(current => ({ ...current, ...Object.fromEntries(results) }))
-          setOverviewDatasheetStatuses(current => ({ ...current, ...Object.fromEntries(datasheetResults) }))
-        }
-      } catch (checkError) {
-        console.error("Easy MCS overview contract checks failed:", checkError)
-      }
-    }
-    checkVisibleContracts()
-    return () => { active = false }
-  }, [visibleProjectIds, projects, loading, refreshing])
-
   useEffect(() => { if (page > pageCount - 1) setPage(Math.max(0, pageCount - 1)) }, [page, pageCount])
 
   if (selectedProject) {
@@ -628,7 +566,7 @@ export default function EasyMCS({ onSelectDeal }) {
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
         <span>In Progress</span>
-        {(() => { const progress = getOverallCompletion(project, overviewContractStatuses[project.id], overviewDatasheetStatuses[project.id]); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
+        {(() => { const progress = getOverallCompletion(project, project.easy_mcs_document_status?.Proposal?.F13IH, project.easy_mcs_document_status?.Proposal?.CC6); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
         <span>{dateLabel(project.created_at || project.sale_date)}</span>
         <TechnologyCell deal={project}/>
       </button>)}
