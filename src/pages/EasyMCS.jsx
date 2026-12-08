@@ -105,7 +105,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, datashee
                 </span>
               </td>
               <td style={cellStyle}>
-                {doc.ref === "F13IH" ? <span title="Automatically checked against the contract PDF in Supabase Storage" style={autoStatusStyle(contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
+                {doc.ref === "F13IH" ? <span title={contractCheckError || "Automatically checked against the contract PDF in Supabase Storage"} style={autoStatusStyle(contractCheckError ? "Check failed" : contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractCheckError ? "#f04438" : contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractCheckError ? "Check failed" : contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
@@ -316,22 +316,41 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [statusSaveError, setStatusSaveError] = useState("")
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
+  const [contractCheckError, setContractCheckError] = useState("")
   const [datasheetCheck, setDatasheetCheck] = useState(() => savedAutomatic.CC6?.result ? { ...savedAutomatic.CC6.result, loading:false } : { loading:true, status:project.easy_mcs_document_status?.Proposal?.CC6 || null, components:[], found:[] })
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 20000)
     const checkContract = async () => {
+      setContractCheckError("")
       try {
-        const { data: sessionData } = await supabase.auth.getSession()
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError) throw sessionError
         const token = sessionData?.session?.access_token
-        if (!token) return
-        const response = await fetch("/api/easy-mcs/check-contract", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token }, body:JSON.stringify({ deal_id:project.id, force:true }) })
+        if (!token) throw new Error("Your session has expired. Please sign in again.")
+        const response = await fetch("/api/easy-mcs/check-contract", {
+          method:"POST",
+          headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token },
+          body:JSON.stringify({ deal_id:project.id, force:true }),
+          signal:controller.signal
+        })
         const result = await response.json().catch(()=>({}))
         if (!response.ok) throw new Error(result.error || "Unable to check contract file.")
-        if (active) setContractFileStatus(result.status || "Incomplete")
-      } catch(error) { console.error("Easy MCS contract check failed:", error) }
+        if (active) {
+          setContractFileStatus(result.status || "Incomplete")
+          setContractCheckError("")
+        }
+      } catch(error) {
+        const message = error?.name === "AbortError" ? "The contract check timed out. Close and reopen the project to try again." : (error?.message || "Unable to check contract file.")
+        console.error("Easy MCS contract check failed:", error)
+        if (active) setContractCheckError(message)
+      } finally {
+        clearTimeout(timeout)
+      }
     }
     checkContract()
-    return () => { active = false }
+    return () => { active = false; clearTimeout(timeout); controller.abort() }
   }, [project.id])
   useEffect(() => {
     let active = true
