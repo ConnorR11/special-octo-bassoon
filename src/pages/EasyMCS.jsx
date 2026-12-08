@@ -3,8 +3,8 @@ import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, Fil
 import { supabase } from "../lib/supabase"
 
 const PAGE_SIZE = 10
-const isSolar = deal => /solar|photovoltaic|\\bpv\\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
-const isCancelled = deal => /customer\\s+cancelled|decline|cancelled/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || ""))
+const isSolar = deal => /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
+const isCancelled = deal => /customer\s+cancelled|decline|cancelled/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || ""))
 const dateLabel = value => {
   if (!value) return "—"
   const date = new Date(value)
