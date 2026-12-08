@@ -80,7 +80,6 @@ function ProposalTab() {
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
   return <div style={{ padding: "16px 0 24px" }}>
-    <h2 style={{ margin: "0 0 16px", color: "#4b5563", fontSize: 22, fontWeight: 700 }}>Proposal</h2>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
         <thead><tr>
@@ -90,10 +89,7 @@ function ProposalTab() {
           <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
         </tr></thead>
         <tbody>
-          {PROPOSAL_DOCUMENTS.map((doc,index) => <React.Fragment key={doc.ref}>
-            {index === 2 && <tr><td colSpan={4} style={{ ...cellStyle, height: 52, paddingLeft: 78 }}>
-              <button type="button" disabled title="Document generation will be connected in a later step" style={{ border: 0, borderRadius: 7, padding: "9px 14px", background: "#079b64", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "not-allowed", opacity: .75 }}><RefreshCw size={13} style={{ verticalAlign: "middle", marginRight: 6 }}/>Generate</button>
-            </td></tr>}
+          {PROPOSAL_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}>
             <tr>
               <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
               <td style={cellStyle}>
