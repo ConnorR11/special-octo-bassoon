@@ -62,7 +62,6 @@ function getProjectEquipment(project) {
 }
 
 const PROPOSAL_DOCUMENTS = [
-  { ref: "F07AI", name: "Covering Letter", panels: true, battery: true, refresh: true },
   { ref: "F13IH", name: "Contract of Sale (inc. Cancellation Form)", panels: true, battery: true, refresh: true },
   { ref: "F72", name: "Solar PV & Battery Quotation", panels: false, battery: true, refresh: true },
   { ref: "F12IH", name: "Ensuring Safety at Home During Installation Work", panels: true, battery: true, refresh: true },
