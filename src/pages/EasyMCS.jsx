@@ -91,50 +91,53 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
 
     <div style={{ paddingTop: 18 }}>
 
-      <h2 style={{ margin: "26px 0 14px", color: "#4b5563", fontSize: 23, fontWeight: 750 }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</h2>
-      <div style={{ display: "inline-block", background: "#f0f0f2", color: "#858b93", padding: "5px 8px", fontSize: 12, marginBottom: 26 }}>
+      <h2 style={{ margin: "12px 0 10px", color: "#4b5563", fontSize: 23, fontWeight: 750 }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</h2>
+      <div style={{ display: "inline-block", background: "#f0f0f2", color: "#858b93", padding: "5px 8px", fontSize: 12, marginBottom: 18 }}>
         Created with template: <strong style={{ color: "#4b5563" }}>{templateName}</strong>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(260px, .8fr) minmax(360px, 1.8fr)", gap: 0, minHeight: 320 }}>
-        <div style={{ padding: "0 22px 20px 0", borderRight: "1px solid #e6e7e9" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .85fr) minmax(420px, 1.65fr)", gap: 0, alignItems: "stretch" }}>
+        <div style={{ padding: "0 28px 12px 0", borderRight: "1px solid #e6e7e9" }}>
           <div style={labelStyle}>Customer Details</div>
           <div style={valueStyle}>
             <div>{project.customer_name || "Customer name not recorded"}</div>
-            {[project.address, project.city, project.county, project.postcode].filter(Boolean).map((line,index)=><div key={index}>{line}</div>)}
-            {customerEmail && <div style={{ marginTop: 22 }}>{customerEmail}</div>}
-            {customerPhone && <div>{customerPhone}</div>}
+            <div style={{ marginTop: 3 }}>{[project.address, project.city, project.county, project.postcode].filter(Boolean).join(", ") || "Address not recorded"}</div>
+            {(customerEmail || customerPhone) && <div style={{ marginTop: 13, display: "grid", gap: 3 }}>
+              {customerEmail && <div>{customerEmail}</div>}
+              {customerPhone && <div>{customerPhone}</div>}
+            </div>}
           </div>
-          <div style={{ marginTop: 26 }}>
-            <div style={labelStyle}>Type</div>
-            <div style={valueStyle}>{project.job_type || project.property_type || "Domestic"}</div>
-          </div>
-          <div style={{ marginTop: 26 }}>
-            <div style={labelStyle}>Start Date</div>
-            <div style={valueStyle}>{dateLabel(startDate)}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 18, marginTop: 22 }}>
+            <div>
+              <div style={labelStyle}>Type</div>
+              <div style={valueStyle}>{project.job_type || project.property_type || "Domestic"}</div>
+            </div>
+            <div>
+              <div style={labelStyle}>Start Date</div>
+              <div style={valueStyle}>{dateLabel(startDate)}</div>
+            </div>
           </div>
         </div>
 
-        <div style={{ padding: "0 20px", borderRight: "1px solid #e6e7e9" }}>
+        <div style={{ padding: "0 0 12px 28px" }}>
           <div style={labelStyle}>Technology & equipment</div>
-          <div style={{ display: "grid", gap: 18 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 28px" }}>
             {equipment.hasPanels && <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#4b5563", fontSize: 13, fontWeight: 700 }}><Sun size={17} color="#d49a32"/> Solar PV</div>}
             {equipment.hasBattery && <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#4b5563", fontSize: 13, fontWeight: 700 }}><BatteryCharging size={17} color="#8262a8"/> Battery Storage</div>}
             {!equipment.hasJson && <div style={{ color: "#8b929b", fontSize: 13 }}>+ System information not available</div>}
             {equipment.hasJson && !equipment.hasPanels && !equipment.hasBattery && <div style={{ color: "#8b929b", fontSize: 13 }}>Technology not specified</div>}
           </div>
-          {(panelText || batteryText || inverterText) && <div style={{ marginTop: 14, color: "#7b838d", fontSize: 11, lineHeight: 1.6 }}>
+          {(panelText || batteryText || inverterText) && <div style={{ marginTop: 13, color: "#7b838d", fontSize: 11, lineHeight: 1.65, display: "grid", gap: 2 }}>
             {panelText && <div>Panels: {panelText}</div>}
             {batteryText && <div>Battery: {batteryText}</div>}
             {inverterText && <div>Inverter: {inverterText}</div>}
           </div>}
         </div>
-
       </div>
 
     </div>
 
-    <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 28 }}>
+    <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 20 }}>
       {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
     </nav>
 
