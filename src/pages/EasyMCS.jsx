@@ -140,7 +140,6 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "F05H", name: "Subcontractor Agreement Form", applicable: true, panels: true, battery: true, refresh: true },
   { ref: "F09", name: "Purchase Order", panels: true, battery: true, refresh: true },
   { ref: "F11", name: "Customer Complaint Form", applicable: true, panels: true, battery: true, refresh: true },
-  { ref: "F14", name: "Variation of Contract Form", applicable: true, panels: true, battery: true, refresh: true },
   { ref: "F42", name: "Solar PV & Battery Risk Assessment Example", panels: true, battery: true, refresh: true },
   { ref: "F73", name: "Battery Method Statement Example", panels: false, battery: true, refresh: true },
   { ref: "F45", name: "Solar PV Method Statement Example", panels: true, battery: false, refresh: true },
