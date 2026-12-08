@@ -123,7 +123,7 @@ export default async function handler(req, res) {
 
     const { data: products, error: productsError } = await supabase
       .from("products")
-      .select("name,model,manufacturer,datasheet_path,active")
+      .select("name,type,model,manufacturer,datasheet_path,active")
       .eq("active", true)
       .not("datasheet_path", "is", null)
     if (productsError) throw productsError
