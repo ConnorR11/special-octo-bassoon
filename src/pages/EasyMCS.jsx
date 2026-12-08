@@ -557,16 +557,16 @@ export default function EasyMCS({ onSelectDeal }) {
     setSelectedProject(project)
     // Supabase Storage folders are virtual. A small placeholder makes the
     // per-deal Easy MCS folder visible before any documents are uploaded.
-    const folderMarker = String(project.id) + "/Easy MCS/.keep"
+    const folderMarker = String(project.id) + "/mcs_certificate/.keep"
     const { error: folderError } = await supabase.storage
       .from("deal-documents")
-      .upload(folderMarker, new Blob(["Easy MCS documents for this deal."], { type: "text/plain" }), {
+      .upload(folderMarker, new Blob(["MCS certificate documents for this deal."], { type: "text/plain" }), {
         contentType: "text/plain",
         upsert: true,
       })
     if (folderError) {
-      console.warn("Unable to initialise Easy MCS storage folder:", project.id, folderError.message)
-      setError("Unable to create the Easy MCS storage folder for deal " + (project.contract_number || project.id) + ": " + folderError.message)
+      console.warn("Unable to initialise mcs_certificate storage folder:", project.id, folderError.message)
+      setError("Unable to create the mcs_certificate storage folder for deal " + (project.contract_number || project.id) + ": " + folderError.message)
     }
   }
 
