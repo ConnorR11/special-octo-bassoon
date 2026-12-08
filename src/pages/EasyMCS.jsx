@@ -332,7 +332,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         const response = await fetch("/api/easy-mcs/check-contract", {
           method:"POST",
           headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token },
-          body:JSON.stringify({ deal_id:project.id, force:true }),
+          body:JSON.stringify({ deal_id:project.id }),
           signal:controller.signal
         })
         const result = await response.json().catch(()=>({}))
@@ -340,6 +340,15 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         if (active) {
           setContractFileStatus(result.status || "Incomplete")
           setContractCheckError("")
+          // Keep the overview list in sync with the status persisted by the API.
+          const { data: refreshed, error: refreshError } = await supabase
+            .from("deals")
+            .select("easy_mcs_document_status")
+            .eq("id", project.id)
+            .maybeSingle()
+          if (!refreshError && refreshed?.easy_mcs_document_status) {
+            onProjectUpdate?.(project.id, refreshed.easy_mcs_document_status)
+          }
         }
       } catch(error) {
         const message = error?.name === "AbortError" ? "The contract check timed out. Close and reopen the project to try again." : (error?.message || "Unable to check contract file.")
