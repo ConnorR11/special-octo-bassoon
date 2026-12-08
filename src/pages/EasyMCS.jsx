@@ -48,78 +48,125 @@ function TechnologyCell({ deal }) {
   </span>
 }
 
+function getProjectEquipment(project) {
+  const calculation = project?.current_epvs_calculation || project?.updated_epvs_calculation || project?.original_epvs_calculation
+  const data = calculation?.data || {}
+  const hardware = data?.openSolar?.hardware || data?.open_solar?.hardware || data?.hardware || {}
+  const panels = Array.isArray(hardware.panels) ? hardware.panels : []
+  const batteries = Array.isArray(hardware.batteries) ? hardware.batteries : []
+  const inverters = Array.isArray(hardware.inverters) ? hardware.inverters : []
+  const panelCount = (Array.isArray(data.arrays) ? data.arrays : []).reduce((sum, array) => sum + (Number(array?.panelCount ?? array?.panel_count ?? 0) || 0), 0)
+  const hasPanels = panels.length > 0 || panelCount > 0 || Number(data.panelQuantity) > 0
+  const hasBattery = batteries.length > 0 || Number(data.batteryQuantity) > 0 || Number(data.batteryCapacity) > 0
+  return { hasJson: Boolean(calculation?.data && typeof calculation.data === "object"), hasPanels, hasBattery, panels, batteries, inverters }
+}
+
 function ProjectWorkspace({ project, onBack, onOpenDeal }) {
-  const technology = getTechnology(project)
-  const sections = [
-    { title: "Customer & Property", description: "Customer details, installation address and property information", icon: "user-round" },
-    { title: "System Design", description: "Panels, inverter, battery, roof arrays and system performance", icon: "sun" },
-    { title: "Technical Survey", description: "Roof, electrical, access and installation suitability", icon: "clipboard-check" },
-    { title: "DNO Applications", description: "Application type, provider, reference and approval documents", icon: "zap" },
-    { title: "Installation", description: "Installation planning, installer details, photographs and checks", icon: "calendar-check" },
-    { title: "Commissioning", description: "Electrical testing, commissioning results and installer sign-off", icon: "activity" },
-    { title: "MCS Documentation", description: "Handover pack, declarations, certificates and compliance evidence", icon: "folder-open" },
-  ]
-  const techLabel = !technology.hasJson
-    ? "System information unavailable"
-    : [technology.hasPanels && "Solar panels", technology.hasBattery && "Battery"].filter(Boolean).join(" + ") || "Technology not specified"
+  const [activeTab, setActiveTab] = useState("Summary")
+  const equipment = getProjectEquipment(project)
+  const templateName = equipment.hasBattery ? "Solar & Battery" : "Solar PV"
+  const customerEmail = project.email || project.email_address || project.customer_email || ""
+  const customerPhone = project.phone || project.phone_number_1 || project.mobile || ""
+  const startDate = project.installation_start_date || project.installation_date || project.sale_date
+  const [status, setStatus] = useState("In Progress")
+  const tabs = ["Summary", "Proposal", "In-House", "Handover", "Files"]
+  const panelText = equipment.panels.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
+  const batteryText = equipment.batteries.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
+  const inverterText = equipment.inverters.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
 
-  return <section style={{ color: "#263445", padding: "4px 0 28px" }}>
-    <button type="button" onClick={onBack} style={{ ...buttonStyle, marginBottom: 20, background: "transparent" }}>
-      <ChevronLeft size={16}/> Back to Projects
-    </button>
+  const mutedButton = { ...buttonStyle, color: "#059669", borderColor: "#059669", background: "#fff", padding: "8px 12px", fontWeight: 600 }
+  const labelStyle = { color: "#9299a3", fontSize: 13, marginBottom: 7 }
+  const valueStyle = { color: "#4b5563", fontSize: 13, fontWeight: 650, lineHeight: 1.55 }
 
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 22 }}>
+  return <section style={{ color: "#4b5563", padding: "0 0 30px", margin: "-8px -4px 0" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", borderBottom: "1px solid #dedede", padding: "10px 0 26px" }}>
       <div>
-        <div style={{ color: "#667085", fontSize: 12, fontWeight: 650, letterSpacing: .8, marginBottom: 6 }}>EASY MCS PROJECT</div>
-        <h1 style={{ margin: 0, color: "#263c62", fontSize: 27, fontWeight: 750 }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</h1>
-        <div style={{ marginTop: 7, fontSize: 17, fontWeight: 650 }}>{project.customer_name || "Unnamed customer"}</div>
-        <div style={{ marginTop: 4, color: "#667085", fontSize: 13 }}>{[project.address, project.postcode].filter(Boolean).join(", ") || "Address not recorded"}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#747b84", fontSize: 12, marginBottom: 18 }}>
+          <button type="button" onClick={onBack} style={{ border: 0, background: "none", color: "#858b93", padding: 0, textDecoration: "underline", cursor: "pointer" }}>Projects</button>
+          <ChevronRight size={14}/>
+          <span style={{ color: "#3f4650" }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</span>
+        </div>
+        <h1 style={{ margin: 0, color: "#536b9b", fontSize: 23, fontWeight: 750 }}>Project Details</h1>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ borderRadius: 20, padding: "6px 11px", background: "#ecfdf3", color: "#027a48", fontSize: 12, fontWeight: 650 }}>In Progress</span>
-        <button type="button" onClick={onOpenDeal} style={buttonStyle}>Open CRM Deal <ChevronRight size={15}/></button>
+      <div style={{ display: "flex", gap: 12, paddingTop: 18 }}>
+        <button type="button" disabled title="Toolkit integration will be added later" style={{ ...mutedButton, opacity: .7 }}>▣ Open in Toolkit</button>
+        <button type="button" disabled title="Project editing will be added later" style={{ ...mutedButton, background: "#079b64", color: "#fff", opacity: .7 }}>Edit</button>
       </div>
     </div>
 
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, marginBottom: 22 }}>
-      <div style={{ border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
-        <div style={{ color: "#667085", fontSize: 11, fontWeight: 700, letterSpacing: .7 }}>TECHNOLOGY</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 12 }}>
-          {technology.hasPanels && <Sun size={19} color="#d49a32" title="Solar panels"/>}
-          {technology.hasBattery && <BatteryCharging size={19} color="#8262a8" title="Battery"/>}
-          {!technology.hasPanels && !technology.hasBattery && <span style={{ color: "#98a2b3", fontSize: 13 }}>—</span>}
-          <span style={{ fontSize: 13, fontWeight: 600 }}>{techLabel}</span>
+    <nav style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 24 }}>
+      {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
+    </nav>
+
+    {activeTab === "Summary" ? <>
+      <h2 style={{ margin: "26px 0 14px", color: "#4b5563", fontSize: 23, fontWeight: 750 }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</h2>
+      <div style={{ display: "inline-block", background: "#f0f0f2", color: "#858b93", padding: "5px 8px", fontSize: 12, marginBottom: 26 }}>
+        Created with template: <strong style={{ color: "#4b5563" }}>{templateName}</strong>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(205px, 1fr) minmax(300px, 1.8fr) minmax(210px, 1.25fr) minmax(205px, .9fr)", gap: 0, minHeight: 320 }}>
+        <div style={{ padding: "0 22px 20px 0", borderRight: "1px solid #e6e7e9" }}>
+          <div style={labelStyle}>Customer Details</div>
+          <div style={valueStyle}>
+            <div>{project.customer_name || "Customer name not recorded"}</div>
+            {[project.address, project.city, project.county, project.postcode].filter(Boolean).map((line,index)=><div key={index}>{line}</div>)}
+            {customerEmail && <div style={{ marginTop: 22 }}>{customerEmail}</div>}
+            {customerPhone && <div>{customerPhone}</div>}
+          </div>
+          <div style={{ marginTop: 26 }}>
+            <div style={labelStyle}>Type</div>
+            <div style={valueStyle}>{project.job_type || project.property_type || "Domestic"}</div>
+          </div>
+          <div style={{ marginTop: 26 }}>
+            <div style={labelStyle}>Start Date</div>
+            <div style={valueStyle}>{dateLabel(startDate)}</div>
+          </div>
+        </div>
+
+        <div style={{ padding: "0 20px", borderRight: "1px solid #e6e7e9" }}>
+          <div style={labelStyle}>Technology & equipment</div>
+          <div style={{ display: "grid", gap: 18 }}>
+            {equipment.hasPanels && <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#4b5563", fontSize: 13, fontWeight: 700 }}><Sun size={17} color="#d49a32"/> Solar PV</div>}
+            {equipment.hasBattery && <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#4b5563", fontSize: 13, fontWeight: 700 }}><BatteryCharging size={17} color="#8262a8"/> Battery Storage</div>}
+            {!equipment.hasJson && <div style={{ color: "#8b929b", fontSize: 13 }}>+ System information not available</div>}
+            {equipment.hasJson && !equipment.hasPanels && !equipment.hasBattery && <div style={{ color: "#8b929b", fontSize: 13 }}>Technology not specified</div>}
+          </div>
+          {(panelText || batteryText || inverterText) && <div style={{ marginTop: 14, color: "#7b838d", fontSize: 11, lineHeight: 1.6 }}>
+            {panelText && <div>Panels: {panelText}</div>}
+            {batteryText && <div>Battery: {batteryText}</div>}
+            {inverterText && <div>Inverter: {inverterText}</div>}
+          </div>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 27 }}>
+            <button type="button" disabled title="Toolkit integration will be added later" style={{ ...mutedButton, padding: "7px 10px", fontSize: 12 }}>Open in Toolkit</button>
+            <button type="button" disabled title="Equipment editing will be added later" style={{ ...mutedButton, padding: "7px 10px", fontSize: 12 }}>Edit equipment</button>
+          </div>
+          <div style={{ border: "1px solid #536b9b", borderRadius: 6, padding: 11, marginTop: 10, fontSize: 11, lineHeight: 1.5, color: "#59616b" }}>
+            <div style={{ color: "#059669", fontWeight: 700, marginBottom: 5 }}>▣ &nbsp;NEW! Toolkit Auto Solar Design (Beta)</div>
+            Complete your solar designs with roof detection and automatic MCS shading information. This CRM design workspace will be developed in a later step.
+          </div>
+        </div>
+
+        <div style={{ padding: "0 20px" }}>
+          <div style={labelStyle}>Technical supervisor</div>
+          <button type="button" disabled title="Supervisor assignment will be added later" style={{ border: 0, background: "none", color: "#059669", padding: 0, fontSize: 13, fontWeight: 700, cursor: "not-allowed" }}>ⓘ &nbsp;+ Add Technical Supervisor(s)</button>
+        </div>
+
+        <div style={{ padding: "0 0 20px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
+          <select value={status} onChange={event=>setStatus(event.target.value)} style={{ width: "100%", border: "1px solid #d0d5da", borderRadius: 6, padding: "10px 9px", color: "#d58c52", background: "#fff", fontSize: 13 }}>
+            <option>In Progress</option><option>Completed</option><option>On Hold</option>
+          </select>
+          <button type="button" disabled title="Project deletion will not be enabled in this first version" style={{ ...mutedButton, color: "#a34f4f", borderColor: "#a34f4f", justifyContent: "center" }}>Delete Project</button>
+          <button type="button" disabled title="This project is linked to its Homeshield CRM deal" style={{ ...mutedButton, justifyContent: "center" }}>♧ Linked</button>
+          <div style={{ marginTop: 26 }}>
+            <div style={{ color: "#9299a3", fontSize: 11, marginBottom: 9 }}>Solar DNO & Commissioning</div>
+            <button type="button" disabled title="DNO application workflow will be built in a later step" style={{ width: "100%", border: 0, borderRadius: 6, padding: "10px 8px", background: "#9bd8c2", color: "#fff", fontWeight: 700, fontSize: 12 }}>Submit DNO application</button>
+          </div>
         </div>
       </div>
-      <div style={{ border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
-        <div style={{ color: "#667085", fontSize: 11, fontWeight: 700, letterSpacing: .7 }}>DATE SOLD</div>
-        <div style={{ marginTop: 12, fontSize: 17, fontWeight: 650 }}>{dateLabel(project.sale_date)}</div>
-      </div>
-      <div style={{ border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
-        <div style={{ color: "#667085", fontSize: 11, fontWeight: 700, letterSpacing: .7 }}>SALES PERSON</div>
-        <div style={{ marginTop: 12, fontSize: 15, fontWeight: 650 }}>{project.salesperson_name || project.salesperson || "Not recorded"}</div>
-      </div>
-    </div>
-
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "26px 0 12px" }}>
-      <div>
-        <h2 style={{ margin: 0, fontSize: 18, color: "#263c62" }}>Project sections</h2>
-        <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 12 }}>The job workspace is being built section by section.</p>
-      </div>
-      <span style={{ fontSize: 11, color: "#667085" }}>7 sections</span>
-    </div>
-
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
-      {sections.map((section, index) => <div key={section.title} style={{ display: "flex", gap: 13, alignItems: "flex-start", border: "1px solid #e4e7ec", borderRadius: 10, background: "#fff", padding: 16 }}>
-        <div style={{ width: 36, height: 36, flex: "0 0 36px", borderRadius: 9, background: "#f2f4f7", display: "grid", placeItems: "center", color: "#475467", fontSize: 13, fontWeight: 700 }}>{index + 1}</div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: "#344054" }}>{section.title}</div>
-          <div style={{ marginTop: 5, color: "#667085", fontSize: 12, lineHeight: 1.5 }}>{section.description}</div>
-          <div style={{ marginTop: 11, fontSize: 11, color: "#98a2b3", fontWeight: 600 }}>Not configured yet</div>
-        </div>
-        <ChevronRight size={17} color="#98a2b3"/>
-      </div>)}
-    </div>
+    </> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+      <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
+      <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
+    </div>}
   </section>
 }
 
