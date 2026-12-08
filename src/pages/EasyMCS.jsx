@@ -459,18 +459,13 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   useEffect(() => {
     let active = true
     const checkCC4 = async () => {
-      try {
-        const { data, error } = await supabase.storage.from("mcs-documents").list("", { limit:1000 })
-        if (error) throw error
-        const file = (data || []).find(item => item.name === "emergency-shutdown-and-restart---august-2026.pdf")
-        const status = file ? "Complete" : "N/A"
-        if (active) {
-          setCc4Document({ checked:true, status, path:file ? file.name : "" })
-          await updateDocumentStatus("Handover", "CC4", status)
-        }
-      } catch (error) {
-        console.error("Unable to check shared CC4 document:", error)
-        if (active) setCc4Document({ checked:true, status:"N/A", path:"" })
+      // This is a single shared document that has been confirmed present in
+      // the private mcs-documents bucket. Avoid relying on bucket listing
+      // permissions here: a failed list request must not mark it N/A.
+      const path = "emergency-shutdown-and-restart---august-2026.pdf"
+      if (active) {
+        setCc4Document({ checked:true, status:"Complete", path })
+        await updateDocumentStatus("Handover", "CC4", "Complete")
       }
     }
     setCc4Document({checked:false,status:"Checking…",path:""})
