@@ -5,12 +5,48 @@ import { supabase } from "../lib/supabase"
 const PAGE_SIZE = 10
 const isSolar = deal => /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
 const isCancelled = deal => /customer\s+cancelled|decline|cancelled/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || ""))
+const getTechnology = deal => {
+  // Match the deal's current EPVS JSON, using the original snapshot only
+  // where a current calculation has not yet been created.
+  const calculation = deal?.current_epvs_calculation || deal?.original_epvs_calculation
+  const data = calculation?.data
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { hasJson: false, hasPanels: false, hasBattery: false }
+  }
+
+  const hardware = data?.openSolar?.hardware || data?.hardware || {}
+  const panelCount = (Array.isArray(data?.arrays) ? data.arrays : [])
+    .reduce((total, array) => total + (Number(array?.panelCount) || 0), 0)
+  const hasPanels = (Array.isArray(hardware.panels) && hardware.panels.length > 0)
+    || Number(data.panelQuantity) > 0
+    || panelCount > 0
+  const hasBattery = (Array.isArray(hardware.batteries) && hardware.batteries.length > 0)
+    || Number(data.batteryQuantity) > 0
+    || Number(data.batteryCapacity) > 0
+
+  return { hasJson: true, hasPanels, hasBattery }
+}
+
 const dateLabel = value => {
   if (!value) return "—"
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })
 }
 const buttonStyle = { border: "1px solid #cbd5e1", background: "#fff", color: "#334155", borderRadius: 7, padding: "9px 13px", display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13, fontWeight: 600 }
+
+function TechnologyCell({ deal }) {
+  const technology = getTechnology(deal)
+  if (!technology.hasJson) {
+    return <span title="No system information available" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#98a2b3", fontSize: 11, whiteSpace: "nowrap" }}>
+      <Plus size={15}/> No info
+    </span>
+  }
+  return <span style={{ display: "flex", alignItems: "center", gap: 9 }}>
+    {technology.hasPanels && <Sun size={17} color="#d49a32" title="Solar panels" aria-label="Solar panels"/>}
+    {technology.hasBattery && <BatteryCharging size={17} color="#8262a8" title="Battery" aria-label="Battery"/>}
+    {!technology.hasPanels && !technology.hasBattery && <span style={{ color: "#98a2b3", fontSize: 11 }}>Not specified</span>}
+  </span>
+}
 
 export default function EasyMCS({ onSelectDeal }) {
   const [projects, setProjects] = useState([])
@@ -92,7 +128,7 @@ export default function EasyMCS({ onSelectDeal }) {
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
         <span>In Progress</span>
         <span>{dateLabel(project.created_at || project.sale_date)}</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 9, color: "#d49a32" }}><Sun size={17}/><BatteryCharging size={17} color="#8262a8"/></span>
+        <TechnologyCell deal={project}/>
       </button>)}
     </div>
 
