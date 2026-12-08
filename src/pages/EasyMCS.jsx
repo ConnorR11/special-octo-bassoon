@@ -147,7 +147,6 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "CC2", name: "Structural Survey Report/Calculations", panels: true, battery: true, refresh: false },
   { ref: "CC18", name: "Project Photographs", panels: true, battery: true, refresh: false },
   { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
-  { ref: "CCMC", name: "Miscellaneous Contract Documents", panels: true, battery: true, refresh: false },
 ]
 
 function InHouseTab({ statuses, onStatusChange }) {
