@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus } from "lucide-react"
+import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload } from "lucide-react"
 import { supabase } from "../lib/supabase"
 
 const PAGE_SIZE = 10
@@ -59,6 +59,67 @@ function getProjectEquipment(project) {
   const hasPanels = panels.length > 0 || panelCount > 0 || Number(data.panelQuantity) > 0
   const hasBattery = batteries.length > 0 || Number(data.batteryQuantity) > 0 || Number(data.batteryCapacity) > 0
   return { hasJson: Boolean(calculation?.data && typeof calculation.data === "object"), hasPanels, hasBattery, panels, batteries, inverters }
+}
+
+const PROPOSAL_DOCUMENTS = [
+  { ref: "F07AI", name: "Covering Letter", panels: true, battery: true, refresh: true },
+  { ref: "F13IH", name: "Contract of Sale (inc. Cancellation Form)", panels: true, battery: true, refresh: true },
+  { ref: "F72", name: "Solar PV & Battery Quotation", panels: false, battery: true, refresh: true },
+  { ref: "F12IH", name: "Ensuring Safety at Home During Installation Work", panels: true, battery: true, refresh: true },
+  { ref: "F71", name: "Solar PV & Battery Performance Estimate", panels: false, battery: true, refresh: true },
+  { ref: "CC1", name: "Consumer Code Leaflet", panels: true, battery: true, refresh: false },
+  { ref: "CC6", name: "Manufacturers Data Sheets", panels: true, battery: true, refresh: false },
+  { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
+]
+
+function ProposalTab() {
+  const [statuses, setStatuses] = useState({})
+  const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
+  const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
+  const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
+  const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
+  const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  return <div style={{ padding: "16px 0 24px" }}>
+    <h2 style={{ margin: "0 0 16px", color: "#4b5563", fontSize: 22, fontWeight: 700 }}>Proposal</h2>
+    <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
+      <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
+        <thead><tr>
+          <th style={{ ...headerStyle, width: "9%" }}>REF</th>
+          <th style={{ ...headerStyle, width: "67%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
+          <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
+        </tr></thead>
+        <tbody>
+          {PROPOSAL_DOCUMENTS.map((doc,index) => <React.Fragment key={doc.ref}>
+            {index === 2 && <tr><td colSpan={4} style={{ ...cellStyle, height: 52, paddingLeft: 78 }}>
+              <button type="button" disabled title="Document generation will be connected in a later step" style={{ border: 0, borderRadius: 7, padding: "9px 14px", background: "#079b64", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "not-allowed", opacity: .75 }}><RefreshCw size={13} style={{ verticalAlign: "middle", marginRight: 6 }}/>Generate</button>
+            </td></tr>}
+            <tr>
+              <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
+              <td style={cellStyle}>
+                <span style={{ textDecoration: "underline" }}>{doc.name}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
+                  {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
+                  {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
+                </span>
+              </td>
+              <td style={cellStyle}>
+                <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>setStatuses(current=>({...current,[doc.ref]:event.target.value}))} style={statusStyle}>
+                  {statusOptions.map(option=><option key={option}>{option}</option>)}
+                </select>
+              </td>
+              <td style={cellStyle}>
+                <div style={{ display: "flex", gap: 5 }}>
+                  <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                  {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
+                </div>
+              </td>
+            </tr>
+          </React.Fragment>)}
+        </tbody>
+      </table>
+    </div>
+  </div>
 }
 
 function ProjectWorkspace({ project, onBack, onOpenDeal }) {
@@ -135,10 +196,10 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
       {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
     </nav>
 
-    <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
-    </div>
+    </div>}
   </section>
 }
 
