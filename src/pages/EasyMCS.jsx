@@ -320,12 +320,11 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   useEffect(() => {
     let active = true
     const checkContract = async () => {
-      if (savedAutomatic.F13IH?.status && savedAutomatic.F13IH?.signature === String(project.appointment_row_id || "").trim()) return
       try {
         const { data: sessionData } = await supabase.auth.getSession()
         const token = sessionData?.session?.access_token
         if (!token) return
-        const response = await fetch("/api/easy-mcs/check-contract", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token }, body:JSON.stringify({ deal_id:project.id }) })
+        const response = await fetch("/api/easy-mcs/check-contract", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token }, body:JSON.stringify({ deal_id:project.id, force:true }) })
         const result = await response.json().catch(()=>({}))
         if (!response.ok) throw new Error(result.error || "Unable to check contract file.")
         if (active) setContractFileStatus(result.status || "Incomplete")
@@ -338,7 +337,6 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     let active = true
     const checkDatasheets = async () => {
       const signature = JSON.stringify(project.current_epvs_calculation || null)
-      if (savedAutomatic.CC6?.status && savedAutomatic.CC6?.signature === signature && savedAutomatic.CC6?.result) return
       try {
         const { data: sessionData } = await supabase.auth.getSession()
         const token = sessionData?.session?.access_token
