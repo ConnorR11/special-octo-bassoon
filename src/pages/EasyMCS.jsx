@@ -481,16 +481,18 @@ export default function EasyMCS({ onSelectDeal }) {
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const visibleProjectIds = visible.map(project => project.id).join(",")
   useEffect(() => {
     let active = true
     const checkVisibleContracts = async () => {
-      if (!visible.length || !supabase) return
+      if (!visibleProjectIds || !supabase) return
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
         if (sessionError) throw sessionError
         const token = sessionData?.session?.access_token
         if (!token) return
-        const results = await Promise.all(visible.map(async project => {
+        const visibleProjects = projects.filter(project => visibleProjectIds.split(",").includes(String(project.id)))
+        const results = await Promise.all(visibleProjects.map(async project => {
           try {
             const response = await fetch("/api/easy-mcs/check-contract", {
               method: "POST",
@@ -511,7 +513,7 @@ export default function EasyMCS({ onSelectDeal }) {
     }
     checkVisibleContracts()
     return () => { active = false }
-  }, [visible, loading, refreshing])
+  }, [visibleProjectIds, projects, loading, refreshing])
 
   useEffect(() => { if (page > pageCount - 1) setPage(Math.max(0, pageCount - 1)) }, [page, pageCount])
 
