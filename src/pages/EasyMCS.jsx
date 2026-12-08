@@ -73,7 +73,7 @@ const PROPOSAL_DOCUMENTS = [
 ]
 
 function ProposalTab({ statuses, onStatusChange, contractStatus = null }) {
-  const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
+  const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
@@ -135,7 +135,7 @@ const IN_HOUSE_DOCUMENTS = [
 ]
 
 function InHouseTab({ statuses, onStatusChange }) {
-  const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
+  const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
@@ -217,10 +217,16 @@ const DEFAULT_DOCUMENT_STATUSES = {
   "In-House": Object.fromEntries(IN_HOUSE_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
   Handover: Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])),
 }
+const normalizeDocumentStatuses = section => Object.fromEntries(
+  Object.entries(section || {}).map(([ref, status]) => [ref,
+    status === "Generated" || status === "Uploaded" ? "In Progress" :
+    status === "Not Required" ? "N/A" : status
+  ])
+)
 const buildDocumentStatuses = saved => ({
-  Proposal: { ...DEFAULT_DOCUMENT_STATUSES.Proposal, ...(saved?.Proposal || {}) },
-  "In-House": { ...DEFAULT_DOCUMENT_STATUSES["In-House"], ...(saved?.["In-House"] || {}) },
-  Handover: { ...DEFAULT_DOCUMENT_STATUSES.Handover, ...(saved?.Handover || {}) },
+  Proposal: { ...DEFAULT_DOCUMENT_STATUSES.Proposal, ...normalizeDocumentStatuses(saved?.Proposal) },
+  "In-House": { ...DEFAULT_DOCUMENT_STATUSES["In-House"], ...normalizeDocumentStatuses(saved?.["In-House"]) },
+  Handover: { ...DEFAULT_DOCUMENT_STATUSES.Handover, ...normalizeDocumentStatuses(saved?.Handover) },
 })
 const getOverallCompletion = (project, contractStatus = null) => {
   const saved = buildDocumentStatuses(project?.easy_mcs_document_status)
@@ -231,7 +237,7 @@ const getOverallCompletion = (project, contractStatus = null) => {
   return { complete: required.filter(Boolean).length, total: required.length }
 }
 function HandoverTab({ statuses, onStatusChange }) {
-  const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
+  const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const [expanded, setExpanded] = useState({})
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
