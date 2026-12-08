@@ -72,12 +72,14 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, datasheetCheck = null }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  const [expandedDatasheets, setExpandedDatasheets] = useState(false)
+  const autoStatusStyle = status => ({ display:"inline-flex", alignItems:"center", gap:6, minWidth:130, padding:"8px 10px", border:"1px solid #d0d5dd", borderRadius:5, background:"#f9fafb", color:status === "Complete" ? "#067647" : status === "In Progress" ? "#9a6700" : status === "Incomplete" ? "#b42318" : "#667085", fontSize:11, fontWeight:650 })
   return <div style={{ padding: "16px 0 24px" }}>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
@@ -99,7 +101,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null }) {
                 </span>
               </td>
               <td style={cellStyle}>
-                {doc.ref === "F13IH" ? <span title="Automatically checked against the contract PDF in Supabase Storage" style={{ display:"inline-flex", alignItems:"center", gap:6, minWidth:130, padding:"8px 10px", border:"1px solid #d0d5dd", borderRadius:5, background:"#f9fafb", color:contractStatus === "Complete" ? "#067647" : contractStatus === "Incomplete" ? "#b42318" : "#667085", fontSize:11, fontWeight:650 }}><span style={{width:7,height:7,borderRadius:"50%",background:contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractStatus || "Checking…"}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
+                {doc.ref === "F13IH" ? <span title="Automatically checked against the contract PDF in Supabase Storage" style={autoStatusStyle(contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
@@ -108,6 +110,23 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null }) {
                 </div>
               </td>
             </tr>
+            {doc.ref === "CC6" && <tr>
+              <td colSpan={4} style={{ padding:"0 12px 10px 12px", borderBottom:"1px solid #d0d5dd" }}>
+                <button type="button" onClick={()=>setExpandedDatasheets(value=>!value)} aria-expanded={expandedDatasheets} style={{ display:"inline-flex", alignItems:"center", gap:7, border:0, background:"transparent", color:"#475467", fontSize:11, fontWeight:600, padding:"3px 0", cursor:"pointer" }}>
+                  <span style={{ display:"inline-flex", transform:expandedDatasheets?"rotate(90deg)":"rotate(0deg)", transition:"transform .15s" }}><ChevronRight size={14}/></span>
+                  {expandedDatasheets ? "Hide datasheet breakdown" : "Show datasheet breakdown"}
+                  {datasheetCheck?.components?.length > 0 && <span style={{ color:"#667085", fontWeight:500 }}>({datasheetCheck.found?.length || 0}/{datasheetCheck.components.length} found)</span>}
+                </button>
+                {expandedDatasheets && <div style={{ marginTop:8, padding:"10px 12px", border:"1px solid #eaecf0", borderRadius:7, background:"#fcfcfd" }}>
+                  {!datasheetCheck || datasheetCheck.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking product datasheets…</span> : datasheetCheck.error ? <span style={{fontSize:11,color:"#b42318"}}>{datasheetCheck.error}</span> : datasheetCheck.components?.length ? <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
+                    {datasheetCheck.components.map(item=><div key={item.type} style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10,padding:"8px 10px",background:"#fff",border:"1px solid #eaecf0",borderRadius:6}}>
+                      <div style={{minWidth:0}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div><div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.equipment}</div>{item.product && <div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>Matched: {item.product}</div>}</div>
+                      <span style={{flexShrink:0,fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318"}}>{item.found?"Datasheet found":"Missing"}</span>
+                    </div>)}
+                  </div> : <span style={{fontSize:11,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</span>}
+                </div>}
+              </td>
+            </tr>}
           </React.Fragment>)}
         </tbody>
       </table>
@@ -295,6 +314,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.easy_mcs_document_status))
   const [statusSaveError, setStatusSaveError] = useState("")
   const [contractFileStatus, setContractFileStatus] = useState(null)
+  const [datasheetCheck, setDatasheetCheck] = useState({ loading:true, status:null, components:[], found:[] })
   useEffect(() => {
     let active = true
     const checkContract = async () => {
@@ -320,6 +340,31 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     checkContract()
     return () => { active = false }
   }, [project.id])
+  useEffect(() => {
+    let active = true
+    const checkDatasheets = async () => {
+      setDatasheetCheck({ loading:true, status:null, components:[], found:[] })
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError) throw sessionError
+        const token = sessionData?.session?.access_token
+        if (!token) throw new Error("Please sign in again.")
+        const response = await fetch("/api/easy-mcs/check-product-datasheets", {
+          method:"POST",
+          headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token },
+          body:JSON.stringify({ deal_id:project.id })
+        })
+        const result = await response.json().catch(()=>({}))
+        if (!response.ok) throw new Error(result.error || "Unable to check product datasheets.")
+        if (active) setDatasheetCheck({ ...result, loading:false, error:null })
+      } catch(error) {
+        console.error("Easy MCS datasheet check failed:", error)
+        if (active) setDatasheetCheck({ loading:false, status:"Check Failed", components:[], found:[], error:error.message || "Unable to check product datasheets." })
+      }
+    }
+    checkDatasheets()
+    return () => { active = false }
+  }, [project.id])
   const updateDocumentStatus = async (section, ref, status) => {
     const previous = documentStatuses
     const nextStatuses = { ...previous, [section]: { ...previous[section], [ref]: status } }
@@ -339,6 +384,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const statuses = documentStatuses[section] || {}
     const complete = docs.filter(doc => {
       if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
+      if (section === "Proposal" && doc.ref === "CC6") return datasheetCheck.status === "Complete"
       return statuses[doc.ref] === "Complete"
     }).length
     return { complete, total: docs.length }
@@ -431,7 +477,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     </nav>
 
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} datasheetCheck={datasheetCheck}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
