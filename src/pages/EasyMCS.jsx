@@ -317,6 +317,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
   const [contractCheckError, setContractCheckError] = useState("")
+  const [contractCheckFinished, setContractCheckFinished] = useState(false)
   const [datasheetCheck, setDatasheetCheck] = useState(() => savedAutomatic.CC6?.result ? { ...savedAutomatic.CC6.result, loading:false } : { loading:true, status:project.easy_mcs_document_status?.Proposal?.CC6 || null, components:[], found:[] })
   useEffect(() => {
     let active = true
@@ -356,12 +357,14 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         if (active) setContractCheckError(message)
       } finally {
         clearTimeout(timeout)
+        if (active) setContractCheckFinished(true)
       }
     }
     checkContract()
     return () => { active = false; clearTimeout(timeout); controller.abort() }
   }, [project.id])
   useEffect(() => {
+    if (!contractCheckFinished) return
     let active = true
     const checkDatasheets = async () => {
       const signature = JSON.stringify(project.current_epvs_calculation || null)
@@ -377,7 +380,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     }
     checkDatasheets()
     return () => { active = false }
-  }, [project.id])
+  }, [project.id, contractCheckFinished])
   const updateDocumentStatus = async (section, ref, status) => {
     const previous = documentStatuses
     const nextStatuses = { ...previous, [section]: { ...previous[section], [ref]: status } }
