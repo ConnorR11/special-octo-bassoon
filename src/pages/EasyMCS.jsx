@@ -711,16 +711,21 @@ export default function EasyMCS({ onSelectDeal }) {
     setSelectedProject(project)
     // Supabase Storage folders are virtual. A small placeholder makes the
     // per-deal Easy MCS folder visible before any documents are uploaded.
-    const folderMarker = String(project.id) + "/F12IH-Ensuring-Safety/.keep"
-    const { error: folderError } = await supabase.storage
-      .from("deal-documents")
-      .upload(folderMarker, new Blob(["MCS certificate documents for this deal."], { type: "text/plain" }), {
-        contentType: "text/plain",
-        upsert: true,
-      })
+    const folderMarkers = [
+      { path: String(project.id) + "/F12IH-Ensuring-Safety/.keep", content: "F12IH safety letter documents for this deal." },
+      { path: String(project.id) + "/epvs_calculations/.keep", content: "EPVS calculation documents for this deal." },
+    ]
+    const folderResults = await Promise.all(folderMarkers.map(marker =>
+      supabase.storage.from("deal-documents").upload(
+        marker.path,
+        new Blob([marker.content], { type: "text/plain" }),
+        { contentType: "text/plain", upsert: true }
+      )
+    ))
+    const folderError = folderResults.find(result => result.error)?.error
     if (folderError) {
-      console.warn("Unable to initialise F12IH-Ensuring-Safety folder:", project.id, folderError.message)
-      setError("Unable to create the F12IH-Ensuring-Safety folder for deal " + (project.contract_number || project.id) + ": " + folderError.message)
+      console.warn("Unable to initialise Easy MCS document folders:", project.id, folderError.message)
+      setError("Unable to create an Easy MCS document folder for deal " + (project.contract_number || project.id) + ": " + folderError.message)
     }
   }
 
