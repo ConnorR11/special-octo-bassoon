@@ -256,11 +256,16 @@ export default function DNOApplications({ onSelectDeal }) {
   },[missingRows,missingSearch,includeCompletedDeals,includeInstallationStartDeals])
 
   const filteredApprovedMissing = useMemo(()=>{
-    const term=completeSearch.trim().toLowerCase()
+    const term=missingSearch.trim().toLowerCase()
     return approvedMissingRows.filter(row=>{
       const d=row.deals || {}
       return !term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,...missingApplicationFields(row)].some(v=>clean(v).toLowerCase().includes(term))
     }).sort((a,b)=>{
+      // Show applications needing the fewest corrections first. Keep the
+      // existing newest-sale-first order when two applications need the same
+      // number of fields.
+      const missingDifference = missingApplicationFields(a).length - missingApplicationFields(b).length
+      if (missingDifference !== 0) return missingDifference
       const dateA=a.deals?.sale_date
       const dateB=b.deals?.sale_date
       if(!dateA && !dateB) return 0
@@ -268,7 +273,7 @@ export default function DNOApplications({ onSelectDeal }) {
       if(!dateB) return -1
       return new Date(dateB).getTime()-new Date(dateA).getTime()
     })
-  },[approvedMissingRows,completeSearch])
+  },[approvedMissingRows,missingSearch])
 
   const currentRows = tab==="open" ? filteredOpen : tab==="complete" ? filteredComplete : tab==="approvedMissing" ? filteredApprovedMissing : filteredMissing
   const currentPage = tab==="open" ? openPage : tab==="complete" ? completePage : missingPage
