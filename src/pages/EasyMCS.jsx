@@ -209,6 +209,26 @@ const HANDOVER_DOCUMENTS = [
   { ref: "CCMH", name: "Miscellaneous Handover Documents", panels: true, battery: true },
 ]
 
+const REQUIRED_DOCUMENTS = {
+  Proposal: PROPOSAL_DOCUMENTS,
+  "In-House": IN_HOUSE_DOCUMENTS.filter(doc => !doc.applicable),
+  Handover: HANDOVER_DOCUMENTS.filter(doc => !doc.applicable),
+}
+const DEFAULT_DOCUMENT_STATUSES = {
+  Proposal: Object.fromEntries(PROPOSAL_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
+  "In-House": Object.fromEntries(IN_HOUSE_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
+  Handover: Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])),
+}
+const buildDocumentStatuses = saved => ({
+  Proposal: { ...DEFAULT_DOCUMENT_STATUSES.Proposal, ...(saved?.Proposal || {}) },
+  "In-House": { ...DEFAULT_DOCUMENT_STATUSES["In-House"], ...(saved?.["In-House"] || {}) },
+  Handover: { ...DEFAULT_DOCUMENT_STATUSES.Handover, ...(saved?.Handover || {}) },
+})
+const getOverallCompletion = project => {
+  const saved = buildDocumentStatuses(project?.easy_mcs_document_status)
+  const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => saved[section]?.[doc.ref] === "Complete"))
+  return { complete: required.filter(Boolean).length, total: required.length }
+}
 function HandoverTab({ statuses, onStatusChange }) {
   const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
   const [expanded, setExpanded] = useState({})
