@@ -72,8 +72,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab() {
-  const [statuses, setStatuses] = useState({})
+function ProposalTab({ statuses, onStatusChange }) {
   const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -100,7 +99,7 @@ function ProposalTab() {
                 </span>
               </td>
               <td style={cellStyle}>
-                <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>setStatuses(current=>({...current,[doc.ref]:event.target.value}))} style={statusStyle}>
+                <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
                 </select>
               </td>
@@ -137,8 +136,7 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "CCMC", name: "Miscellaneous Contract Documents", panels: true, battery: true, refresh: false },
 ]
 
-function InHouseTab() {
-  const [statuses, setStatuses] = useState({})
+function InHouseTab({ statuses, onStatusChange }) {
   const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -211,8 +209,7 @@ const HANDOVER_DOCUMENTS = [
   { ref: "CCMH", name: "Miscellaneous Handover Documents", panels: true, battery: true },
 ]
 
-function HandoverTab() {
-  const [statuses, setStatuses] = useState(() => Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])))
+function HandoverTab({ statuses, onStatusChange }) {
   const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
   const [expanded, setExpanded] = useState({})
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
@@ -268,6 +265,21 @@ function HandoverTab() {
 
 function ProjectWorkspace({ project, onBack, onOpenDeal }) {
   const [activeTab, setActiveTab] = useState("Proposal")
+  const [documentStatuses, setDocumentStatuses] = useState(() => ({
+    Proposal: Object.fromEntries(PROPOSAL_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
+    "In-House": Object.fromEntries(IN_HOUSE_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
+    Handover: Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])),
+    Files: {},
+  }))
+  const updateDocumentStatus = (section, ref, status) => setDocumentStatuses(current => ({
+    ...current,
+    [section]: { ...current[section], [ref]: status },
+  }))
+  const getProgress = section => {
+    const docs = section === "Proposal" ? PROPOSAL_DOCUMENTS : section === "In-House" ? IN_HOUSE_DOCUMENTS : section === "Handover" ? HANDOVER_DOCUMENTS : []
+    const statuses = documentStatuses[section] || {}
+    return { complete: docs.filter(doc => statuses[doc.ref] === "Complete").length, total: docs.length }
+  }
   const equipment = getProjectEquipment(project)
   const customerEmail = project.email || project.email_address || project.customer_email || ""
   const customerPhone = project.phone || project.phone_number_1 || project.mobile || ""
@@ -337,10 +349,24 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
     </div>
 
     <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 20 }}>
-      {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>{tab}</button>)}
+      {tabs.map(tab => {
+        const progress = getProgress(tab)
+        const isComplete = progress.total > 0 && progress.complete === progress.total
+        const hasProgress = progress.complete > 0
+        const pillStyle = {
+          display: "inline-flex", alignItems: "center", justifyContent: "center",
+          minWidth: 38, padding: "3px 7px", borderRadius: 999, marginLeft: 8,
+          fontSize: 10, lineHeight: 1.3, fontWeight: 750,
+          color: isComplete ? "#067647" : hasProgress ? "#9a6700" : "#667085",
+          background: isComplete ? "#dcfae6" : hasProgress ? "#fef0c7" : "#eef0f3",
+        }
+        return <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>
+          {tab}<span style={pillStyle}>{progress.complete}/{progress.total}</span>
+        </button>
+      })}
     </nav>
 
-    {activeTab === "Proposal" ? <ProposalTab/> : activeTab === "In-House" ? <InHouseTab/> : activeTab === "Handover" ? <HandoverTab/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
