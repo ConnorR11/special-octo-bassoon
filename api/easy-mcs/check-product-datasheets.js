@@ -5,7 +5,7 @@ const json = (res, status, body) => {
   res.setHeader("Cache-Control", "no-store")
   return res.status(status).json(body)
 }
-const clean = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ")
+const clean = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ")
 const asArray = value => Array.isArray(value) ? value.filter(item => item && typeof item === "object") : []
 
 function getHardwareData(deal) {
@@ -129,17 +129,30 @@ export default async function handler(req, res) {
     if (productsError) throw productsError
 
     const results = await Promise.all(required.map(async component => {
-      const product = (products || []).find(item => matchesProduct(item, component.names) && String(item?.datasheet_path || "").trim())
-      if (!product) return { type: component.key, found: false }
+      const productTypes = component.key === "panels" ? ["panel", "panels"] : [component.key]
+      const product = (products || []).find(item =>
+        productTypes.includes(clean(item?.type)) &&
+        matchesProduct(item, component.names) &&
+        String(item?.datasheet_path || "").trim()
+      )
+      const equipmentName = component.names[0] || "Model not identified in JSON"
+      if (!product) return { type: component.key, equipment: equipmentName, product: null, datasheetPath: null, found: false }
       const path = String(product.datasheet_path).trim()
       const { data: signed, error: signedError } = await supabase.storage.from("product-datasheets").createSignedUrl(path, 60)
-      return { type: component.key, found: !signedError && Boolean(signed?.signedUrl) }
+      const found = !signedError && Boolean(signed?.signedUrl)
+      return {
+        type: component.key,
+        equipment: equipmentName,
+        product: product.name,
+        datasheetPath: path,
+        found,
+      }
     }))
 
     const found = results.filter(item => item.found).map(item => item.type)
     const missing = results.filter(item => !item.found).map(item => item.type)
     const status = found.length === 0 ? "Incomplete" : found.length === required.length ? "Complete" : "In Progress"
-    return json(res, 200, { status, required: required.map(item => item.key), found, missing })
+    return json(res, 200, { status, required: required.map(item => item.key), found, missing, components: results })
   } catch (error) {
     console.error("Easy MCS product datasheet check failed:", error)
     return json(res, 500, { error: "Unable to check product datasheets." })
