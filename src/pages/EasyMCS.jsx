@@ -72,7 +72,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null }) {
   const statusOptions = ["Incomplete", "Generated", "Uploaded", "Complete", "Not Required"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -99,9 +99,7 @@ function ProposalTab({ statuses, onStatusChange }) {
                 </span>
               </td>
               <td style={cellStyle}>
-                <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>
-                  {statusOptions.map(option=><option key={option}>{option}</option>)}
-                </select>
+                {doc.ref === "F13IH" ? <span title="Automatically checked against the contract PDF in Supabase Storage" style={{ display:"inline-flex", alignItems:"center", gap:6, minWidth:130, padding:"8px 10px", border:"1px solid #d0d5dd", borderRadius:5, background:"#f9fafb", color:contractStatus === "Complete" ? "#067647" : contractStatus === "Incomplete" ? "#b42318" : "#667085", fontSize:11, fontWeight:650 }}><span style={{width:7,height:7,borderRadius:"50%",background:contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractStatus || "Checking…"}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
@@ -287,6 +285,32 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [activeTab, setActiveTab] = useState("Proposal")
   const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.easy_mcs_document_status))
   const [statusSaveError, setStatusSaveError] = useState("")
+  const [contractFileStatus, setContractFileStatus] = useState(null)
+  useEffect(() => {
+    let active = true
+    const checkContract = async () => {
+      setContractFileStatus(null)
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError) throw sessionError
+        const token = sessionData?.session?.access_token
+        if (!token) throw new Error("Please sign in again.")
+        const response = await fetch("/api/easy-mcs/check-contract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({ deal_id: project.id })
+        })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(result.error || "Unable to check contract file.")
+        if (active) setContractFileStatus(result.exists ? "Complete" : "Incomplete")
+      } catch (error) {
+        console.error("Easy MCS contract check failed:", error)
+        if (active) setContractFileStatus("Check Failed")
+      }
+    }
+    checkContract()
+    return () => { active = false }
+  }, [project.id])
   const updateDocumentStatus = async (section, ref, status) => {
     const previous = documentStatuses
     const nextStatuses = { ...previous, [section]: { ...previous[section], [ref]: status } }
@@ -394,7 +418,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     </nav>
 
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
