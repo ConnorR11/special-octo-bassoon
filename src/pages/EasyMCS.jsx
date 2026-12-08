@@ -88,10 +88,6 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
         </div>
         <h1 style={{ margin: 0, color: "#536b9b", fontSize: 23, fontWeight: 750 }}>Project Details</h1>
       </div>
-      <div style={{ display: "flex", gap: 12, paddingTop: 18 }}>
-        <button type="button" disabled title="Toolkit integration will be added later" style={{ ...mutedButton, opacity: .7 }}>▣ Open in Toolkit</button>
-        <button type="button" disabled title="Project editing will be added later" style={{ ...mutedButton, background: "#079b64", color: "#fff", opacity: .7 }}>Edit</button>
-      </div>
     </div>
 
     <nav style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 24 }}>
@@ -136,10 +132,6 @@ function ProjectWorkspace({ project, onBack, onOpenDeal }) {
             {batteryText && <div>Battery: {batteryText}</div>}
             {inverterText && <div>Inverter: {inverterText}</div>}
           </div>}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 27 }}>
-            <button type="button" disabled title="Toolkit integration will be added later" style={{ ...mutedButton, padding: "7px 10px", fontSize: 12 }}>Open in Toolkit</button>
-            <button type="button" disabled title="Equipment editing will be added later" style={{ ...mutedButton, padding: "7px 10px", fontSize: 12 }}>Edit equipment</button>
-          </div>
           <div style={{ border: "1px solid #536b9b", borderRadius: 6, padding: 11, marginTop: 10, fontSize: 11, lineHeight: 1.5, color: "#59616b" }}>
             <div style={{ color: "#059669", fontWeight: 700, marginBottom: 5 }}>▣ &nbsp;NEW! Toolkit Auto Solar Design (Beta)</div>
             Complete your solar designs with roof detection and automatic MCS shading information. This CRM design workspace will be developed in a later step.
