@@ -163,7 +163,7 @@ function InHouseTab({ statuses, onStatusChange }) {
               </span>
             </td>
             <td style={cellStyle}>
-              <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>setStatuses(current=>({...current,[doc.ref]:event.target.value}))} style={statusStyle}>
+              <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>
                 {statusOptions.map(option=><option key={option}>{option}</option>)}
               </select>
             </td>
@@ -243,7 +243,7 @@ function HandoverTab({ statuses, onStatusChange }) {
                 </span>
               </td>
               <td style={cellStyle}>
-                <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>setStatuses(current=>({...current,[doc.ref]:event.target.value}))} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
                 </select>
               </td>
