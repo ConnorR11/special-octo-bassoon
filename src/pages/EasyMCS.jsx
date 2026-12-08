@@ -414,7 +414,6 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       if (error) throw error
       if (!data?.signedUrl) throw new Error("Unable to create a secure link for the contract.")
       setDocumentPreviewTitle("Contract of Sale")
-      setDocumentPreviewTitle("F12IH – Ensuring Safety at Home During Installation Work")
       setSafetyLetterUrl(data.signedUrl)
     } catch (error) {
       setStatusSaveError("Unable to open the contract: " + (error?.message || "Please try again."))
@@ -430,6 +429,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       const { data, error } = await supabase.storage.from("F12IH-Ensuring-Safety").createSignedUrl(path, 300)
       if (error) throw error
       if (!data?.signedUrl) throw new Error("The safety letter has not been generated yet.")
+      setDocumentPreviewTitle("F12IH – Ensuring Safety at Home During Installation Work")
       setSafetyLetterUrl(data.signedUrl)
     } catch (error) {
       setStatusSaveError("Unable to open the safety letter: " + (error?.message || "The document may not have been generated yet."))
