@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info } from "lucide-react"
+import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import { jsPDF } from "jspdf"
 
@@ -71,7 +71,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CCMP", name: "Miscellaneous Proposal Documents", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -109,7 +109,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
                   <button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
-                  {doc.refresh && (doc.ref === "F12IH" ? <button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button> : <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>)}
+                  {doc.refresh && (doc.ref === "F12IH" ? <button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button></> : <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>)}
                 </div>
               </td>
             </tr>
@@ -314,6 +314,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.easy_mcs_document_status))
   const [statusSaveError, setStatusSaveError] = useState("")
   const [generatingSafetyLetter, setGeneratingSafetyLetter] = useState(false)
+  const [safetyLetterUrl, setSafetyLetterUrl] = useState("")
+  const [viewingSafetyLetter, setViewingSafetyLetter] = useState(false)
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
   const [contractCheckError, setContractCheckError] = useState("")
@@ -394,6 +396,21 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       return
     }
     onProjectUpdate?.(project.id, persisted)
+  }
+  const viewSafetyLetter = async () => {
+    setViewingSafetyLetter(true)
+    setStatusSaveError("")
+    try {
+      const path = String(project.id) + "/mcs_certificate/F12IH-Ensuring-Safety.pdf"
+      const { data, error } = await supabase.storage.from("deal-documents").createSignedUrl(path, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("The safety letter has not been generated yet.")
+      setSafetyLetterUrl(data.signedUrl)
+    } catch (error) {
+      setStatusSaveError("Unable to open the safety letter: " + (error?.message || "The document may not have been generated yet."))
+    } finally {
+      setViewingSafetyLetter(false)
+    }
   }
   const generateSafetyLetter = async () => {
     if (generatingSafetyLetter) return
@@ -580,8 +597,17 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       })}
     </nav>
 
+    {safetyLetterUrl && <div role="dialog" aria-modal="true" aria-label="Safety letter preview" onClick={event => { if (event.target === event.currentTarget) setSafetyLetterUrl("") }} style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(15,23,42,.68)", display:"flex", alignItems:"center", justifyContent:"center", padding:24 }}>
+      <div style={{ width:"min(1100px, 96vw)", height:"min(850px, 92vh)", background:"#fff", borderRadius:12, boxShadow:"0 20px 60px rgba(0,0,0,.3)", display:"flex", flexDirection:"column", overflow:"hidden" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", borderBottom:"1px solid #e4e7ec", color:"#344054", fontSize:13, fontWeight:700 }}>
+          <span>F12IH – Ensuring Safety at Home During Installation Work</span>
+          <button type="button" onClick={() => setSafetyLetterUrl("")} aria-label="Close document preview" style={{ border:0, background:"transparent", color:"#667085", cursor:"pointer", padding:5, display:"inline-flex" }}><X size={19}/></button>
+        </div>
+        <iframe title="F12IH safety letter PDF preview" src={safetyLetterUrl} style={{ flex:1, width:"100%", border:0, background:"#f2f4f7" }}/>
+      </div>
+    </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
