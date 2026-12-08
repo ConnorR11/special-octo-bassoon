@@ -13,6 +13,42 @@ const dateLabel = value => value ? new Date(value).toLocaleDateString("en-GB") :
 const clean = value => String(value || "").trim()
 const isSsenNorthScotland = value => clean(value).toLowerCase() === "scottish and southern electricity networks - north scotland"
 const SSEN_CUSTOMER_DIRECT = "SSEN - Customer Direct"
+const dnoProviderFromMpan = value => {
+  const digits = String(value || "").replace(/[^0-9]/g, "")
+  if (digits.length !== 13) return null
+  const providers = {
+    "10":"UK Power Networks - Eastern",
+    "11":"National Grid Electricity Distribution - East Midlands",
+    "12":"UK Power Networks - London",
+    "13":"SP Energy Networks - Manweb",
+    "14":"National Grid Electricity Distribution - West Midlands",
+    "15":"Northern Powergrid - North East",
+    "16":"Electricity North West",
+    "17":"Scottish and Southern Electricity Networks - North Scotland",
+    "18":"SP Energy Networks - Central and Southern Scotland",
+    "19":"UK Power Networks - South East",
+    "20":"Scottish and Southern Electricity Networks - Southern",
+    "21":"National Grid Electricity Distribution - South Wales",
+    "22":"National Grid Electricity Distribution - South West",
+    "23":"Northern Powergrid - Yorkshire",
+    "24":"Independent Power Networks",
+    "25":"ESP Electricity",
+    "26":"Energetics Electricity",
+    "27":"The Electricity Network Company",
+    "28":"EDF Energy (IDNO)",
+    "29":"Harlaxton Energy Networks",
+    "30":"Peel Electricity Networks",
+    "31":"UK Power Distribution",
+    "32":"Energy Assets Networks",
+    "33":"Eclipse Power Networks",
+    "34":"MUA Electricity",
+    "35":"Fulcrum Electricity Assets",
+    "36":"Vattenfall Networks",
+    "37":"Forbury Assets",
+    "38":"Indigo Power"
+  }
+  return providers[digits.slice(0,2)] || `Unrecognised distributor ID (${digits.slice(0,2)})`
+}
 const missingApplicationFields = row => [
   ["Application type", row.application_type], ["DNO provider", row.dno_provider || row.deals?.dno_provider],
   ["Import MPAN", row.import_mpan || row.deals?.mpan], ["DNO reference", row.dno_reference],
@@ -39,6 +75,8 @@ export default function DNOApplications({ onSelectDeal }) {
   const [creatingDeal,setCreatingDeal] = useState(null)
   const [applicationForm,setApplicationForm] = useState({})
   const [savingApplication,setSavingApplication] = useState(false)
+  const [updatingDnoProviders,setUpdatingDnoProviders] = useState(false)
+  const [dnoProviderUpdateMessage,setDnoProviderUpdateMessage] = useState("")
   const [profiles,setProfiles] = useState([])
   const [decisionStats,setDecisionStats] = useState([])
   const [dnoSupplierStats,setDnoSupplierStats] = useState([])
@@ -281,6 +319,51 @@ export default function DNOApplications({ onSelectDeal }) {
   const totalPages = Math.max(1,Math.ceil(currentRows.length/PAGE_SIZE))
   const visibleRows = currentRows.slice(currentPage*PAGE_SIZE,(currentPage+1)*PAGE_SIZE)
 
+  const updateMissingDnoProviders = async () => {
+    const candidates = approvedMissingRows.filter(row => {
+      const applicationProvider = clean(row.dno_provider)
+      const dealProvider = clean(row.deals?.dno_provider)
+      const mpan = row.import_mpan || row.deals?.mpan
+      return !applicationProvider && !dealProvider && Boolean(clean(mpan))
+    })
+    if (!candidates.length) {
+      setDnoProviderUpdateMessage("No applications with an import MPAN and an empty DNO provider were found.")
+      return
+    }
+    setUpdatingDnoProviders(true)
+    setDnoProviderUpdateMessage("")
+    let updated = 0
+    let skipped = 0
+    try {
+      for (const row of candidates) {
+        const mpan = row.import_mpan || row.deals?.mpan
+        const provider = dnoProviderFromMpan(mpan)
+        if (!provider || provider.startsWith("Unrecognised distributor ID")) {
+          skipped += 1
+          continue
+        }
+        const { error: appError } = await supabase.from("dno_applications")
+          .update({ dno_provider: provider, updated_at: new Date().toISOString() })
+          .eq("id", row.id)
+        if (appError) throw appError
+        if (row.deal_id) {
+          const { error: dealError } = await supabase.from("deals")
+            .update({ dno_provider: provider, updated_at: new Date().toISOString() })
+            .eq("id", row.deal_id)
+            .or("dno_provider.is.null,dno_provider.eq.")
+          if (dealError) throw dealError
+        }
+        updated += 1
+      }
+      setDnoProviderUpdateMessage(`Updated ${updated} DNO provider${updated===1?"":"s"}${skipped?`; skipped ${skipped} with unrecognised MPAN distributor IDs`:""}.`)
+      await load()
+    } catch (e) {
+      setDnoProviderUpdateMessage("Update stopped: " + (e.message || "Unable to update DNO providers."))
+    } finally {
+      setUpdatingDnoProviders(false)
+    }
+  }
+
   const saveApplicationType = async (dealId, value) => {
     const key = `${dealId}:dno_application_type`
     setSaving(current => ({ ...current, [key]: true }))
@@ -503,6 +586,13 @@ export default function DNOApplications({ onSelectDeal }) {
         </div>
         {tab==="open" && <select value={openStatusFilter} onChange={e=>{setOpenStatusFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by status" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:170,color:"#344054"}}><option>All statuses</option>{OPEN_STATUSES.map(status=><option key={status} value={status}>{status}</option>)}</select>}
         {tab==="open" && <select value={openTypeFilter} onChange={e=>{setOpenTypeFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by G98 or G99" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:160,color:"#344054"}}><option value="All types">All types ({openRows.length})</option><option value="G98">G98 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G98").length})</option><option value="G99">G99 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G99").length})</option></select>}
+        {tab==="approvedMissing" && <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <button type="button" onClick={updateMissingDnoProviders} disabled={updatingDnoProviders} style={{...buttonStyle,background:"#175cd3",color:"#fff",opacity:updatingDnoProviders?.65:1}}>
+            <Zap size={14}/>{updatingDnoProviders?"Updating providers…":"Update empty DNO providers"}
+          </button>
+          <span style={{fontSize:11,color:"#667085"}}>Uses the import MPAN to identify the distributor.</span>
+          {dnoProviderUpdateMessage && <span style={{fontSize:11,color:dnoProviderUpdateMessage.startsWith("Update stopped")?"#b42318":"#167443"}}>{dnoProviderUpdateMessage}</span>}
+        </div>}
         {tab==="missing" && <div style={{display:"flex",alignItems:"center",gap:18,flexWrap:"wrap"}}>
           <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
             <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
