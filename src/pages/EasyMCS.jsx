@@ -510,7 +510,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         pdf.text("Page " + page + " of " + pageCount, pageWidth - margin, 287, { align: "right" })
       }
       const blob = pdf.output("blob")
-      const path = String(project.id) + "/F12IH-Ensuring-Safety.pdf"
+      const path = String(project.id) + "/F12IH-Ensuring-Safety/F12IH-Ensuring-Safety.pdf"
       const { error: uploadError } = await supabase.storage.from("deal-documents").upload(path, blob, {
         contentType: "application/pdf",
         upsert: true,
