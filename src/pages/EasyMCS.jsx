@@ -76,7 +76,11 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
-  const [expandedDatasheets, setExpandedDatasheets] = useState(false)\n  const [expandedContracts, setExpandedContracts] = useState(false)\n  const [contractHistory, setContractHistory] = useState([])\n  const [contractHistoryLoading, setContractHistoryLoading] = useState(false)\n  const [contractHistoryError, setContractHistoryError] = useState("")
+  const [expandedDatasheets, setExpandedDatasheets] = useState(false)
+  const [expandedContracts, setExpandedContracts] = useState(false)
+  const [contractHistory, setContractHistory] = useState([])
+  const [contractHistoryLoading, setContractHistoryLoading] = useState(false)
+  const [contractHistoryError, setContractHistoryError] = useState("")
   useEffect(() => {
     let active = true
     if (!expandedContracts) return () => { active = false }
