@@ -672,8 +672,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
 
     <div style={{ paddingTop: 18 }}>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, .85fr) minmax(420px, 1.65fr)", gap: 0, alignItems: "stretch" }}>
-        <div style={{ padding: "0 28px 12px 0", borderRight: "1px solid #e6e7e9" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(260px, .95fr) minmax(320px, 1.45fr) minmax(145px, .6fr)", gap: 0, alignItems: "stretch" }}>
+        <div style={{ padding: "0 24px 12px 0", borderRight: "1px solid #e6e7e9" }}>
           <div style={labelStyle}>Customer Details</div>
           <div style={valueStyle}>
             <div>{project.customer_name || "Customer name not recorded"}</div>
@@ -683,19 +683,9 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
               {customerPhone && <div>{customerPhone}</div>}
             </div>}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 18, marginTop: 22 }}>
-            <div>
-              <div style={labelStyle}>Type</div>
-              <div style={valueStyle}>{project.job_type || project.property_type || "Domestic"}</div>
-            </div>
-            <div>
-              <div style={labelStyle}>Sold Date</div>
-              <div style={valueStyle}>{dateLabel(soldDate)}</div>
-            </div>
-          </div>
         </div>
 
-        <div style={{ padding: "0 0 12px 28px" }}>
+        <div style={{ padding: "0 24px", borderRight: "1px solid #e6e7e9" }}>
           <div style={labelStyle}>Technology & equipment</div>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 28px" }}>
             {equipment.hasPanels && <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#4b5563", fontSize: 13, fontWeight: 700 }}><Sun size={17} color="#d49a32"/> Solar PV</div>}
@@ -708,6 +698,17 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
             {batteryText && <div>Battery: {batteryText}</div>}
             {inverterText && <div>Inverter: {inverterText}</div>}
           </div>}
+        </div>
+
+        <div style={{ padding: "0 0 12px 24px", display: "grid", alignContent: "start", gap: 18 }}>
+          <div>
+            <div style={labelStyle}>Type</div>
+            <div style={valueStyle}>{project.job_type || project.property_type || "Domestic"}</div>
+          </div>
+          <div>
+            <div style={labelStyle}>Sold Date</div>
+            <div style={valueStyle}>{dateLabel(soldDate)}</div>
+          </div>
         </div>
       </div>
 
