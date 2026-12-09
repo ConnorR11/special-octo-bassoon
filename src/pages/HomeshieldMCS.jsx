@@ -300,14 +300,17 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
             <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"#12b76a":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"Complete":"Incomplete"}{!salesSurveyLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length}/{salesSurveyQuestions.length})</span>}</span></td>
             <td style={cellStyle}>—</td>
           </tr>
-          {expandedSalesChecklist && <tr><td colSpan={6} style={{...cellStyle,padding:0}}>
-            {salesSurveyLoading?<div style={{padding:14,color:"#667085",fontSize:11}}>Loading saved checklist…</div>:<div>
-              {salesSurveyQuestions.map(([question,key])=><div key={key} style={{display:"grid",gridTemplateColumns:"minmax(0,1.6fr) minmax(0,1fr)",alignItems:"center",gap:16,padding:"10px 14px",borderBottom:"1px solid #eaecf0"}}>
-                <div style={{fontSize:11,color:"#667085"}}>{question}</div>
-                <div style={{fontSize:12,fontWeight:650,color:String(salesSurveyAnswers[key]||"").trim()?"#344054":"#98a2b3",whiteSpace:"pre-wrap"}}>{String(salesSurveyAnswers[key]||"").trim()||"Not answered"}</div>
-              </div>)}
-            </div>}
-          </td></tr>}
+          {expandedSalesChecklist && (salesSurveyLoading
+            ? <tr><td colSpan={6} style={{...cellStyle,color:"#667085",fontSize:11}}>Loading saved checklist…</td></tr>
+            : salesSurveyQuestions.map(([question,key])=>{const answered=Boolean(String(salesSurveyAnswers[key]||"").trim());return <tr key={key}>
+              <td style={cellStyle}></td>
+              <td style={cellStyle}></td>
+              <td style={{...cellStyle,fontSize:11,color:"#667085"}}>{question}</td>
+              <td style={{...cellStyle,fontSize:12,fontWeight:650,color:answered?"#344054":"#98a2b3",whiteSpace:"pre-wrap"}}>{String(salesSurveyAnswers[key]||"").trim()||"Not answered"}</td>
+              <td style={cellStyle}><span style={autoStatusStyle(answered?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:answered?"#12b76a":"#f04438"}}/>{answered?"Complete":"Incomplete"}</span></td>
+              <td style={cellStyle}>—</td>
+            </tr>})
+          )}
           <tr>
             <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales photographs" aria-expanded={expandedSalesPhotos} onClick={()=>setExpandedSalesPhotos(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesPhotos?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
             <td style={cellStyle}>—</td>
