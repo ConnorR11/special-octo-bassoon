@@ -656,12 +656,12 @@ export default function DNOApplications({ onSelectDeal }) {
             const chartW=Math.max(640,monthlyTurnaroundStats.length*58), chartH=230, left=42, right=16, top=14, bottom=42
             const plotW=chartW-left-right, plotH=chartH-top-bottom
             const values=monthlyTurnaroundStats.flatMap(item=>[item.G98,item.G99]).filter(value=>value!==null)
-            const maxValue=Math.max(1,Math.ceil(Math.max(...values)/5)*5)
+            const maxValue=Math.max(10,Math.ceil(Math.max(...values)/10)*10)
             const x=index=>left+(monthlyTurnaroundStats.length===1?plotW/2:index*plotW/(monthlyTurnaroundStats.length-1))
             const y=value=>top+plotH-(value/maxValue)*plotH
             const points=type=>monthlyTurnaroundStats.map((item,index)=>item[type]===null?null:`${x(index)},${y(item[type])}`).filter(Boolean).join(" ")
             return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:chartW,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label="Average turnaround in days by month Export MPAN was received for G98 and G99">
-              {[0,1,2,3,4].map(tick=>{const value=maxValue*tick/4;const yy=y(value);return <g key={tick}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{Math.round(value)}</text></g>})}
+              {Array.from({length:maxValue/10+1},(_,tick)=>tick*10).map(value=>{const yy=y(value);return <g key={value}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{value}</text></g>})}
               {monthlyTurnaroundStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
               {["G98","G99"].map((type,index)=>{
                 const color=index===0?"#2563eb":"#16a34a"
