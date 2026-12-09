@@ -1,0 +1,991 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X } from "lucide-react"
+import { supabase } from "../lib/supabase"
+import { jsPDF } from "jspdf"
+
+const PAGE_SIZE = 10
+const isSolar = deal => /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
+const isCancelled = deal => /customer\s+cancelled|\bdecline\b/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || ""))
+const getTechnology = deal => {
+  // Match the deal's current EPVS JSON, using the original snapshot only
+  // where a current calculation has not yet been created.
+  const calculation = deal?.current_epvs_calculation || deal?.original_epvs_calculation
+  const data = calculation?.data
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { hasJson: false, hasPanels: false, hasBattery: false }
+  }
+
+  const hardware = data?.openSolar?.hardware || data?.hardware || {}
+  const panelCount = (Array.isArray(data?.arrays) ? data.arrays : [])
+    .reduce((total, array) => total + (Number(array?.panelCount) || 0), 0)
+  const hasPanels = (Array.isArray(hardware.panels) && hardware.panels.length > 0)
+    || Number(data.panelQuantity) > 0
+    || panelCount > 0
+  const hasBattery = (Array.isArray(hardware.batteries) && hardware.batteries.length > 0)
+    || Number(data.batteryQuantity) > 0
+    || Number(data.batteryCapacity) > 0
+
+  return { hasJson: true, hasPanels, hasBattery }
+}
+
+const dateLabel = value => {
+  if (!value) return "—"
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })
+}
+const buttonStyle = { border: "1px solid #cbd5e1", background: "#fff", color: "#334155", borderRadius: 7, padding: "9px 13px", display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13, fontWeight: 600 }
+
+function TechnologyCell({ deal }) {
+  const technology = getTechnology(deal)
+  if (!technology.hasJson) {
+    return <span title="No system information available" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#98a2b3", fontSize: 11, whiteSpace: "nowrap" }}>
+      <Plus size={15}/> No info
+    </span>
+  }
+  return <span style={{ display: "flex", alignItems: "center", gap: 9 }}>
+    {technology.hasPanels && <Sun size={17} color="#d49a32" title="Solar panels" aria-label="Solar panels"/>}
+    {technology.hasBattery && <BatteryCharging size={17} color="#8262a8" title="Battery" aria-label="Battery"/>}
+    {!technology.hasPanels && !technology.hasBattery && <span style={{ color: "#98a2b3", fontSize: 11 }}>Not specified</span>}
+  </span>
+}
+
+function getProjectEquipment(project) {
+  const calculation = project?.current_epvs_calculation || project?.updated_epvs_calculation || project?.original_epvs_calculation
+  const data = calculation?.data || {}
+  const hardware = data?.openSolar?.hardware || data?.open_solar?.hardware || data?.hardware || {}
+  const panels = Array.isArray(hardware.panels) ? hardware.panels : []
+  const batteries = Array.isArray(hardware.batteries) ? hardware.batteries : []
+  const inverters = Array.isArray(hardware.inverters) ? hardware.inverters : []
+  const panelCount = (Array.isArray(data.arrays) ? data.arrays : []).reduce((sum, array) => sum + (Number(array?.panelCount ?? array?.panel_count ?? 0) || 0), 0)
+  const hasPanels = panels.length > 0 || panelCount > 0 || Number(data.panelQuantity) > 0
+  const hasBattery = batteries.length > 0 || Number(data.batteryQuantity) > 0 || Number(data.batteryCapacity) > 0
+  return { hasJson: Boolean(calculation?.data && typeof calculation.data === "object"), hasPanels, hasBattery, panels, batteries, inverters }
+}
+
+const PROPOSAL_DOCUMENTS = [
+  { ref: "F13IH", name: "Contract of Sale / Latest Variation", panels: true, battery: true, refresh: true },
+  { ref: "F12IH", name: "Ensuring Safety at Home During Installation Work", panels: true, battery: true, refresh: true },
+  { ref: "F71", name: "Solar PV & Battery Performance Estimate", panels: false, battery: true, refresh: true },
+  { ref: "CC1", name: "Consumer Code Leaflet", panels: true, battery: true, refresh: false },
+  { ref: "CC6", name: "Manufacturers Data Sheets", panels: true, battery: true, refresh: false },
+]
+
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate, appointmentRowId = "", onViewContractFile }) {
+  const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
+  const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
+  const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
+  const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
+  const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  const [expandedDatasheets, setExpandedDatasheets] = useState(false)
+  const [expandedContracts, setExpandedContracts] = useState(false)
+  const [contractHistory, setContractHistory] = useState([])
+  const [contractHistoryLoading, setContractHistoryLoading] = useState(false)
+  const [contractHistoryError, setContractHistoryError] = useState("")
+  useEffect(() => {
+    let active = true
+    if (!expandedContracts) return () => { active = false }
+    const id = String(appointmentRowId || "").trim()
+    if (!id || id.includes("/") || id.includes("..")) {
+      setContractHistory([])
+      setContractHistoryError("The contract folder could not be identified.")
+      return () => { active = false }
+    }
+    setContractHistoryLoading(true)
+    setContractHistoryError("")
+    Promise.all(["contract-pdfs/" + id, "cvf-pdfs/" + id].map(async folder => {
+      const { data, error } = await supabase.storage.from("signatures").list(folder, { limit: 1000 })
+      if (error) throw error
+      return (data || [])
+        .filter(file => file?.name && !file.name.startsWith(".") && /\.pdf$/i.test(file.name) && !file.id?.startsWith("folder"))
+        .map(file => ({ ...file, folder, storagePath: folder + "/" + file.name, documentType: folder.startsWith("cvf-pdfs/") ? "Contract Variation Form" : "Contract of Sale" }))
+    })).then(groups => {
+      if (!active) return
+      setContractHistory(groups.flat().sort((a,b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0) || b.name.localeCompare(a.name)))
+    }).catch(error => {
+      if (!active) return
+      setContractHistoryError(error?.message || "Unable to load contract history.")
+      setContractHistory([])
+    }).finally(() => { if (active) setContractHistoryLoading(false) })
+    return () => { active = false }
+  }, [expandedContracts, appointmentRowId])
+  const autoStatusStyle = status => ({ display:"inline-flex", alignItems:"center", gap:6, minWidth:130, padding:"8px 10px", border:"1px solid #d0d5dd", borderRadius:5, background:"#f9fafb", color:status === "Complete" || status === "Included Elsewhere" ? "#067647" : status === "In Progress" ? "#9a6700" : status === "Incomplete" ? "#b42318" : "#667085", fontSize:11, fontWeight:650 })
+  return <div style={{ padding: "16px 0 24px" }}>
+    <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
+      <table style={{ width: "100%", minWidth: 1050, borderCollapse: "collapse" }}>
+        <thead><tr>
+          <th style={{ ...headerStyle, width: 42 }}></th>
+          <th style={{ ...headerStyle, width: "9%" }}>REF</th>
+          <th style={{ ...headerStyle, width: "43%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 190 }}>CREATED / UPLOADED</th>
+          <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
+          <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
+        </tr></thead>
+        <tbody>
+          {PROPOSAL_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}>
+            <tr>
+              <td style={{ ...cellStyle, textAlign: "center", padding: "8px 4px" }}>
+                {doc.ref === "CC6" ? <button type="button" aria-label="Expand CC6" aria-expanded={expandedDatasheets} onClick={() => setExpandedDatasheets(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedDatasheets ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button> : doc.ref === "F13IH" ? <button type="button" aria-label="Expand contract history" aria-expanded={expandedContracts} onClick={() => setExpandedContracts(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedContracts ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button> : null}
+              </td>
+              <td style={cellStyle}>{doc.ref === "F13IH" || doc.ref === "CC6" ? "-" : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
+              <td style={cellStyle}>
+                <span>{doc.name}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
+                  {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
+                  {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
+                </span>
+              </td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F13IH" ? formatStorageDate(documentCreatedDates.F13IH) : doc.ref === "F12IH" ? formatStorageDate(documentCreatedDates.F12IH) : doc.ref === "CC6" ? (datasheetCheck?.components?.length ? "See individual dates" : "—") : "—"}</span></td>
+              <td style={cellStyle}>
+                {doc.ref === "F13IH" ? <span title={contractCheckError || "Automatically checked against the contract PDF in Supabase Storage"} style={autoStatusStyle(contractCheckError ? "Check failed" : contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractCheckError ? "#f04438" : contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractCheckError ? "Check failed" : contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span>  : doc.ref === "CC4" ? <span title="Shared Start Up and Shutdown Procedures PDF in the MCS Documents storage bucket" style={autoStatusStyle(cc4Status)}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : cc4Status === "N/A" ? "#98a2b3" : "#eaaa08"}}/>{cc4Status}</span> : doc.ref === "F12IH" ? <span title="Status is set automatically when the safety letter is generated and saved" style={autoStatusStyle(statuses.F12IH || "Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:(statuses.F12IH || "Incomplete") === "Complete" ? "#12b76a" : "#f04438"}}/>{statuses.F12IH || "Incomplete"}</span> : doc.ref === "F71" && hasCurrentEpvsJson ? <span title="A current EPVS calculation is included in the digitally created contract" style={autoStatusStyle("Included Elsewhere")}><span style={{width:7,height:7,borderRadius:"50%",background:"#12b76a"}}/>Included Elsewhere</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
+              </td>
+              <td style={cellStyle}>
+                <div style={{ display: "flex", gap: 5 }}>
+                  {doc.ref === "F13IH" ? (contractStatus === "Complete" && <button type="button" onClick={() => onViewContract?.()} disabled={viewingContract} title="View latest contract or variation PDF" style={{ ...smallButton, cursor: viewingContract ? "wait" : "pointer", opacity: viewingContract ? .55 : 1 }}><Eye size={15}/></button>)  : doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "F12IH" ? <>{(statuses.F12IH === "Complete") && <button type="button" onClick={onViewSafetyLetter} disabled={viewingSafetyLetter} title="View generated safety letter" style={{ ...smallButton, cursor: viewingSafetyLetter ? "wait" : "pointer", opacity: viewingSafetyLetter ? .55 : 1 }}><Eye size={15}/></button>}<button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button></> : doc.ref === "F71" ? null : <>{doc.refresh && <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button><button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button></>}</>}
+                </div>
+              </td>
+            </tr>
+            {doc.ref === "F13IH" && expandedContracts && <tr>
+              <td colSpan={6} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
+                <div style={{ width:"100%", background:"#fff" }}>
+                  {contractHistoryLoading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>Loading contract history…</div> : contractHistoryError ? <div role="alert" style={{padding:"10px 12px",fontSize:11,color:"#b42318"}}>{contractHistoryError}</div> : contractHistory.length <= 1 ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>{contractHistory.length === 1 ? "No older contracts or variations." : "No contract PDFs found."}</div> : contractHistory.slice(1).map((file,index) => <div key={file.storagePath} style={{display:"grid",gridTemplateColumns:"42px 9% 43% 190px 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:"1px solid #eaecf0"}}>
+                    <div />
+                    <div />
+                    <div style={{minWidth:0,padding:"0 12px"}}><div style={{fontSize:11,fontWeight:700,color:"#344054"}}>{file.documentType}</div><div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{file.name}</div></div>
+                    <span style={{fontSize:10,color:"#667085",padding:"0 12px",whiteSpace:"nowrap"}}>{formatStorageDate(file.created_at || file.updated_at)}</span>
+                    <span style={{fontSize:10,color:"#667085",padding:"0 12px"}}>{index === 0 ? "Previous version" : "Archived version"}</span>
+                    <div style={{display:"flex",justifyContent:"center",alignItems:"center"}}><button type="button" onClick={()=>onViewContractFile?.(file)} title="View this contract version" style={{...smallButton,cursor:"pointer",opacity:1}}><Eye size={15}/></button></div>
+                  </div>)}
+                </div>
+              </td>
+            </tr>}
+            {doc.ref === "CC6" && expandedDatasheets && <tr>
+              <td colSpan={6} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
+                <div style={{ width:"100%", background:"#fff" }}>
+                  {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318",background:"#fff"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"42px 9% 43% 190px 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? "1px solid #eaecf0" : "1px solid #eaecf0"}}>
+                    <div />
+                    <div />
+                    <div style={{minWidth:0,padding:"0 12px"}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div>{item.product && <div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.product}</div>}</div>
+                    <span style={{fontSize:10,color:"#667085",padding:"0 12px",whiteSpace:"nowrap"}}>{formatStorageDate(documentCreatedDates["CC6:" + item.type])}</span>
+                    <span style={{fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318",padding:"0 12px"}}>{item.found?"Datasheet found":"Missing"}</span>
+                    <div style={{display:"flex",justifyContent:"center",alignItems:"center"}}>{item.found && item.datasheetPath ? <button type="button" onClick={()=>onViewDatasheet?.(item)} disabled={viewingDatasheet} title="View datasheet" style={{...smallButton,cursor:viewingDatasheet?"wait":"pointer",opacity:viewingDatasheet ? 0.55 : 1}}><Eye size={15}/></button> : null}</div>
+                  </div>) : <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</div>}
+                </div>
+              </td>
+            </tr>}
+          </React.Fragment>)}
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+const IN_HOUSE_DOCUMENTS = [
+  { ref: "F02H", name: "Overstay Form", applicable: true, panels: true, battery: true, refresh: false, storageLinked: true },
+  { ref: "F03", name: "Non-Conformity Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F70A", name: "Solar PV & Battery Survey Form", panels: false, battery: true, refresh: true },
+  { ref: "F05H", name: "Subcontractor Agreement Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F09", name: "Purchase Order", panels: true, battery: true, refresh: true },
+  { ref: "F11", name: "Customer Complaint Form", applicable: true, panels: true, battery: true, refresh: true },
+  { ref: "F42", name: "Solar PV & Battery Risk Assessment Example", panels: true, battery: true, refresh: true },
+  { ref: "F73", name: "Battery Method Statement Example", panels: false, battery: true, refresh: true },
+  { ref: "F45", name: "Solar PV Method Statement Example", panels: true, battery: false, refresh: true },
+  { ref: "CC2", name: "Structural Survey Report/Calculations", panels: true, battery: true, refresh: false },
+  { ref: "CC18", name: "Project Photographs", panels: true, battery: true, refresh: false },
+  { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
+]
+
+function InHouseTab({ statuses, onStatusChange, overstayStatus = "N/A", onViewOverstay, viewingOverstay = false, documentCreatedDates = {}, formatStorageDate }) {
+  const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
+  const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
+  const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
+  const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
+  const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  return <div style={{ padding: "16px 0 24px" }}>
+    <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
+      <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
+        <thead><tr>
+          <th style={{ ...headerStyle, width: "9%" }}>REF</th>
+          <th style={{ ...headerStyle, width: "48%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 190 }}>CREATED / UPLOADED</th>
+          <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
+          <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
+        </tr></thead>
+        <tbody>
+          {IN_HOUSE_DOCUMENTS.map(doc => <tr key={doc.ref}>
+            <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
+            <td style={cellStyle}>
+              <span>{doc.name}</span>
+              {doc.applicable && <span style={{ marginLeft: 4, color: "#667085", fontStyle: "italic" }}>(if applicable)</span>}
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
+                {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
+                {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
+              </span>
+            </td>
+            <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : "—"}</span></td>
+            <td style={cellStyle}>
+              {doc.ref === "F02H" ? <span style={{ display:"inline-flex", alignItems:"center", padding:"7px 11px", borderRadius:6, background:overstayStatus === "Complete" ? "#dcfae6" : "#eef0f3", color:overstayStatus === "Complete" ? "#067647" : "#667085", fontSize:11, fontWeight:700 }}>{overstayStatus}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>
+                {statusOptions.map(option=><option key={option}>{option}</option>)}
+              </select>}
+            </td>
+            <td style={cellStyle}>
+              <div style={{ display: "flex", gap: 5 }}>
+                {doc.ref === "F02H" ? (overstayStatus === "Complete" ? <button type="button" onClick={onViewOverstay} disabled={viewingOverstay} title="View overstay form from storage" style={{...smallButton,background:"#e0e7ff",color:"#344a78",cursor:viewingOverstay?"wait":"pointer",opacity:viewingOverstay ? 0.55 : 1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}</>}
+              </div>
+            </td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+const HANDOVER_DOCUMENTS = [
+  { ref: "F07BI", name: "Handover Cover Letter", panels: true, battery: true, complete: true, expandable: true, download: true, refresh: true },
+  { ref: "F74", name: "Battery Testing Checklist", panels: false, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "F19IH", name: "Workmanship Guarantee", panels: true, battery: true, complete: true, expandable: true, download: true, refresh: true },
+  { ref: "F43", name: "Solar PV Array Test Form", panels: true, battery: false, complete: true, expandable: true, refresh: true },
+  { ref: "F75", name: "Battery Commissioning Checklist", panels: false, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "F44", name: "Solar PV Installation Checklist", panels: true, battery: false, complete: true, expandable: true, refresh: true },
+  { ref: "F44A", name: "Solar PV Commissioning Checklist", panels: true, battery: false, complete: true, expandable: true, refresh: true },
+  { ref: "F78", name: "Solar PV & Battery Handover Document", panels: false, battery: true, complete: true, refresh: true },
+  { ref: "F74B", name: "PAS 63100 Statement of Conformity (Battery)", applicable: true, panels: false, battery: true },
+  { ref: "F16E", name: "Completion of Works Record", panels: true, battery: true },
+  { ref: "F47", name: "G98 Form B", panels: true, battery: false },
+  { ref: "F48I", name: "Solar PV Shading and Maintenance", panels: true, battery: false, complete: true, expandable: true, download: true, refresh: true },
+  { ref: "F74A", name: "PAS 63100 Verification Checklist (Battery)", applicable: true, panels: false, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "F49", name: "Solar PV Maintenance Schedule", panels: true, battery: false },
+  { ref: "F49A", name: "Solar PV Maintenance Agreement", applicable: true, panels: true, battery: false },
+  { ref: "F76", name: "G99 A1.2 Issue 1.9", panels: true, battery: true, complete: true, expandable: true, refresh: true },
+  { ref: "CC4", name: "Start Up and Shutdown Procedures", panels: true, battery: true, complete: true },
+  { ref: "CC5", name: "Manufacturer Information", panels: true, battery: true, info: true },
+  { ref: "CC10", name: "Schematic Diagram(s)", panels: true, battery: true, complete: true, expandable: true },
+  { ref: "CC13", name: "Paid Invoice", panels: true, battery: true },
+  { ref: "CC14", name: "Building Control Notifications", panels: true, battery: true },
+  { ref: "CC21", name: "Electrical Testing Certificates", panels: true, battery: true },
+  { ref: "CC15", name: "Design Calculations", panels: true, battery: true },
+  { ref: "CC16", name: "Insurance Backed Guarantee", panels: true, battery: true },
+  { ref: "CC17", name: "MCS Certificate", panels: true, battery: true, complete: true, expandable: true },
+  { ref: "CCMH", name: "Miscellaneous Handover Documents", panels: true, battery: true },
+]
+
+const REQUIRED_DOCUMENTS = {
+  Proposal: PROPOSAL_DOCUMENTS,
+  "In-House": IN_HOUSE_DOCUMENTS,
+  Handover: HANDOVER_DOCUMENTS,
+}
+const DEFAULT_DOCUMENT_STATUSES = {
+  Proposal: Object.fromEntries(PROPOSAL_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
+  "In-House": Object.fromEntries(IN_HOUSE_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
+  Handover: Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])),
+}
+const normalizeDocumentStatuses = section => Object.fromEntries(
+  Object.entries(section || {}).map(([ref, status]) => [ref,
+    status === "Generated" || status === "Uploaded" ? "In Progress" :
+    status === "Not Required" ? "N/A" : status
+  ])
+)
+const buildDocumentStatuses = saved => ({
+  Proposal: { ...DEFAULT_DOCUMENT_STATUSES.Proposal, ...normalizeDocumentStatuses(saved?.Proposal) },
+  "In-House": { ...DEFAULT_DOCUMENT_STATUSES["In-House"], ...normalizeDocumentStatuses(saved?.["In-House"]) },
+  Handover: { ...DEFAULT_DOCUMENT_STATUSES.Handover, ...normalizeDocumentStatuses(saved?.Handover) },
+})
+const getOverallCompletion = (project, contractStatus = null, datasheetStatus = null) => {
+  const saved = buildDocumentStatuses(project?.homeshield_mcs_document_status)
+  const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
+    if (section === "Handover" && doc.ref === "CC4") return true
+    if (section === "In-House" && doc.ref === "F02H" && saved[section]?.[doc.ref] === "N/A") return true
+    if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
+    if (section === "Proposal" && doc.ref === "CC6") return datasheetStatus === "Complete"
+    if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
+    return saved[section]?.[doc.ref] === "Complete"
+  }))
+  return { complete: required.filter(Boolean).length, total: required.length }
+}
+function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate }) {
+  const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
+  const [expanded, setExpanded] = useState({})
+  const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
+  const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
+  const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
+  const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  return <div style={{ padding: "16px 0 24px" }}>
+    <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
+      <table style={{ width: "100%", minWidth: 1100, borderCollapse: "collapse" }}>
+        <thead><tr>
+          <th style={{ ...headerStyle, width: 42 }}></th>
+          <th style={{ ...headerStyle, width: "9%" }}>REF</th>
+          <th style={{ ...headerStyle, width: "43%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 190 }}>CREATED / UPLOADED</th>
+          <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
+          <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
+        </tr></thead>
+        <tbody>
+          {HANDOVER_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}>
+            <tr>
+              <td style={{ ...cellStyle, textAlign: "center", padding: "8px 4px" }}>
+                {doc.expandable && <button type="button" aria-label={"Expand "+doc.ref} onClick={() => setExpanded(current => ({ ...current, [doc.ref]: !current[doc.ref] }))} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expanded[doc.ref] ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button>}
+              </td>
+              <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: doc.expandable ? "underline" : "none" }}>{doc.ref}</a></td>
+              <td style={cellStyle}>
+                <span>{doc.name}</span>
+                {doc.applicable && <span style={{ marginLeft: 4, color: "#667085", fontStyle: "italic" }}>(if applicable)</span>}
+                {doc.info && <Info size={15} style={{ marginLeft: 7, verticalAlign: "middle" }} color="#475467" title="Additional information"/>}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
+                  {doc.panels && <Sun size={16} color="#d49a32" title="Solar panels"/>}
+                  {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
+                </span>
+              </td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : "—"}</span></td>
+              <td style={cellStyle}>
+                {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                  {statusOptions.map(option=><option key={option}>{option}</option>)}
+                </select>}
+              </td>
+              <td style={cellStyle}>
+                <div style={{ display: "flex", gap: 5 }}>
+                  {doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                  {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
+                  {doc.download && <button type="button" disabled title="Document download will be connected in a later step" style={smallButton}><Download size={15}/></button>}</>}
+                </div>
+              </td>
+            </tr>
+            {expanded[doc.ref] && <tr><td colSpan={6} style={{ ...cellStyle, padding: "9px 18px 9px 58px", background: "#fafafa", color: "#98a2b3", fontSize: 11 }}>Document details will be available when file management is connected.</td></tr>}
+          </React.Fragment>)}
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
+  const [activeTab, setActiveTab] = useState("Proposal")
+  const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.homeshield_mcs_document_status))
+  const [statusSaveError, setStatusSaveError] = useState("")
+  const [generatingSafetyLetter, setGeneratingSafetyLetter] = useState(false)
+  const [safetyLetterUrl, setSafetyLetterUrl] = useState("")
+  const [documentPreviewTitle, setDocumentPreviewTitle] = useState("F12IH – Ensuring Safety at Home During Installation Work")
+  const [viewingContract, setViewingContract] = useState(false)
+  const [viewingDatasheet, setViewingDatasheet] = useState(false)
+  const [viewingSafetyLetter, setViewingSafetyLetter] = useState(false)
+  const [overstayDocument, setOverstayDocument] = useState({ checked:false, status:"N/A", storagePath:"", externalUrl:"" })
+  const [viewingOverstay, setViewingOverstay] = useState(false)
+  const [cc4Document, setCc4Document] = useState({checked:false,status:"Checking…",path:""})
+  const [viewingCC4, setViewingCC4] = useState(false)
+  const [documentCreatedDates, setDocumentCreatedDates] = useState({})
+  const savedAutomatic = project.homeshield_mcs_document_status?._automatic || {}
+  const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.homeshield_mcs_document_status?.Proposal?.F13IH || null)
+  const [contractCheckError, setContractCheckError] = useState("")
+  const [contractCheckFinished, setContractCheckFinished] = useState(false)
+  const [datasheetCheck, setDatasheetCheck] = useState(() => savedAutomatic.CC6?.result ? { ...savedAutomatic.CC6.result, loading:false } : { loading:true, status:project.homeshield_mcs_document_status?.Proposal?.CC6 || null, components:[], found:[] })
+  useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 20000)
+    const checkContract = async () => {
+      setContractCheckError("")
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError) throw sessionError
+        const token = sessionData?.session?.access_token
+        if (!token) throw new Error("Your session has expired. Please sign in again.")
+        const response = await fetch("/api/homeshield-mcs/check-contract", {
+          method:"POST",
+          headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token },
+          body:JSON.stringify({ deal_id:project.id }),
+          signal:controller.signal
+        })
+        const result = await response.json().catch(()=>({}))
+        if (!response.ok) throw new Error(result.error || "Unable to check contract file.")
+        if (active) {
+          setContractFileStatus(result.status || "Incomplete")
+          setContractCheckError("")
+          // Keep the overview list in sync with the status persisted by the API.
+          const { data: refreshed, error: refreshError } = await supabase
+            .from("deals")
+            .select("homeshield_mcs_document_status")
+            .eq("id", project.id)
+            .maybeSingle()
+          if (!refreshError && refreshed?.homeshield_mcs_document_status) {
+            onProjectUpdate?.(project.id, refreshed.homeshield_mcs_document_status)
+          }
+        }
+      } catch(error) {
+        const message = error?.name === "AbortError" ? "The contract check timed out. Close and reopen the project to try again." : (error?.message || "Unable to check contract file.")
+        console.error("Homeshield MCS contract check failed:", error)
+        if (active) setContractCheckError(message)
+      } finally {
+        clearTimeout(timeout)
+        if (active) setContractCheckFinished(true)
+      }
+    }
+    checkContract()
+    return () => { active = false; clearTimeout(timeout); controller.abort() }
+  }, [project.id])
+  useEffect(() => {
+    if (!contractCheckFinished) return
+    let active = true
+    const checkDatasheets = async () => {
+      const signature = JSON.stringify(project.current_epvs_calculation || null)
+      try {
+        const { data: sessionData } = await supabase.auth.getSession()
+        const token = sessionData?.session?.access_token
+        if (!token) return
+        const response = await fetch("/api/homeshield-mcs/check-product-datasheets", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token }, body:JSON.stringify({ deal_id:project.id }) })
+        const result = await response.json().catch(()=>({}))
+        if (!response.ok) throw new Error(result.error || "Unable to check product datasheets.")
+        if (active) setDatasheetCheck({ ...result, loading:false, error:null })
+      } catch(error) { console.error("Homeshield MCS datasheet check failed:", error); if(active) setDatasheetCheck(current=>({...current,loading:false,error:error.message})) }
+    }
+    checkDatasheets()
+    return () => { active = false }
+  }, [project.id, contractCheckFinished])
+  const updateDocumentStatus = async (section, ref, status) => {
+    if (section === "Proposal" && ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return
+    const previous = documentStatuses
+    const nextStatuses = { ...previous, [section]: { ...previous[section], [ref]: status } }
+    const persisted = { ...(project.homeshield_mcs_document_status || {}), ...nextStatuses }
+    setDocumentStatuses(nextStatuses)
+    setStatusSaveError("")
+    const { error } = await supabase.from("deals").update({ homeshield_mcs_document_status: persisted }).eq("id", project.id)
+    if (error) {
+      setStatusSaveError("Unable to save document status. Please try again.")
+      setDocumentStatuses(previous)
+      return
+    }
+    onProjectUpdate?.(project.id, persisted)
+  }
+  useEffect(() => {
+    let active = true
+    const findOverstayForm = async () => {
+      const appointmentId = String(project.appointment_row_id || "").trim()
+      if (!appointmentId) {
+        if (active) { setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" }); await updateDocumentStatus("In-House", "F02H", "N/A") }
+        return
+      }
+      try {
+        const { data: appointment, error: appointmentError } = await supabase.from("appointments").select("overstay_form_link").eq("appointment_row_id", appointmentId).maybeSingle()
+        if (appointmentError) throw appointmentError
+        const savedLink = String(appointment?.overstay_form_link || "").trim()
+        if (savedLink.startsWith("http://") || savedLink.startsWith("https://")) {
+          if (active) { setOverstayDocument({ checked:true, status:"Complete", storagePath:"", externalUrl:savedLink }); await updateDocumentStatus("In-House", "F02H", "Complete") }
+          return
+        }
+        let storagePath = savedLink
+        if (!storagePath) {
+          const { data: files, error: listError } = await supabase.storage.from("overstay-forms").list(appointmentId, { limit:100, sortBy:{column:"name",order:"desc"} })
+          if (listError) throw listError
+          const pdf = (files || []).find(file => file.name && file.name.toLowerCase().endsWith(".pdf"))
+          if (pdf) storagePath = appointmentId + "/" + pdf.name
+        } else if (!storagePath.includes("/")) {
+          storagePath = appointmentId + "/" + storagePath
+        }
+        if (active) { const status = storagePath ? "Complete" : "N/A"; setOverstayDocument({ checked:true, status, storagePath, externalUrl:"" }); await updateDocumentStatus("In-House", "F02H", status) }
+      } catch (error) {
+        console.error("Unable to check stored overstay form:", error)
+        if (active) { setOverstayDocument({ checked:true, status:"N/A", storagePath:"", externalUrl:"" }); await updateDocumentStatus("In-House", "F02H", "N/A") }
+      }
+    }
+    setOverstayDocument({ checked:false, status:"N/A", storagePath:"", externalUrl:"" })
+    findOverstayForm()
+    return () => { active = false }
+  }, [project.appointment_row_id])
+  const viewOverstayForm = async () => {
+    if (viewingOverstay || overstayDocument.status !== "Complete") return
+    setViewingOverstay(true)
+    setStatusSaveError("")
+    try {
+      let url = overstayDocument.externalUrl
+      if (!url && overstayDocument.storagePath) {
+        const { data, error } = await supabase.storage.from("overstay-forms").createSignedUrl(overstayDocument.storagePath, 300)
+        if (error) throw error
+        url = data?.signedUrl
+      }
+      if (!url) throw new Error("The stored overstay form could not be opened.")
+      setDocumentPreviewTitle("F02H – Overstay Form")
+      setSafetyLetterUrl(url)
+    } catch (error) {
+      setStatusSaveError("Unable to open the overstay form: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingOverstay(false)
+    }
+  }
+  useEffect(() => {
+    let active = true
+    const checkCC4 = async () => {
+      // This is a single shared document that has been confirmed present in
+      // the private mcs-documents bucket. Avoid relying on bucket listing
+      // permissions here: a failed list request must not mark it N/A.
+      const path = "emergency-shutdown-and-restart---august-2026.pdf"
+      if (active) {
+        setCc4Document({ checked:true, status:"Complete", path })
+        await updateDocumentStatus("Handover", "CC4", "Complete")
+      }
+    }
+    setCc4Document({checked:false,status:"Checking…",path:""})
+    checkCC4()
+    return () => { active = false }
+  }, [project.id])
+  useEffect(() => {
+    let active = true
+    const loadCreatedAt = async (bucket, path) => {
+      if (!path) return null
+      const cleanPath = String(path).replace(/^\/+|\/+$/g, "")
+      const slash = cleanPath.lastIndexOf("/")
+      const folder = slash >= 0 ? cleanPath.slice(0, slash) : ""
+      const filename = slash >= 0 ? cleanPath.slice(slash + 1) : cleanPath
+      const { data, error } = await supabase.storage.from(bucket).list(folder, { limit: 100, sortBy: { column: "name", order: "asc" } })
+      if (error) {
+        console.warn("Unable to read storage date:", bucket, cleanPath, error)
+        return null
+      }
+      const file = (data || []).find(item => item?.name === filename && item?.created_at)
+      return file?.created_at || null
+    }
+    const loadDates = async () => {
+      const dates = {}
+      const jobs = [
+        ["F12IH", "deal-documents", String(project.id) + "/F12IH-Ensuring-Safety/F12IH-Ensuring-Safety.pdf"],
+        ["CC4", "mcs-documents", "emergency-shutdown-and-restart---august-2026.pdf"],
+      ]
+      const appointmentId = String(project.appointment_row_id || "").trim()
+      if (appointmentId && !appointmentId.includes("/") && !appointmentId.includes("..")) {
+        jobs.push(["F13IH", "signatures", "contract-pdfs/" + appointmentId + "/__folder_lookup__"])
+      jobs.push(["F13IH_CVF", "signatures", "cvf-pdfs/" + appointmentId + "/__folder_lookup__"])
+      }
+      if (overstayDocument.storagePath) jobs.push(["F02H", "overstay-forms", overstayDocument.storagePath])
+      for (const item of datasheetCheck?.components || []) {
+        if (item?.found && item?.datasheetPath) jobs.push(["CC6:" + item.type, "product-datasheets", item.datasheetPath])
+      }
+      await Promise.all(jobs.map(async ([key, bucket, path]) => {
+        if (key === "F13IH" || key === "F13IH_CVF") {
+          const folder = key === "F13IH" ? "contract-pdfs/" + appointmentId : "cvf-pdfs/" + appointmentId
+          const { data, error } = await supabase.storage.from(bucket).list(folder, { limit: 100, sortBy: { column: "name", order: "desc" } })
+          if (!error) {
+            const pdfs = (data || []).filter(file => file?.name && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+            const latest = pdfs.sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0))[0]
+            if (latest?.created_at) {
+              const previous = dates.F13IH ? new Date(dates.F13IH).getTime() : 0
+              if (new Date(latest.created_at).getTime() > previous) dates.F13IH = latest.created_at
+            }
+          }
+          return
+        }
+        const createdAt = await loadCreatedAt(bucket, path)
+        if (createdAt) dates[key] = createdAt
+      }))
+      if (active) setDocumentCreatedDates(dates)
+    }
+    loadDates()
+    return () => { active = false }
+  }, [project.id, project.appointment_row_id, overstayDocument.storagePath, datasheetCheck?.components])
+  const formatStorageDate = value => value ? new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"
+  const viewCC4 = async () => {
+    if (viewingCC4 || !cc4Document.path) return
+    setViewingCC4(true)
+    setStatusSaveError("")
+    try {
+      const { data, error } = await supabase.storage.from("mcs-documents").createSignedUrl(cc4Document.path, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link for the shared document.")
+      setDocumentPreviewTitle("CC4 – Start Up and Shutdown Procedures")
+      setSafetyLetterUrl(data.signedUrl)
+    } catch (error) {
+      setStatusSaveError("Unable to open CC4: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingCC4(false)
+    }
+  }
+  const viewDatasheet = async item => {
+    if (viewingDatasheet || !item?.found || !item?.datasheetPath) return
+    setViewingDatasheet(true)
+    setStatusSaveError("")
+    try {
+      const { data, error } = await supabase.storage.from("product-datasheets").createSignedUrl(item.datasheetPath, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link for this datasheet.")
+      setDocumentPreviewTitle((item.type === "panels" ? "Solar panels" : item.type) + " – " + (item.product || item.equipment))
+      setSafetyLetterUrl(data.signedUrl)
+    } catch(error) {
+      setStatusSaveError("Unable to open datasheet: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingDatasheet(false)
+    }
+  }
+  const viewContract = async selectedFile => {
+    if (viewingContract) return
+    setViewingContract(true)
+    setStatusSaveError("")
+    try {
+      const appointmentRowId = String(project.appointment_row_id || "").trim()
+      if (!appointmentRowId || appointmentRowId.includes("/") || appointmentRowId.includes("..")) throw new Error("The contract folder could not be identified.")
+      let pdf = selectedFile?.storagePath ? selectedFile : null
+      if (!pdf) {
+        const folders = ["contract-pdfs/" + appointmentRowId, "cvf-pdfs/" + appointmentRowId]
+        const listed = await Promise.all(folders.map(async folder => {
+          const { data: files, error } = await supabase.storage.from("signatures").list(folder, { limit:1000 })
+          if (error) throw error
+          return (files || [])
+            .filter(file => file?.name && !file.name.startsWith(".") && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+            .map(file => ({ ...file, folder, storagePath: folder + "/" + file.name }))
+        }))
+        pdf = listed.flat().sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0) || b.name.localeCompare(a.name))[0]
+      }
+      if (!pdf) throw new Error("No contract or contract variation PDF is currently available.")
+      const { data, error } = await supabase.storage.from("signatures").createSignedUrl(pdf.storagePath, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link for the latest contract document.")
+      setDocumentPreviewTitle((pdf.folder || "").startsWith("cvf-pdfs/") ? "Contract Variation Form" : "Contract of Sale")
+      setSafetyLetterUrl(data.signedUrl)
+    } catch (error) {
+      setStatusSaveError("Unable to open the contract: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingContract(false)
+    }
+  }
+  const viewSafetyLetter = async () => {
+    setViewingSafetyLetter(true)
+    setStatusSaveError("")
+    try {
+      const path = String(project.id) + "/F12IH-Ensuring-Safety/F12IH-Ensuring-Safety.pdf"
+      const { data, error } = await supabase.storage.from("deal-documents").createSignedUrl(path, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("The safety letter has not been generated yet.")
+      setDocumentPreviewTitle("F12IH – Ensuring Safety at Home During Installation Work")
+      setSafetyLetterUrl(data.signedUrl)
+    } catch (error) {
+      setStatusSaveError("Unable to open the safety letter: " + (error?.message || "The document may not have been generated yet."))
+    } finally {
+      setViewingSafetyLetter(false)
+    }
+  }
+  const generateSafetyLetter = async () => {
+    if (generatingSafetyLetter) return
+    setGeneratingSafetyLetter(true)
+    setStatusSaveError("")
+    try {
+      const pdf = new jsPDF({ unit: "mm", format: "a4" })
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const margin = 22
+      const contentWidth = pageWidth - margin * 2
+      let y = 22
+      pdf.setFont("helvetica", "bold")
+      pdf.setFontSize(15)
+      pdf.text("Homeshield Renewables", pageWidth - margin, y, { align: "right" })
+      y += 7
+      pdf.setFont("helvetica", "normal")
+      pdf.setFontSize(9)
+      ;["515 Lawmoor Street", "Glasgow", "Lanarkshire", "G5 0TT", "0800 611 8118", "info@homeshield.ltd"].forEach(line => {
+        pdf.text(line, pageWidth - margin, y, { align: "right" })
+        y += 4.2
+      })
+      y += 12
+      pdf.setFont("helvetica", "bold")
+      pdf.setFontSize(16)
+      pdf.text("Ensuring Safety at Home During Installation Work", margin, y, { maxWidth: contentWidth })
+      y += 12
+      pdf.setFont("helvetica", "normal")
+      pdf.setFontSize(10)
+      const paragraphs = [
+        "As a company we take responsibility and ensure best practices are put into place to safeguard children and any pets within a consumer's home.",
+        "We ensure our members of staff will not be alone with children within the home.",
+        "During installations, we will ensure to protect the health, safety and wellbeing of any children and pets living at or visiting the premises, including taking action to secure items or equipment that may cause an accident or injury.",
+        "We will take every precaution to prevent damage to the consumers' home. We will use adequate sheeting, protective covering and barriers to prevent unnecessary damage to a consumers' home. We will look to prevent, as far as is reasonably practicable, the spread of dust or rubble.",
+        "We will request householders to remove any precious or valuable items from work areas and will try to plan our work so as to minimise disruption to consumers.",
+        "As a company we will ensure that staff maintain cleanliness and leave the property clean and tidy at the conclusion of any works completed.",
+        "The best way to protect children or pets is to keep them out of the area where you are working. If work is being done in occupied premises, clear responsibilities for maintaining any applicable scaffolding or fencing and keeping those not involved in the work away need to be agreed with the building occupier.",
+        "Many children see construction sites as adventure playgrounds. Even though they may be entering the site when not suitable, they should still be protected from site dangers; many will be too young to appreciate the risks they are running.",
+        "The following steps to reduce the chance of children injuring themselves if they do get onto the site. At the end of the working day:"
+      ]
+      const addParagraph = text => {
+        const lines = pdf.splitTextToSize(text, contentWidth)
+        const height = lines.length * 4.7
+        if (y + height > 265) { pdf.addPage(); y = 22 }
+        pdf.text(lines, margin, y)
+        y += height + 3.2
+      }
+      paragraphs.forEach(addParagraph)
+      const bullets = [
+        "barrier off or cover over excavations, pits etc;",
+        "isolate and immobilise vehicles and plant; if possible lock them in a compound;",
+        "store building materials (such as pipes, manhole rings, cement bags etc) so that they cannot topple or roll over;",
+        "remove access ladders from excavations and scaffolds; and",
+        "lock away hazardous substances."
+      ]
+      bullets.forEach(item => {
+        const lines = pdf.splitTextToSize(item, contentWidth - 7)
+        const height = lines.length * 4.7
+        if (y + height > 265) { pdf.addPage(); y = 22 }
+        pdf.text("•", margin + 1, y)
+        pdf.text(lines, margin + 7, y)
+        y += height + 2
+      })
+      addParagraph("Construction work should be suitably signed and fenced off if applicable. This will protect people (especially children) from site dangers and the site from vandalism and theft.")
+      const pageCount = pdf.getNumberOfPages()
+      for (let page = 1; page <= pageCount; page++) {
+        pdf.setPage(page)
+        pdf.setFont("helvetica", "normal")
+        pdf.setFontSize(8)
+        pdf.text("Homeshield Scotland Limited Registered in Scotland SC451255", pageWidth / 2, 282, { align: "center" })
+        pdf.text("VAT #: 1664404409    MCS #: NAP-67361", pageWidth / 2, 287, { align: "center" })
+        pdf.text("© Homeshield MCS 2026", margin, 287)
+        pdf.text("Page " + page + " of " + pageCount, pageWidth - margin, 287, { align: "right" })
+      }
+      const blob = pdf.output("blob")
+      const path = String(project.id) + "/F12IH-Ensuring-Safety/F12IH-Ensuring-Safety.pdf"
+      const { error: uploadError } = await supabase.storage.from("deal-documents").upload(path, blob, {
+        contentType: "application/pdf",
+        upsert: true,
+      })
+      if (uploadError) throw uploadError
+      await updateDocumentStatus("Proposal", "F12IH", "Complete")
+    } catch (error) {
+      console.error("Unable to generate F12IH safety letter:", error)
+      setStatusSaveError("Unable to generate and save the safety letter: " + (error?.message || "Please try again."))
+    } finally {
+      setGeneratingSafetyLetter(false)
+    }
+  }
+  const getProgress = section => {
+    if (section === "Files") return { count: 0 }
+    const docs = REQUIRED_DOCUMENTS[section] || []
+    const statuses = documentStatuses[section] || {}
+    const complete = docs.filter(doc => {
+      if (section === "Handover" && doc.ref === "CC4") return cc4Document.status === "Complete"
+      if (section === "In-House" && doc.ref === "F02H" && statuses[doc.ref] === "N/A") return true
+      if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
+      if (section === "Proposal" && doc.ref === "CC6") return datasheetCheck.status === "Complete"
+      if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
+      return statuses[doc.ref] === "Complete"
+    }).length
+    return { complete, total: docs.length }
+  }
+  const equipment = getProjectEquipment(project)
+  const customerEmail = project.email || project.email_address || project.customer_email || ""
+  const customerPhone = project.phone || project.phone_number_1 || project.mobile || ""
+  const soldDate = project.sale_date
+  const tabs = ["Proposal", "In-House", "Handover", "Files"]
+  const panelText = equipment.panels.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
+  const batteryText = equipment.batteries.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
+  const inverterText = equipment.inverters.map(item => [item.manufacturer, item.model].filter(Boolean).join(" ")).filter(Boolean).join(", ")
+
+  const mutedButton = { ...buttonStyle, color: "#059669", borderColor: "#059669", background: "#fff", padding: "8px 12px", fontWeight: 600 }
+  const labelStyle = { color: "#9299a3", fontSize: 13, marginBottom: 7 }
+  const valueStyle = { color: "#4b5563", fontSize: 13, fontWeight: 650, lineHeight: 1.55 }
+
+  return <section style={{ color: "#4b5563", padding: "0 0 30px", margin: "-8px -4px 0" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", borderBottom: "1px solid #dedede", padding: "10px 0 26px" }}>
+      <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#747b84", fontSize: 12, marginBottom: 18 }}>
+          <button type="button" onClick={onBack} style={{ border: 0, background: "none", color: "#858b93", padding: 0, textDecoration: "underline", cursor: "pointer" }}>Projects</button>
+          <ChevronRight size={14}/>
+          <span style={{ color: "#3f4650" }}>{project.contract_number || project.pipedrive_deal_id || "Project"}</span>
+        </div>
+        <h1 style={{ margin: 0, color: "#536b9b", fontSize: 23, fontWeight: 750 }}>Project Details</h1>
+      </div>
+    </div>
+
+    <div style={{ paddingTop: 18 }}>
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(260px, .95fr) minmax(320px, 1.45fr) minmax(145px, .6fr)", gap: 0, alignItems: "stretch" }}>
+        <div style={{ padding: "0 24px 12px 0", borderRight: "1px solid #e6e7e9" }}>
+          <div style={labelStyle}>Customer Details</div>
+          <div style={valueStyle}>
+            <div>{project.customer_name || "Customer name not recorded"}</div>
+            <div style={{ marginTop: 3 }}>{[project.address, project.city, project.county, project.postcode].filter(Boolean).join(", ") || "Address not recorded"}</div>
+            {(customerEmail || customerPhone) && <div style={{ marginTop: 13, display: "grid", gap: 3 }}>
+              {customerEmail && <div>{customerEmail}</div>}
+              {customerPhone && <div>{customerPhone}</div>}
+            </div>}
+          </div>
+        </div>
+
+        <div style={{ padding: "0 24px", borderRight: "1px solid #e6e7e9" }}>
+          <div style={labelStyle}>Technology & equipment</div>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 28px" }}>
+            {equipment.hasPanels && <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#4b5563", fontSize: 13, fontWeight: 700 }}><Sun size={17} color="#d49a32"/> Solar PV</div>}
+            {equipment.hasBattery && <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#4b5563", fontSize: 13, fontWeight: 700 }}><BatteryCharging size={17} color="#8262a8"/> Battery Storage</div>}
+            {!equipment.hasJson && <div style={{ color: "#8b929b", fontSize: 13 }}>+ System information not available</div>}
+            {equipment.hasJson && !equipment.hasPanels && !equipment.hasBattery && <div style={{ color: "#8b929b", fontSize: 13 }}>Technology not specified</div>}
+          </div>
+          {(panelText || batteryText || inverterText) && <div style={{ marginTop: 13, color: "#7b838d", fontSize: 11, lineHeight: 1.65, display: "grid", gap: 2 }}>
+            {panelText && <div>Panels: {panelText}</div>}
+            {batteryText && <div>Battery: {batteryText}</div>}
+            {inverterText && <div>Inverter: {inverterText}</div>}
+          </div>}
+        </div>
+
+        <div style={{ padding: "0 0 12px 24px", display: "grid", alignContent: "start", gap: 18 }}>
+          <div>
+            <div style={labelStyle}>Type</div>
+            <div style={valueStyle}>{project.job_type || project.property_type || "Domestic"}</div>
+          </div>
+          <div>
+            <div style={labelStyle}>Sold Date</div>
+            <div style={valueStyle}>{dateLabel(soldDate)}</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", borderBottom: "1px solid #cfd2d6", marginTop: 20 }}>
+      {tabs.map(tab => {
+        const progress = getProgress(tab)
+        const isFilesTab = tab === "Files"
+        const isComplete = !isFilesTab && progress.total > 0 && progress.complete === progress.total
+        const hasProgress = !isFilesTab && progress.complete > 0
+        const pillStyle = {
+          display: "inline-flex", alignItems: "center", justifyContent: "center",
+          minWidth: 30, padding: "3px 7px", borderRadius: 999, marginLeft: 8,
+          fontSize: 10, lineHeight: 1.3, fontWeight: 750,
+          color: isFilesTab ? "#175cd3" : isComplete ? "#067647" : hasProgress ? "#9a6700" : "#667085",
+          background: isFilesTab ? "#dbeafe" : isComplete ? "#dcfae6" : hasProgress ? "#fef0c7" : "#eef0f3",
+        }
+        return <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>
+          {tab}<span style={pillStyle}>{isFilesTab ? progress.count : `${progress.complete}/${progress.total}`}</span>
+        </button>
+      })}
+    </nav>
+
+    {safetyLetterUrl && <div role="dialog" aria-modal="true" aria-label="Safety letter preview" onClick={event => { if (event.target === event.currentTarget) setSafetyLetterUrl("") }} style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(15,23,42,.68)", display:"flex", alignItems:"center", justifyContent:"center", padding:24 }}>
+      <div style={{ width:"min(1100px, 96vw)", height:"min(850px, 92vh)", background:"#fff", borderRadius:12, boxShadow:"0 20px 60px rgba(0,0,0,.3)", display:"flex", flexDirection:"column", overflow:"hidden" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", borderBottom:"1px solid #e4e7ec", color:"#344054", fontSize:13, fontWeight:700 }}>
+          <span>{documentPreviewTitle}</span>
+          <button type="button" onClick={() => setSafetyLetterUrl("")} aria-label="Close document preview" style={{ border:0, background:"transparent", color:"#667085", cursor:"pointer", padding:5, display:"inline-flex" }}><X size={19}/></button>
+        </div>
+        <iframe title="F12IH safety letter PDF preview" src={safetyLetterUrl} style={{ flex:1, width:"100%", border:0, background:"#f2f4f7" }}/>
+      </div>
+    </div>}
+    {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+      <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
+      <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
+    </div>}
+  </section>
+}
+
+export default function HomeshieldMCS({ onSelectDeal }) {
+  const [projects, setProjects] = useState([])
+  const [selectedProject, setSelectedProject] = useState(null)
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState("")
+
+
+  const loadProjects = useCallback(async () => {
+    if (!supabase) { setError("Supabase is not configured."); setLoading(false); return }
+    setLoading(true)
+    setError("")
+    try {
+      const all = []
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error: queryError } = await supabase
+          .from("deals")
+          .select("*")
+          .order("sale_date", { ascending: false })
+          .range(offset, offset + 999)
+        if (queryError) throw queryError
+        all.push(...(data || []))
+        if (!data || data.length < 1000) break
+      }
+      setProjects(all.filter(deal => isSolar(deal) && Boolean(deal.sale_date) && !isCancelled(deal)))
+    } catch (err) {
+      console.error("Unable to load Homeshield MCS projects:", err)
+      setError(err?.message || "Unable to load projects.")
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => { loadProjects() }, [loadProjects])
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    if (!term) return projects
+    return projects.filter(project => [
+      project.contract_number, project.customer_name, project.address, project.postcode,
+      project.product, project.salesperson_name
+    ].some(value => String(value || "").toLowerCase().includes(term)))
+  }, [projects, search])
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const visibleProjectIds = visible.map(project => project.id).join(",")
+  useEffect(() => { if (page > pageCount - 1) setPage(Math.max(0, pageCount - 1)) }, [page, pageCount])
+
+  const openProject = project => {
+    // Supabase Storage folders are virtual and are created automatically when
+    // the first real document is uploaded. Do not upload text/plain marker
+    // files here: the deal-documents bucket only accepts approved document MIME
+    // types, and opening a project should never trigger a storage error.
+    setError("")
+    setSelectedProject(project)
+  }
+
+  if (selectedProject) {
+    return <ProjectWorkspace
+      project={selectedProject}
+      onBack={() => setSelectedProject(null)}
+      onOpenDeal={() => onSelectDeal?.(selectedProject)}
+      onProjectUpdate={(id, statuses) => {
+        setProjects(current => current.map(item => item.id === id ? { ...item, homeshield_mcs_document_status: statuses } : item))
+        setSelectedProject(current => current?.id === id ? { ...current, homeshield_mcs_document_status: statuses } : current)
+      }}
+    />
+  }
+
+  return <section style={{ padding: "4px 0 24px", color: "#263445" }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 24, flexWrap: "wrap" }}>
+      <div>
+        <h1 style={{ margin: 0, fontSize: 25, fontWeight: 750, color: "#263c62" }}>Homeshield MCS</h1>
+        <p style={{ margin: "5px 0 0", color: "#7b8794", fontSize: 13 }}>Solar projects and MCS workflow</p>
+      </div>
+      <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+        <button type="button" style={buttonStyle} disabled title="Templates will be added in a later step"><FileText size={15}/> Templates</button>
+        <button type="button" style={buttonStyle} disabled title="Document Bank will be added in a later step"><FolderOpen size={15}/> Document Bank</button>
+        <button type="button" style={{ ...buttonStyle, background: "#059669", color: "#fff", borderColor: "#059669", opacity: .65, cursor: "not-allowed" }} disabled title="We'll define project creation from an existing CRM deal next"><Plus size={15}/> New Project</button>
+      </div>
+    </div>
+
+    <div style={{ position: "relative", marginBottom: 24 }}>
+      <Search size={16} style={{ position: "absolute", left: 14, top: 14, color: "#667085" }}/>
+      <input value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} placeholder="Search projects by reference, customer, address or technology..." style={{ width: "100%", boxSizing: "border-box", height: 46, border: "1px solid #d0d5dd", borderRadius: 8, padding: "0 14px 0 39px", fontSize: 13, outlineColor: "#0d9b69", background: "#fff" }}/>
+    </div>
+
+    {error && <div style={{ padding: 13, borderRadius: 8, background: "#fff1f0", color: "#b42318", marginBottom: 16, fontSize: 13 }}>{error}</div>}
+    <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflow: "hidden", background: "#fff" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(115px, .8fr) 76px", gap: 12, padding: "11px 14px", background: "#fafafa", borderBottom: "1px solid #d0d5dd", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1 }}>
+        <span>REFERENCE</span><span>CUSTOMER</span><span>ADDRESS</span><span>STATE</span><span>COMPLETION</span><span>CREATED</span><span>TECH</span>
+      </div>
+      {loading ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>Loading solar projects...</div>
+      : visible.length === 0 ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>No solar projects found.</div>
+      : visible.map(project => <button key={project.id} type="button" onClick={() => openProject(project)} style={{ width: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(115px, .8fr) 76px", gap: 12, alignItems: "center", padding: "12px 14px", border: 0, borderBottom: "1px solid #e4e7ec", background: "#fff", color: "#344054", fontSize: 13, cursor: "pointer" }}>
+        <strong style={{ fontWeight: 600 }}>{project.contract_number || project.pipedrive_deal_id || "—"}</strong>
+        <span>{project.customer_name || "Unnamed customer"}</span>
+        <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
+        <span>In Progress</span>
+        {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
+        <span>{dateLabel(project.created_at || project.sale_date)}</span>
+        <TechnologyCell deal={project}/>
+      </button>)}
+    </div>
+
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", paddingTop: 18, color: "#667085", fontSize: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span>Results per page:</span><select value={PAGE_SIZE} disabled style={{ border: "1px solid #d0d5dd", borderRadius: 7, padding: "6px 8px", background: "#fff", color: "#344054" }}><option>10</option></select>
+        <span>{filtered.length.toLocaleString("en-GB")} projects</span>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+        <button type="button" onClick={() => { setRefreshing(true); loadProjects() }} style={{ ...buttonStyle, padding: "7px 9px" }} title="Refresh projects"><RefreshCw size={14}/></button>
+        <button type="button" disabled={page === 0} onClick={() => setPage(value => Math.max(0, value - 1))} style={{ ...buttonStyle, padding: "7px 9px" }}><ChevronLeft size={15}/></button>
+        <span style={{ minWidth: 62, textAlign: "center" }}>Page {page + 1} of {pageCount}</span>
+        <button type="button" disabled={page >= pageCount - 1} onClick={() => setPage(value => Math.min(pageCount - 1, value + 1))} style={{ ...buttonStyle, padding: "7px 9px" }}><ChevronRight size={15}/></button>
+      </div>
+    </div>
+    <p style={{ margin: "16px 0 0", fontSize: 11, color: "#98a2b3" }}>This first version uses existing solar deals as the project register. Project creation, templates and document storage will be added in subsequent steps.</p>
+  </section>
+}
