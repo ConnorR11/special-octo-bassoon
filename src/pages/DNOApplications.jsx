@@ -85,6 +85,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [monthlyTurnaroundStats,setMonthlyTurnaroundStats] = useState({submitted:[],received:[]})
   const [turnaroundDateBasis,setTurnaroundDateBasis] = useState("submitted")
   const [turnaroundBreakdown,setTurnaroundBreakdown] = useState("type")
+  const [turnaroundMetric,setTurnaroundMetric] = useState("turnaround")
   const [submissionMethodStats,setSubmissionMethodStats] = useState([])
   const [turnaroundPeriodStats,setTurnaroundPeriodStats] = useState({ytd:{G98:null,G99:null},last4Weeks:{G98:null,G99:null},lastWeek:{G98:null,G99:null}})
   const [openSearch,setOpenSearch] = useState("")
@@ -677,6 +678,10 @@ export default function DNOApplications({ onSelectDeal }) {
             <button onClick={()=>setTurnaroundBreakdown("type")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundBreakdown==="type"?"#fff":"transparent",color:turnaroundBreakdown==="type"?"#175cd3":"#667085",boxShadow:turnaroundBreakdown==="type"?"0 1px 2px #00000012":"none"}}>G98 / G99</button>
             <button onClick={()=>setTurnaroundBreakdown("method")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundBreakdown==="method"?"#fff":"transparent",color:turnaroundBreakdown==="method"?"#175cd3":"#667085",boxShadow:turnaroundBreakdown==="method"?"0 1px 2px #00000012":"none"}}>Portal / Email</button>
           </div>
+          <div style={{display:"inline-flex",gap:4,padding:3,background:"#f2f4f7",borderRadius:8}}>
+            <button onClick={()=>setTurnaroundMetric("turnaround")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundMetric==="turnaround"?"#fff":"transparent",color:turnaroundMetric==="turnaround"?"#175cd3":"#667085",boxShadow:turnaroundMetric==="turnaround"?"0 1px 2px #00000012":"none"}}>Turnaround</button>
+            <button onClick={()=>setTurnaroundMetric("volume")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundMetric==="volume"?"#fff":"transparent",color:turnaroundMetric==="volume"?"#175cd3":"#667085",boxShadow:turnaroundMetric==="volume"?"0 1px 2px #00000012":"none"}}>Volume</button>
+          </div>
           <div style={{display:"flex",gap:18}}>
             {(turnaroundBreakdown==="type"?["G98","G99"]:["Portal","Email"]).map((name,index)=><span key={name} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:index===0?"#2563eb":"#16a34a",display:"inline-block"}}/>{name}</span>)}
           </div>
@@ -687,22 +692,23 @@ export default function DNOApplications({ onSelectDeal }) {
             const chartW=Math.max(640,chartStats.length*58), chartH=230, left=42, right=16, top=14, bottom=42
             const plotW=chartW-left-right, plotH=chartH-top-bottom
             const series=turnaroundBreakdown==="type"?["G98","G99"]:["Portal","Email"]
-            const values=chartStats.flatMap(item=>series.map(name=>item[name])).filter(value=>value!==null)
+            const values=chartStats.flatMap(item=>series.map(name=>turnaroundMetric==="volume"?item[name+"Count"]:item[name])).filter(value=>value!==null)
             const maxValue=Math.max(10,Math.ceil(Math.max(0,...values)/10)*10)
             const x=index=>left+(chartStats.length===1?plotW/2:index*plotW/(chartStats.length-1))
             const y=value=>top+plotH-(value/maxValue)*plotH
+            const metricLabel=turnaroundMetric==="volume"?"applications":"days"
             const points=type=>chartStats.map((item,index)=>item[type]===null?null:`${x(index)},${y(item[type])}`).filter(Boolean).join(" ")
-            return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:chartW,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label="Average turnaround in days by selected month for G98 and G99">
+            return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:chartW,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label={turnaroundMetric==="volume"?"Application volume by selected month":"Average turnaround in days by selected month"}>
               {Array.from({length:maxValue/10+1},(_,tick)=>tick*10).map(value=>{const yy=y(value);return <g key={value}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{value}</text></g>})}
               {chartStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
               {series.map((type,index)=>{
                 const color=index===0?"#2563eb":"#16a34a"
-                const pts=chartStats.map((item,i)=>item[type]===null?null:{x:x(i),y:y(item[type]),value:item[type],count:item[type+"Count"],month:item.month})
+                const pts=chartStats.map((item,i)=>{const value=turnaroundMetric==="volume"?item[type+"Count"]:item[type];return value===null||value===0?null:{x:x(i),y:y(value),value,count:item[type+"Count"],month:item.month}})
                 const segments=[]
                 let current=[]
                 pts.forEach(point=>{if(point)current.push(point);else if(current.length){segments.push(current);current=[]}})
                 if(current.length)segments.push(current)
-                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{type} · {point.month}: {point.value.toFixed(1)} days · n={point.count} applications</title><text x={point.x} y={point.y+(type==="G98"?15:-9)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>n={point.count}</text></g>)}</g>
+                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{type} · {point.month}: {turnaroundMetric==="volume"?point.value+" applications":point.value.toFixed(1)+" days"}{turnaroundMetric==="turnaround"?" · n="+point.count+" applications":""}</title>{turnaroundMetric==="turnaround"&&<text x={point.x} y={point.y+(type==="G98"?15:-9)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>n={point.count}</text>}</g>)}</g>
               })}
             </svg>
           })()}
