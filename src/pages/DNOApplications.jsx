@@ -81,6 +81,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [decisionStats,setDecisionStats] = useState([])
   const [dnoSupplierStats,setDnoSupplierStats] = useState([])
   const [submittedByStats,setSubmittedByStats] = useState([])
+  const [monthlySubmittedByStats,setMonthlySubmittedByStats] = useState({months:[],people:[]})
   const [submissionMethodStats,setSubmissionMethodStats] = useState([])
   const [turnaroundPeriodStats,setTurnaroundPeriodStats] = useState({ytd:{G98:null,G99:null},last4Weeks:{G98:null,G99:null},lastWeek:{G98:null,G99:null}})
   const [openSearch,setOpenSearch] = useState("")
@@ -211,6 +212,22 @@ export default function DNOApplications({ onSelectDeal }) {
         group.types[row.application_type].count += 1
       })
       setSubmittedByStats([...submittedByGroups.values()].map(group=>({...group,average:group.totalDays/group.count,types:Object.fromEntries(Object.entries(group.types).map(([type,value])=>[type,{...value,average:value.count?value.totalDays/value.count:null}]))})).sort((a,b)=>b.count-a.count))
+      const monthlySubmissionGroups = new Map()
+      const monthlyPeople = new Map()
+      allAppRows.forEach(row => {
+        if (!row.submitted_at) return
+        const month = String(row.submitted_at).slice(0,7)
+        const id = row.submitted_by ? String(row.submitted_by) : "unassigned"
+        const name = row.submitted_by ? (profileNames.get(id) || "Unknown user") : "Not assigned"
+        monthlyPeople.set(id, name)
+        if (!monthlySubmissionGroups.has(month)) monthlySubmissionGroups.set(month, new Map())
+        const people = monthlySubmissionGroups.get(month)
+        people.set(id, (people.get(id) || 0) + 1)
+      })
+      setMonthlySubmittedByStats({
+        months: [...monthlySubmissionGroups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([month,people])=>({month,counts:Object.fromEntries(people)})),
+        people: [...monthlyPeople.entries()].map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name))
+      })
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
       if (dealIds.length) {
@@ -582,6 +599,31 @@ export default function DNOApplications({ onSelectDeal }) {
         </div>}
       </div>
     </div>
+      <div style={{marginTop:20,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
+        <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Applications submitted by month</div>
+        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:16}}>All applications with a submitted date, stacked by the person recorded as submitted by.</div>
+        {monthlySubmittedByStats.months.length===0?<div style={{padding:20,textAlign:"center",fontSize:11,color:"#98a2b3"}}>No submitted applications to show.</div>:<>
+          <div style={{display:"flex",flexWrap:"wrap",gap:"8px 16px",marginBottom:14}}>
+            {monthlySubmittedByStats.people.map((person,index)=><div key={person.id} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:10,height:10,borderRadius:2,background:["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d"][index%8]}}/>{person.name}</div>)}
+          </div>
+          <div style={{display:"flex",alignItems:"stretch",gap:10,minHeight:230,overflowX:"auto",padding:"4px 4px 0"}}>
+            {monthlySubmittedByStats.months.map(month=>{
+              const total=Object.values(month.counts).reduce((sum,value)=>sum+value,0)
+              const maxTotal=Math.max(1,...monthlySubmittedByStats.months.map(item=>Object.values(item.counts).reduce((sum,value)=>sum+value,0)))
+              return <div key={month.month} style={{flex:"1 0 44px",minWidth:44,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-end",gap:6}}>
+                <div style={{fontSize:10,fontWeight:750,color:"#475467"}}>{total}</div>
+                <div title={month.month+" · "+total+" applications"} style={{width:"100%",height:175,display:"flex",flexDirection:"column",justifyContent:"flex-end",background:"#f8fafc",borderRadius:"5px 5px 0 0",overflow:"hidden"}}>
+                  {monthlySubmittedByStats.people.map((person,index)=>{
+                    const count=month.counts[person.id]||0
+                    return count>0?<div key={person.id} title={person.name+": "+count} style={{height:(count/maxTotal*100)+"%",minHeight:2,background:["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d"][index%8]}}/>:null
+                  })}
+                </div>
+                <div style={{fontSize:9,color:"#667085",whiteSpace:"nowrap"}}>{new Date(month.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</div>
+              </div>
+            })}
+          </div>
+        </>}
+      </div>
     )}
     {["missing","open","approvedMissing","complete"].includes(tab) && <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
