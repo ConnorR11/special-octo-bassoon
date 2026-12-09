@@ -128,7 +128,7 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
               <td style={{ ...cellStyle, textAlign: "center", padding: "8px 4px" }}>
                 {doc.ref === "CC6" ? <button type="button" aria-label="Expand CC6" aria-expanded={expandedDatasheets} onClick={() => setExpandedDatasheets(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedDatasheets ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button> : doc.ref === "F13IH" ? <button type="button" aria-label="Expand contract history" aria-expanded={expandedContracts} onClick={() => setExpandedContracts(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedContracts ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button> : null}
               </td>
-              <td style={cellStyle}>{doc.ref === "F13IH" || doc.ref === "CC6" ? "-" : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
+              <td style={cellStyle}>{doc.ref === "F13IH" || doc.ref === "CC6" || doc.ref === "ECOF" ? "-" : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
               <td style={cellStyle}>
                 <span>{doc.name}</span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 12, verticalAlign: "middle" }}>
