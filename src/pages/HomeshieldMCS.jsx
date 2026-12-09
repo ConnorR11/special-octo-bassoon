@@ -297,43 +297,7 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
               </tr>) : <tr><td colSpan={6} style={{...cellStyle,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</td></tr>}
             </>}
           </React.Fragment>)}
-          <tr>
-            <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales checklist" aria-expanded={expandedSalesChecklist} onClick={()=>setExpandedSalesChecklist(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesChecklist?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
-            <td style={cellStyle}>—</td>
-            <td style={cellStyle}>Sales Survey Checklist</td>
-            <td style={cellStyle}>—</td>
-            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"#12b76a":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"Complete":"Incomplete"}{!salesSurveyLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({salesSurveyQuestions.filter(([,key])=>getSalesSurveyAnswer(key)).length}/{salesSurveyQuestions.length})</span>}</span></td>
-            <td style={cellStyle}>—</td>
-          </tr>
-          {expandedSalesChecklist && (salesSurveyLoading
-            ? <tr><td colSpan={6} style={{...cellStyle,color:"#667085",fontSize:11}}>Loading saved checklist…</td></tr>
-            : salesSurveyQuestions.map(([question,key])=>{const answered=Boolean(getSalesSurveyAnswer(key));return <tr key={key}>
-              <td style={cellStyle}></td>
-              <td style={cellStyle}></td>
-              <td style={{...cellStyle,fontSize:11,color:"#667085"}}>{question}</td>
-              <td style={{...cellStyle,fontSize:12,fontWeight:650,color:answered?"#344054":"#98a2b3",whiteSpace:"pre-wrap"}}>{getSalesSurveyAnswer(key)||"Not answered"}</td>
-              <td style={cellStyle}><span style={autoStatusStyle(answered?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:answered?"#12b76a":"#f04438"}}/>{answered?"Complete":"Incomplete"}</span></td>
-              <td style={cellStyle}>—</td>
-            </tr>})
-          )}
-          <tr>
-            <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales photographs" aria-expanded={expandedSalesPhotos} onClick={()=>setExpandedSalesPhotos(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesPhotos?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
-            <td style={cellStyle}>—</td>
-            <td style={cellStyle}>Sales Photographs</td>
-            <td style={cellStyle}>{salesSurveyPhotos.length?formatStorageDate(salesSurveyPhotos[0]?.created_at):"—"}</td>
-            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyPhotos.length===0?"Incomplete":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"In Progress")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyPhotos.length===0?"#f04438":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"#12b76a":"#eaaa08"}}/>{salesPhotosLoading?"Loading…":salesSurveyPhotos.length===0?"Incomplete":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"In Progress"}{!salesPhotosLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({new Set(salesSurveyPhotos.map(photo=>photo.survey_section||"Front of Property")).size}/{salesPhotoSections.length})</span>}</span></td>
-            <td style={cellStyle}>—</td>
-          </tr>
-          {expandedSalesPhotos && <tr><td colSpan={6} style={{...cellStyle,padding:14}}>
-            {salesPhotosLoading?<div style={{fontSize:11,color:"#667085"}}>Loading saved photographs…</div>:salesPhotosError?<div role="alert" style={{fontSize:11,color:"#b42318"}}>{salesPhotosError}</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:12}}>
-              {salesPhotoSections.map(section=>{const photos=salesSurveyPhotos.filter(photo=>(photo.survey_section||"Front of Property")===section);return <div key={section} style={{border:"1px solid #eaecf0",borderRadius:7,overflow:"hidden",background:"#fff"}}>
-                <div style={{padding:"8px 10px",fontSize:11,fontWeight:700,color:"#344054",background:"#f8fafc",borderBottom:"1px solid #eaecf0"}}>{section}<span style={{float:"right",color:"#667085",fontWeight:500}}>{photos.length}</span></div>
-                <div style={{padding:8,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
-                  {photos.length?photos.map(photo=><button key={photo.id} type="button" onClick={()=>setSelectedSalesPhoto({url:salesSurveyPhotoUrls[photo.id],name:photo.file_name})} disabled={!salesSurveyPhotoUrls[photo.id]} title={photo.file_name} style={{border:0,padding:0,background:"#f2f4f7",borderRadius:5,overflow:"hidden",cursor:salesSurveyPhotoUrls[photo.id]?"zoom-in":"default",aspectRatio:"4 / 3"}}><img src={salesSurveyPhotoUrls[photo.id]||""} alt={photo.file_name||section} style={{width:"100%",height:"100%",objectFit:"cover"}}/></button>):<div style={{gridColumn:"1 / -1",padding:"12px 4px",fontSize:10,color:"#98a2b3",textAlign:"center"}}>No photos uploaded</div>}
-                </div>
-              </div>})}
-            </div>}
-          </td></tr>}
+
         </tbody>
       </table>
     </div>
@@ -385,6 +349,43 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
               <td style={cellStyle}>{solarBillDocument ? <button type="button" onClick={openSolarBill} disabled={solarBillLoading} title="View solar bill or EPVS waiver" style={{ ...smallButton, background: "#e0e7ff", color: "#344a78", cursor: solarBillLoading ? "wait" : "pointer", opacity: solarBillLoading ? .55 : 1 }}><Eye size={15}/></button> : "—"}</td>
             </tr>
             {solarBillError && <tr><td colSpan={6} role="alert" style={{ ...cellStyle, color: "#b42318" }}>{solarBillError}</td></tr>}
+          <tr>
+            <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales checklist" aria-expanded={expandedSalesChecklist} onClick={()=>setExpandedSalesChecklist(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesChecklist?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
+            <td style={cellStyle}>—</td>
+            <td style={cellStyle}>Sales Survey Checklist</td>
+            <td style={cellStyle}>—</td>
+            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"#12b76a":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"Complete":"Incomplete"}{!salesSurveyLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({salesSurveyQuestions.filter(([,key])=>getSalesSurveyAnswer(key)).length}/{salesSurveyQuestions.length})</span>}</span></td>
+            <td style={cellStyle}>—</td>
+          </tr>
+          {expandedSalesChecklist && (salesSurveyLoading
+            ? <tr><td colSpan={6} style={{...cellStyle,color:"#667085",fontSize:11}}>Loading saved checklist…</td></tr>
+            : salesSurveyQuestions.map(([question,key])=>{const answered=Boolean(getSalesSurveyAnswer(key));return <tr key={key}>
+              <td style={cellStyle}></td>
+              <td style={cellStyle}></td>
+              <td style={{...cellStyle,fontSize:11,color:"#667085"}}>{question}</td>
+              <td style={{...cellStyle,fontSize:12,fontWeight:650,color:answered?"#344054":"#98a2b3",whiteSpace:"pre-wrap"}}>{getSalesSurveyAnswer(key)||"Not answered"}</td>
+              <td style={cellStyle}><span style={autoStatusStyle(answered?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:answered?"#12b76a":"#f04438"}}/>{answered?"Complete":"Incomplete"}</span></td>
+              <td style={cellStyle}>—</td>
+            </tr>})
+          )}
+          <tr>
+            <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales photographs" aria-expanded={expandedSalesPhotos} onClick={()=>setExpandedSalesPhotos(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesPhotos?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
+            <td style={cellStyle}>—</td>
+            <td style={cellStyle}>Sales Photographs</td>
+            <td style={cellStyle}>{salesSurveyPhotos.length?formatStorageDate(salesSurveyPhotos[0]?.created_at):"—"}</td>
+            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyPhotos.length===0?"Incomplete":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"In Progress")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyPhotos.length===0?"#f04438":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"#12b76a":"#eaaa08"}}/>{salesPhotosLoading?"Loading…":salesSurveyPhotos.length===0?"Incomplete":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"In Progress"}{!salesPhotosLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({new Set(salesSurveyPhotos.map(photo=>photo.survey_section||"Front of Property")).size}/{salesPhotoSections.length})</span>}</span></td>
+            <td style={cellStyle}>—</td>
+          </tr>
+          {expandedSalesPhotos && <tr><td colSpan={6} style={{...cellStyle,padding:14}}>
+            {salesPhotosLoading?<div style={{fontSize:11,color:"#667085"}}>Loading saved photographs…</div>:salesPhotosError?<div role="alert" style={{fontSize:11,color:"#b42318"}}>{salesPhotosError}</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:12}}>
+              {salesPhotoSections.map(section=>{const photos=salesSurveyPhotos.filter(photo=>(photo.survey_section||"Front of Property")===section);return <div key={section} style={{border:"1px solid #eaecf0",borderRadius:7,overflow:"hidden",background:"#fff"}}>
+                <div style={{padding:"8px 10px",fontSize:11,fontWeight:700,color:"#344054",background:"#f8fafc",borderBottom:"1px solid #eaecf0"}}>{section}<span style={{float:"right",color:"#667085",fontWeight:500}}>{photos.length}</span></div>
+                <div style={{padding:8,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
+                  {photos.length?photos.map(photo=><button key={photo.id} type="button" onClick={()=>setSelectedSalesPhoto({url:salesSurveyPhotoUrls[photo.id],name:photo.file_name})} disabled={!salesSurveyPhotoUrls[photo.id]} title={photo.file_name} style={{border:0,padding:0,background:"#f2f4f7",borderRadius:5,overflow:"hidden",cursor:salesSurveyPhotoUrls[photo.id]?"zoom-in":"default",aspectRatio:"4 / 3"}}><img src={salesSurveyPhotoUrls[photo.id]||""} alt={photo.file_name||section} style={{width:"100%",height:"100%",objectFit:"cover"}}/></button>):<div style={{gridColumn:"1 / -1",padding:"12px 4px",fontSize:10,color:"#98a2b3",textAlign:"center"}}>No photos uploaded</div>}
+                </div>
+              </div>})}
+            </div>}
+          </td></tr>}
           </tbody>
         </table>
       </div>
