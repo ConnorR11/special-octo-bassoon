@@ -70,7 +70,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CC6", name: "Manufacturers Data Sheets", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -80,7 +80,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
   const autoStatusStyle = status => ({ display:"inline-flex", alignItems:"center", gap:6, minWidth:130, padding:"8px 10px", border:"1px solid #d0d5dd", borderRadius:5, background:"#f9fafb", color:status === "Complete" || status === "Included Elsewhere" ? "#067647" : status === "In Progress" ? "#9a6700" : status === "Incomplete" ? "#b42318" : "#667085", fontSize:11, fontWeight:650 })
   return <div style={{ padding: "16px 0 24px" }}>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
-      <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
+      <table style={{ width: "100%", minWidth: 1050, borderCollapse: "collapse" }}>
         <thead><tr>
           <th style={{ ...headerStyle, width: 42 }}></th>
           <th style={{ ...headerStyle, width: "9%" }}>REF</th>
@@ -114,7 +114,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
               </td>
             </tr>
             {doc.ref === "CC6" && expandedDatasheets && <tr>
-              <td colSpan={5} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
+              <td colSpan={6} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
                 <div style={{ width:"100%", background:"#fff" }}>
                   {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318",background:"#fff"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"42px 9% 43% 190px 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? "1px solid #eaecf0" : "1px solid #eaecf0"}}>
                     <div />
@@ -149,7 +149,7 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
 ]
 
-function InHouseTab({ statuses, onStatusChange, overstayStatus = "N/A", onViewOverstay, viewingOverstay = false }) {
+function InHouseTab({ statuses, onStatusChange, overstayStatus = "N/A", onViewOverstay, viewingOverstay = false, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -257,7 +257,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   }))
   return { complete: required.filter(Boolean).length, total: required.length }
 }
-function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onViewCC4, viewingCC4 = false }) {
+function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const [expanded, setExpanded] = useState({})
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
@@ -266,7 +266,7 @@ function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onVi
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
   return <div style={{ padding: "16px 0 24px" }}>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
-      <table style={{ width: "100%", minWidth: 900, borderCollapse: "collapse" }}>
+      <table style={{ width: "100%", minWidth: 1100, borderCollapse: "collapse" }}>
         <thead><tr>
           <th style={{ ...headerStyle, width: 42 }}></th>
           <th style={{ ...headerStyle, width: "9%" }}>REF</th>
@@ -800,7 +800,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
