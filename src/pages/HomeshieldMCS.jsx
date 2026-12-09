@@ -502,6 +502,28 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [contractCheckError, setContractCheckError] = useState("")
   const [contractCheckFinished, setContractCheckFinished] = useState(false)
   const [datasheetCheck, setDatasheetCheck] = useState(() => savedAutomatic.CC6?.result ? { ...savedAutomatic.CC6.result, loading:false } : { loading:true, status:project.homeshield_mcs_document_status?.Proposal?.CC6 || null, components:[], found:[] })
+  const [salesSupplementalDocuments, setSalesSupplementalDocuments] = useState({ surveyVideo: false, solarBill: false })
+  useEffect(() => {
+    let active = true
+    const loadSalesSupplementalDocuments = async () => {
+      const dealId = String(project?.id || "").trim()
+      if (!dealId) { setSalesSupplementalDocuments({ surveyVideo: false, solarBill: false }); return }
+      try {
+        const [{ data: video, error: videoError }, { data: bill, error: billError }] = await Promise.all([
+          supabase.from("deal_documents").select("id").eq("deal_id", dealId).eq("category", "survey_video").limit(1).maybeSingle(),
+          supabase.from("deal_documents").select("id").eq("deal_id", dealId).eq("category", "electricity_bill_epvs_waiver").limit(1).maybeSingle()
+        ])
+        if (videoError) throw videoError
+        if (billError) throw billError
+        if (active) setSalesSupplementalDocuments({ surveyVideo: Boolean(video), solarBill: Boolean(bill) })
+      } catch (error) {
+        console.error("Unable to load Sales & Surveys completion:", error)
+        if (active) setSalesSupplementalDocuments({ surveyVideo: false, solarBill: false })
+      }
+    }
+    loadSalesSupplementalDocuments()
+    return () => { active = false }
+  }, [project?.id])
   useEffect(() => {
     let active = true
     const controller = new AbortController()
@@ -925,14 +947,16 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const statuses = documentStatuses[section] || {}
     const complete = docs.filter(doc => {
       if (section === "Handover" && doc.ref === "CC4") return cc4Document.status === "Complete"
-      if (section === "Proposal" && doc.ref === "F02H") return overstayDocument.checked && overstayDocument.status === "Complete"
+      if (section === "Proposal" && doc.ref === "F02H") return overstayDocument.checked && ["Complete", "N/A"].includes(overstayDocument.status)
       if (section === "Proposal" && doc.ref === "ECOF") return ecofDocument.checked && ecofDocument.status === "Complete"
       if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
       if (section === "Proposal" && doc.ref === "CC6") return datasheetCheck.status === "Complete"
       if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
       return statuses[doc.ref] === "Complete"
     }).length
-    return { complete, total: docs.length }
+    const supplementalComplete = section === "Proposal" ? Number(salesSupplementalDocuments.surveyVideo) + Number(salesSupplementalDocuments.solarBill) : 0
+    const supplementalTotal = section === "Proposal" ? 2 : 0
+    return { complete: complete + supplementalComplete, total: docs.length + supplementalTotal }
   }
   const equipment = getProjectEquipment(project)
   const customerEmail = project.email || project.email_address || project.customer_email || ""
