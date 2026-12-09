@@ -78,37 +78,6 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
-  const [epvsApplication, setEpvsApplication] = useState(null)
-  const [epvsLoading, setEpvsLoading] = useState(true)
-  const [epvsError, setEpvsError] = useState("")
-  useEffect(() => {
-    let active = true
-    const loadEpvsApplication = async () => {
-      setEpvsLoading(true)
-      setEpvsError("")
-      try {
-        const { data, error } = await supabase.from("epvs_submissions")
-          .select("status,epvs_created_at,epvs_updated_at,last_activity_at,epvs_validation_id")
-          .eq("linked_deal_id", projectId)
-          .order("last_activity_at", { ascending: false, nullsFirst: false })
-          .order("epvs_updated_at", { ascending: false, nullsFirst: false })
-          .limit(1)
-          .maybeSingle()
-        if (error) throw error
-        if (active) setEpvsApplication(data || null)
-      } catch (error) {
-        if (active) setEpvsError(error?.message || "Unable to load EPVS application status.")
-      } finally {
-        if (active) setEpvsLoading(false)
-      }
-    }
-    if (projectId) loadEpvsApplication()
-    else setEpvsLoading(false)
-    return () => { active = false }
-  }, [projectId])
-  const epvsStatus = epvsApplication?.status || "Not Submitted"
-  const epvsTone = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) ? "#b42318" : epvsApplication ? "#9a6700" : "#b42318"
-  const epvsDot = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
   const [expandedDatasheets, setExpandedDatasheets] = useState(false)
   const [expandedSalesChecklist, setExpandedSalesChecklist] = useState(false)
   const [expandedSalesPhotos, setExpandedSalesPhotos] = useState(false)
@@ -450,6 +419,37 @@ function InHouseTab({ projectId, statuses, onStatusChange, documentCreatedDates 
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  const [epvsApplication, setEpvsApplication] = useState(null)
+  const [epvsLoading, setEpvsLoading] = useState(true)
+  const [epvsError, setEpvsError] = useState("")
+  useEffect(() => {
+    let active = true
+    const loadEpvsApplication = async () => {
+      setEpvsLoading(true)
+      setEpvsError("")
+      try {
+        const { data, error } = await supabase.from("epvs_submissions")
+          .select("status,epvs_created_at,epvs_updated_at,last_activity_at,epvs_validation_id")
+          .eq("linked_deal_id", projectId)
+          .order("last_activity_at", { ascending: false, nullsFirst: false })
+          .order("epvs_updated_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle()
+        if (error) throw error
+        if (active) setEpvsApplication(data || null)
+      } catch (error) {
+        if (active) setEpvsError(error?.message || "Unable to load EPVS application status.")
+      } finally {
+        if (active) setEpvsLoading(false)
+      }
+    }
+    if (projectId) loadEpvsApplication()
+    else setEpvsLoading(false)
+    return () => { active = false }
+  }, [projectId])
+  const epvsStatus = epvsApplication?.status || "Not Submitted"
+  const epvsTone = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) ? "#b42318" : epvsApplication ? "#9a6700" : "#b42318"
+  const epvsDot = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
   return <div style={{ padding: "16px 0 24px" }}>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
