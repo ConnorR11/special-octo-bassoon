@@ -455,6 +455,10 @@ function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChang
   const epvsTone = epvsApproved ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#b42318" : "#9a6700"
   const epvsDot = epvsApproved ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
   return <div style={{ padding: "16px 0 24px" }}>
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, flexWrap:"wrap", padding:"14px 16px", marginBottom:16, border:"1px solid #d0d5dd", borderRadius:9, background:"#fff" }}>
+      <div><div style={{ fontSize:13, fontWeight:700, color:"#344054" }}>MCS Handover Pack Sent</div><div style={{ marginTop:4, fontSize:11, color:"#667085" }}>Record the date the complete handover pack was sent to the customer.</div></div>
+      <div style={{ display:"flex", alignItems:"center", gap:9 }}><input aria-label="MCS handover pack sent date" type="date" value={sentDate || ""} onChange={event=>onSentDateChange?.(event.target.value)} style={{ border:"1px solid #d0d5dd", borderRadius:6, padding:"8px 10px", color:"#344054", fontSize:12 }}/><span style={{ minWidth:58, fontSize:11, color:savingSentDate?"#9a6700":"#667085" }}>{savingSentDate?"Saving…":sentDate?"Saved":"Not sent"}</span></div>
+    </div>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
         <thead><tr>
@@ -560,7 +564,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   }))
   return { complete: required.filter(Boolean).length, total: required.length }
 }
-function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate }) {
+function HandoverTab({ statuses, onStatusChange, sentDate = "", onSentDateChange, savingSentDate = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const [expanded, setExpanded] = useState({})
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
@@ -618,6 +622,8 @@ function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onVi
 
 function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [activeTab, setActiveTab] = useState("Proposal")
+  const [handoverSentDate, setHandoverSentDate] = useState(project.mcs_handover_pack_sent_date || "")
+  const [savingHandoverSentDate, setSavingHandoverSentDate] = useState(false)
   const [documentStatuses, setDocumentStatuses] = useState(() => buildDocumentStatuses(project.homeshield_mcs_document_status))
   const [statusSaveError, setStatusSaveError] = useState("")
   const [generatingSafetyLetter, setGeneratingSafetyLetter] = useState(false)
@@ -723,6 +729,20 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     checkDatasheets()
     return () => { active = false }
   }, [project.id, contractCheckFinished])
+  const updateHandoverSentDate = async value => {
+    const previous = handoverSentDate
+    setHandoverSentDate(value)
+    setSavingHandoverSentDate(true)
+    setStatusSaveError("")
+    const { error } = await supabase.from("deals").update({ mcs_handover_pack_sent_date: value || null }).eq("id", project.id)
+    if (error) {
+      setHandoverSentDate(previous)
+      setStatusSaveError("Unable to save the MCS handover pack sent date. Please try again.")
+    } else {
+      onProjectUpdate?.(project.id, { mcs_handover_pack_sent_date: value || null })
+    }
+    setSavingHandoverSentDate(false)
+  }
   const updateDocumentStatus = async (section, ref, status) => {
     if (section === "Proposal" && ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return
     const previous = documentStatuses
@@ -1195,7 +1215,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} sentDate={handoverSentDate} onSentDateChange={updateHandoverSentDate} savingSentDate={savingHandoverSentDate} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
@@ -1268,9 +1288,9 @@ export default function HomeshieldMCS({ onSelectDeal }) {
       project={selectedProject}
       onBack={() => setSelectedProject(null)}
       onOpenDeal={() => onSelectDeal?.(selectedProject)}
-      onProjectUpdate={(id, statuses) => {
-        setProjects(current => current.map(item => item.id === id ? { ...item, homeshield_mcs_document_status: statuses } : item))
-        setSelectedProject(current => current?.id === id ? { ...current, homeshield_mcs_document_status: statuses } : current)
+      onProjectUpdate={(id, patch) => {
+        setProjects(current => current.map(item => item.id === id ? { ...item, ...(patch?.Handover || patch?.Proposal || patch?.["In-House"] ? { homeshield_mcs_document_status: patch } : patch) } : item))
+        setSelectedProject(current => current?.id === id ? { ...current, ...(patch?.Handover || patch?.Proposal || patch?.["In-House"] ? { homeshield_mcs_document_status: patch } : patch) } : current)
       }}
     />
   }
