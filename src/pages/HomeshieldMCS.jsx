@@ -91,6 +91,11 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
   const salesSurveyQuestions = [
     ["Is this home in a listed building or in a conservation area?", "listed_conservation"], ["Is it a suspended or concrete floor?", "floor_type"], ["Where is the main fusebox located?", "fusebox_location"], ["How far is the fusebox from the intended fit location of the battery/inverter?", "fusebox_distance"], ["How long is the DC run?", "dc_run"], ["Where will the battery/inverter be located?", "inverter_location"], ["Is the battery/inverter being installed on the south facing wall?", "south_wall"], ["Is a canopy or a fireproof encasement being fitted?", "canopy_fireproof"], ["What type of external walls are there?", "external_walls"], ["Building Width", "building_width"], ["Building Height", "building_height"], ["Height of roof from loft-hatch", "roof_height_loft"], ["Roof Tile Type", "roof_tile_type"], ["Condition of Roof", "roof_condition"], ["Shading Issues", "shading_issues"], ["Roof Obstructions", "roof_obstructions"], ["Any Access Issues", "access_issues"], ["Can scaffolding be erected?", "scaffolding"], ["Does customer Wi-Fi reach the battery/inverter?", "wifi_reach"], ["What is the size of the cut out switch?", "cutout_size"], ["What is the customer’s MPAN number?", "mpan"], ["Are there any high energy appliances?", "high_energy_appliances"], ["Is there sufficient loft access?", "loft_access"], ["Does the customer consent to Copex/trunking around the building? (If loft access is insufficient)", "copex_consent"], ["Does the customer have an existing solar system?", "existing_solar"], ["How many panels? (And their output)", "existing_panels"], ["Type & Size of Inverter", "existing_inverter"]
   ]
+  const getSalesSurveyAnswer = key => {
+    const existingSolarAnswer = String(salesSurveyAnswers.existing_solar || "").trim().toLowerCase()
+    if (existingSolarAnswer === "no" && (key === "existing_panels" || key === "existing_inverter")) return "N/A"
+    return String(salesSurveyAnswers[key] || "").trim()
+  }
   const salesPhotoSections = ["Front of Property", "Rear of Property", "Side of Property", "Close Up of Consumer Unit", "Close Up of Electricity Meter", "Close Up of Cut Out", "Wide Of Consumer Unit", "Loft Access Point", "Loft Roof Truss", "Internal DC Route", "External DC Route", "Proposed Inverter Location", "Proposed Battery Location", "Proposed Canopy Location", "Proposed Panel Layout", "Alternative Roof Elevations", "Existing Solar Equipment", "Existing EV Charger", "High Electrical Usage Items", "Shading Issues"]
   const [expandedContracts, setExpandedContracts] = useState(false)
   const [contractHistory, setContractHistory] = useState([])
@@ -297,16 +302,16 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
             <td style={cellStyle}>—</td>
             <td style={cellStyle}>Sales Survey Checklist</td>
             <td style={cellStyle}>—</td>
-            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"#12b76a":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"Complete":"Incomplete"}{!salesSurveyLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length}/{salesSurveyQuestions.length})</span>}</span></td>
+            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"#12b76a":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.every(([,key])=>getSalesSurveyAnswer(key))?"Complete":"Incomplete"}{!salesSurveyLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({salesSurveyQuestions.filter(([,key])=>getSalesSurveyAnswer(key)).length}/{salesSurveyQuestions.length})</span>}</span></td>
             <td style={cellStyle}>—</td>
           </tr>
           {expandedSalesChecklist && (salesSurveyLoading
             ? <tr><td colSpan={6} style={{...cellStyle,color:"#667085",fontSize:11}}>Loading saved checklist…</td></tr>
-            : salesSurveyQuestions.map(([question,key])=>{const answered=Boolean(String(salesSurveyAnswers[key]||"").trim());return <tr key={key}>
+            : salesSurveyQuestions.map(([question,key])=>{const answered=Boolean(getSalesSurveyAnswer(key));return <tr key={key}>
               <td style={cellStyle}></td>
               <td style={cellStyle}></td>
               <td style={{...cellStyle,fontSize:11,color:"#667085"}}>{question}</td>
-              <td style={{...cellStyle,fontSize:12,fontWeight:650,color:answered?"#344054":"#98a2b3",whiteSpace:"pre-wrap"}}>{String(salesSurveyAnswers[key]||"").trim()||"Not answered"}</td>
+              <td style={{...cellStyle,fontSize:12,fontWeight:650,color:answered?"#344054":"#98a2b3",whiteSpace:"pre-wrap"}}>{getSalesSurveyAnswer(key)||"Not answered"}</td>
               <td style={cellStyle}><span style={autoStatusStyle(answered?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:answered?"#12b76a":"#f04438"}}/>{answered?"Complete":"Incomplete"}</span></td>
               <td style={cellStyle}>—</td>
             </tr>})
