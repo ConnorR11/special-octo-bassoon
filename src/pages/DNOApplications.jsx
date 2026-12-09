@@ -6,6 +6,7 @@ import { downloadG98Form } from "./MissingMPAN"
 const PAGE_SIZE = 30
 const OPEN_STATUSES = ["Draft", "Submitted", "More Information Required"]
 const COMPLETE_STATUSES = ["Approved", "Rejected"]
+const EXCLUDED_APPLICATION_STATUSES = ["Superseded"]
 const inputStyle = { padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:13,background:"#fff",width:"100%",boxSizing:"border-box" }
 const buttonStyle = { border:0,borderRadius:8,padding:"9px 12px",fontWeight:650,fontSize:12,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:7 }
 const cardStyle = { background:"#fff",border:"1px solid #e5eaf0",borderRadius:12,overflow:"hidden" }
@@ -126,7 +127,8 @@ export default function DNOApplications({ onSelectDeal }) {
       if (solarResult.error) throw solarResult.error
       if (profilesResult.error) throw profilesResult.error
       setProfiles(profilesResult.data || [])
-      const allAppRows = appsResult.data || []
+      // Superseded applications remain in the database for audit history, but are excluded from operational queries.
+      const allAppRows = (appsResult.data || []).filter(row => !EXCLUDED_APPLICATION_STATUSES.includes(String(row.status || "").trim()))
       const solarDeals = solarResult.data || []
       const eligibleSolarDeals = solarDeals.filter(deal => !["customer cancelled","decline"].includes(String(deal.pipedrive_stage || "").trim().toLowerCase()))
       const applicationsByDeal = new Map()
@@ -560,9 +562,16 @@ export default function DNOApplications({ onSelectDeal }) {
         .update(payload).eq("id", editingApplication.id)
       if (saveError) throw saveError
       const updatedRow = { ...editingApplication, ...payload }
-      setOpenRows(rows => COMPLETE_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : OPEN_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
-      setCompleteRows(rows => OPEN_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : COMPLETE_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
-      setApprovedMissingRows(rows => payload.status === "Approved" && missingApplicationFields(updatedRow).length > 0 ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows.filter(row=>row.id!==editingApplication.id))
+      if (EXCLUDED_APPLICATION_STATUSES.includes(String(payload.status || "").trim())) {
+        setOpenRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
+        setCompleteRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
+        setApprovedMissingRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
+        setDuplicateRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
+      } else {
+        setOpenRows(rows => COMPLETE_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : OPEN_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
+        setCompleteRows(rows => OPEN_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : COMPLETE_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
+        setApprovedMissingRows(rows => payload.status === "Approved" && missingApplicationFields(updatedRow).length > 0 ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows.filter(row=>row.id!==editingApplication.id))
+      }
       setEditingApplication(null)
       setRefreshKey(v=>v+1)
     } catch (e) {
@@ -892,7 +901,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <div style={{fontSize:13,fontWeight:800,color:"#175cd3",marginBottom:12,paddingBottom:8,borderBottom:"1px solid #e5eaf0"}}>Export MPAN info</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN<input value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}/></label>
-              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option></select></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option><option>Superseded</option></select></label>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN received<input type="date" value={applicationForm.export_mpan_received_at} onChange={e=>setApplicationForm(f=>({...f,export_mpan_received_at:e.target.value}))} style={inputStyle}/></label>
             </div>
           </section>
