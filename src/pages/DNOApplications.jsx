@@ -283,7 +283,8 @@ export default function DNOApplications({ onSelectDeal }) {
     let eligible = missingRows
     if(includeCompletedDeals) eligible = eligible.filter(d=>!!d.installation_completion_date)
     if(includeInstallationStartDeals) {
-      const today = new Date().toISOString().slice(0,10)
+      const now = new Date()
+      const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`
       eligible = eligible.filter(d => d.installation_start_date && String(d.installation_start_date).slice(0,10) < today)
     }
     const term=missingSearch.trim().toLowerCase()
