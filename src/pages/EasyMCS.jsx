@@ -63,7 +63,7 @@ function getProjectEquipment(project) {
 }
 
 const PROPOSAL_DOCUMENTS = [
-  { ref: "F13IH", name: "Contract of Sale (inc. Cancellation Form)", panels: true, battery: true, refresh: true },
+  { ref: "F13IH", name: "Contract of Sale / Latest Variation", panels: true, battery: true, refresh: true },
   { ref: "F12IH", name: "Ensuring Safety at Home During Installation Work", panels: true, battery: true, refresh: true },
   { ref: "F71", name: "Solar PV & Battery Performance Estimate", panels: false, battery: true, refresh: true },
   { ref: "CC1", name: "Consumer Code Leaflet", panels: true, battery: true, refresh: false },
@@ -506,18 +506,23 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       const appointmentId = String(project.appointment_row_id || "").trim()
       if (appointmentId && !appointmentId.includes("/") && !appointmentId.includes("..")) {
         jobs.push(["F13IH", "signatures", "contract-pdfs/" + appointmentId + "/__folder_lookup__"])
+      jobs.push(["F13IH_CVF", "signatures", "cvf-pdfs/" + appointmentId + "/__folder_lookup__"])
       }
       if (overstayDocument.storagePath) jobs.push(["F02H", "overstay-forms", overstayDocument.storagePath])
       for (const item of datasheetCheck?.components || []) {
         if (item?.found && item?.datasheetPath) jobs.push(["CC6:" + item.type, "product-datasheets", item.datasheetPath])
       }
       await Promise.all(jobs.map(async ([key, bucket, path]) => {
-        if (key === "F13IH") {
-          const folder = "contract-pdfs/" + appointmentId
+        if (key === "F13IH" || key === "F13IH_CVF") {
+          const folder = key === "F13IH" ? "contract-pdfs/" + appointmentId : "cvf-pdfs/" + appointmentId
           const { data, error } = await supabase.storage.from(bucket).list(folder, { limit: 100, sortBy: { column: "name", order: "desc" } })
           if (!error) {
-            const pdf = (data || []).find(file => file?.name && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
-            if (pdf?.created_at) dates[key] = pdf.created_at
+            const pdfs = (data || []).filter(file => file?.name && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+            const latest = pdfs.sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0))[0]
+            if (latest?.created_at) {
+              const previous = dates.F13IH ? new Date(dates.F13IH).getTime() : 0
+              if (new Date(latest.created_at).getTime() > previous) dates.F13IH = latest.created_at
+            }
           }
           return
         }
@@ -569,15 +574,20 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     try {
       const appointmentRowId = String(project.appointment_row_id || "").trim()
       if (!appointmentRowId || appointmentRowId.includes("/") || appointmentRowId.includes("..")) throw new Error("The contract folder could not be identified.")
-      const folder = "contract-pdfs/" + appointmentRowId
-      const { data: files, error: listError } = await supabase.storage.from("signatures").list(folder, { limit:100, sortBy:{ column:"name", order:"desc" } })
-      if (listError) throw listError
-      const pdf = (files || []).find(file => file?.name && !file.name.startsWith(".") && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
-      if (!pdf) throw new Error("No contract PDF is currently available.")
-      const { data, error } = await supabase.storage.from("signatures").createSignedUrl(folder + "/" + pdf.name, 300)
+      const folders = ["contract-pdfs/" + appointmentRowId, "cvf-pdfs/" + appointmentRowId]
+      const listed = await Promise.all(folders.map(async folder => {
+        const { data: files, error } = await supabase.storage.from("signatures").list(folder, { limit:100, sortBy:{ column:"name", order:"desc" } })
+        if (error) throw error
+        return (files || [])
+          .filter(file => file?.name && !file.name.startsWith(".") && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+          .map(file => ({ ...file, folder, storagePath: folder + "/" + file.name }))
+      }))
+      const pdf = listed.flat().sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0) || b.name.localeCompare(a.name))[0]
+      if (!pdf) throw new Error("No contract or contract variation PDF is currently available.")
+      const { data, error } = await supabase.storage.from("signatures").createSignedUrl(pdf.storagePath, 300)
       if (error) throw error
-      if (!data?.signedUrl) throw new Error("Unable to create a secure link for the contract.")
-      setDocumentPreviewTitle("Contract of Sale")
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link for the latest contract document.")
+      setDocumentPreviewTitle(pdf.folder.startsWith("cvf-pdfs/") ? "Latest Contract Variation Form" : "Contract of Sale")
       setSafetyLetterUrl(data.signedUrl)
     } catch (error) {
       setStatusSaveError("Unable to open the contract: " + (error?.message || "Please try again."))
