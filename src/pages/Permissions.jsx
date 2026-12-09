@@ -130,6 +130,8 @@ export default function Permissions() {
     finally { setSaving(false) }
   }
 
+  function sidebarStatus(level) { return level && level !== "none" ? "Shown in sidebar" : "Hidden from sidebar" }
+
   function accessSelect(scope, moduleId) {
     return <select value={draft[scope]?.[moduleId] || "none"} onChange={e => setAccess(scope, moduleId, e.target.value)}
       style={{ minWidth: 142, border: "1px solid #d8e0e7", borderRadius: 8, padding: "8px 10px", background: "#fff", color: "#18364b", fontSize: 13 }}>
@@ -144,7 +146,7 @@ export default function Permissions() {
   return <div style={{ maxWidth: 1400, margin: "0 auto", color: "#17364b" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
       <div><div style={{ display: "flex", alignItems: "center", gap: 10 }}><ShieldCheck size={23}/><h1 style={{ margin: 0, fontSize: 25 }}>CRM Permissions</h1></div>
-        <p style={{ margin: "7px 0 0", color: "#6b7d8b", fontSize: 14 }}>Manage department access, role defaults and individual exceptions across the shared CRM.</p></div>
+        <p style={{ margin: "7px 0 0", color: "#6b7d8b", fontSize: 14 }}>Manage module access and sidebar visibility through department defaults, role defaults and individual exceptions.</p></div>
       <button type="button" style={button} onClick={load} disabled={loading}><RefreshCw size={15}/>Refresh</button>
     </div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 12, marginBottom: 18 }}>
@@ -158,23 +160,23 @@ export default function Permissions() {
     {loading ? <div style={panel}>Loading permissions…</div> : <>
       {tab==="departments" && <section style={panel}>
         <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:16 }}>
-          <div><h2 style={{margin:0,fontSize:18}}>Department defaults</h2><p style={{margin:"5px 0 0",fontSize:13,color:"#718391"}}>Set the starting access level for every module in a department.</p></div>
+          <div><h2 style={{margin:0,fontSize:18}}>Department defaults</h2><p style={{margin:"5px 0 0",fontSize:13,color:"#718391"}}>No access hides the module from the sidebar; View or Edit makes it visible.</p></div>
           <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
             <select value={selectedDepartment} onChange={e=>setSelectedDepartment(e.target.value)} style={{padding:"9px 12px",border:"1px solid #d8e0e7",borderRadius:8,minWidth:180}}>{departmentRows.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>
             <button type="button" style={primary} disabled={saving||!selectedDepartment} onClick={saveDepartment}><Save size={15}/>{saving?"Saving…":"Save defaults"}</button>
           </div>
         </div>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
-          <thead><tr style={{textAlign:"left",color:"#718391",borderBottom:"1px solid #e6ebef"}}><th style={{padding:"11px 8px"}}>CRM module</th><th style={{padding:"11px 8px"}}>Area</th><th style={{padding:"11px 8px",width:190}}>Default access</th></tr></thead>
-          <tbody>{filteredModules.map(m=><tr key={m.id} style={{borderBottom:"1px solid #edf0f3"}}><td style={{padding:"11px 8px",fontWeight:650}}>{m.name}</td><td style={{padding:"11px 8px",color:"#718391"}}>{m.department_key?.replace(/_/g," ")||"General"}</td><td style={{padding:"7px 8px"}}>{accessSelect(`dept:${selectedDepartment}`,m.id)}</td></tr>)}</tbody>
+          <thead><tr style={{textAlign:"left",color:"#718391",borderBottom:"1px solid #e6ebef"}}><th style={{padding:"11px 8px"}}>CRM module</th><th style={{padding:"11px 8px"}}>Area</th><th style={{padding:"11px 8px",width:190}}>Default access</th><th style={{padding:"11px 8px",width:170}}>Sidebar visibility</th></tr></thead>
+          <tbody>{filteredModules.map(m=><tr key={m.id} style={{borderBottom:"1px solid #edf0f3"}}><td style={{padding:"11px 8px",fontWeight:650}}>{m.name}</td><td style={{padding:"11px 8px",color:"#718391"}}>{m.department_key?.replace(/_/g," ")||"General"}</td><td style={{padding:"7px 8px"}}>{accessSelect(`dept:${selectedDepartment}`,m.id)}</td><td style={{padding:"11px 8px",color:(draft[`dept:${selectedDepartment}`]?.[m.id]||"none")==="none"?"#9b4b42":"#26734d",fontWeight:600}}>{sidebarStatus(draft[`dept:${selectedDepartment}`]?.[m.id]||"none")}</td></tr>)}</tbody>
         </table></div>
       </section>}
       {tab==="roles" && <section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:16}}>
-          <div><h2 style={{margin:0,fontSize:18}}>Role defaults</h2><p style={{margin:"5px 0 0",fontSize:13,color:"#718391"}}>Role access is applied within each department membership.</p></div>
+          <div><h2 style={{margin:0,fontSize:18}}>Role defaults</h2><p style={{margin:"5px 0 0",fontSize:13,color:"#718391"}}>No access hides the module from the sidebar; View or Edit makes it visible for this role.</p></div>
           <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><select value={selectedRole} onChange={e=>setSelectedRole(e.target.value)} style={{padding:"9px 12px",border:"1px solid #d8e0e7",borderRadius:8,minWidth:190}}>{roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select><button type="button" style={primary} disabled={saving||!selectedRole} onClick={saveRole}><Save size={15}/>{saving?"Saving…":"Save role defaults"}</button></div>
         </div>
-        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",color:"#718391",borderBottom:"1px solid #e6ebef"}}><th style={{padding:"11px 8px"}}>CRM module</th><th style={{padding:"11px 8px"}}>Area</th><th style={{padding:"11px 8px"}}>Role access</th></tr></thead><tbody>{filteredModules.map(m=><tr key={m.id} style={{borderBottom:"1px solid #edf0f3"}}><td style={{padding:"11px 8px",fontWeight:650}}>{m.name}</td><td style={{padding:"11px 8px",color:"#718391"}}>{m.department_key?.replace(/_/g," ")||"General"}</td><td style={{padding:"7px 8px"}}>{accessSelect(`role:${selectedRole}`,m.id)}</td></tr>)}</tbody></table></div>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",color:"#718391",borderBottom:"1px solid #e6ebef"}}><th style={{padding:"11px 8px"}}>CRM module</th><th style={{padding:"11px 8px"}}>Area</th><th style={{padding:"11px 8px"}}>Role access</th><th style={{padding:"11px 8px"}}>Sidebar visibility</th></tr></thead><tbody>{filteredModules.map(m=><tr key={m.id} style={{borderBottom:"1px solid #edf0f3"}}><td style={{padding:"11px 8px",fontWeight:650}}>{m.name}</td><td style={{padding:"11px 8px",color:"#718391"}}>{m.department_key?.replace(/_/g," ")||"General"}</td><td style={{padding:"7px 8px"}}>{accessSelect(`role:${selectedRole}`,m.id)}</td><td style={{padding:"11px 8px",color:(draft[`role:${selectedRole}`]?.[m.id]||"none")==="none"?"#9b4b42":"#26734d",fontWeight:600}}>{sidebarStatus(draft[`role:${selectedRole}`]?.[m.id]||"none")}</td></tr>)}</tbody></table></div>
       </section>}
       {tab==="users" && <section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:16}}>
@@ -185,7 +187,7 @@ export default function Permissions() {
           <select value={selectedUser} onChange={e=>setSelectedUser(e.target.value)} style={{padding:"9px 12px",border:"1px solid #d8e0e7",borderRadius:8,minWidth:280}}>{users.map(u=><option key={u.id} value={u.id}>{u.full_name||u.display_name||u.email||u.id}</option>)}</select>
           <div style={{fontSize:13,color:"#718391"}}>{currentUser?.department||"No department"} · {currentUser?.role||"No role"}</div>
         </div>
-        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",color:"#718391",borderBottom:"1px solid #e6ebef"}}><th style={{padding:"11px 8px"}}>CRM module</th><th style={{padding:"11px 8px"}}>Inherited default</th><th style={{padding:"11px 8px"}}>Individual override</th></tr></thead><tbody>{filteredModules.map(m=>{const inherited = draft[`dept:${departmentRows.find(d=>keyFor(d.name)===keyFor(currentUser?.department))?.id}`]?.[m.id] || "none";const override=draft[`user:${selectedUser}`]?.[m.id]||"";return <tr key={m.id} style={{borderBottom:"1px solid #edf0f3"}}><td style={{padding:"11px 8px",fontWeight:650}}>{m.name}</td><td style={{padding:"11px 8px",color:"#718391"}}>{inherited||"No access"}</td><td style={{padding:"7px 8px"}}><select value={override} onChange={e=>setAccess(`user:${selectedUser}`,m.id,e.target.value)} style={{minWidth:170,border:"1px solid #d8e0e7",borderRadius:8,padding:"8px 10px",background:"#fff"}}><option value="">Use inherited default</option>{accessOptions.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></td></tr>})}</tbody></table></div>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",color:"#718391",borderBottom:"1px solid #e6ebef"}}><th style={{padding:"11px 8px"}}>CRM module</th><th style={{padding:"11px 8px"}}>Inherited default</th><th style={{padding:"11px 8px"}}>Individual override</th><th style={{padding:"11px 8px"}}>Sidebar visibility</th></tr></thead><tbody>{filteredModules.map(m=>{const inherited = draft[`dept:${departmentRows.find(d=>keyFor(d.name)===keyFor(currentUser?.department))?.id}`]?.[m.id] || "none";const override=draft[`user:${selectedUser}`]?.[m.id]||"";return <tr key={m.id} style={{borderBottom:"1px solid #edf0f3"}}><td style={{padding:"11px 8px",fontWeight:650}}>{m.name}</td><td style={{padding:"11px 8px",color:"#718391"}}>{inherited||"No access"}</td><td style={{padding:"7px 8px"}}><select value={override} onChange={e=>setAccess(`user:${selectedUser}`,m.id,e.target.value)} style={{minWidth:170,border:"1px solid #d8e0e7",borderRadius:8,padding:"8px 10px",background:"#fff"}}><option value="">Use inherited default</option>{accessOptions.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></td><td style={{padding:"11px 8px",color:(override||inherited)==="none"?"#9b4b42":"#26734d",fontWeight:600}}>{sidebarStatus(override||inherited)}</td></tr>})}</tbody></table></div>
       </section>}
     </>}
     <div style={{marginTop:14,fontSize:12,color:"#778894",display:"flex",gap:8,alignItems:"center"}}><Eye size={14}/> These settings are being configured centrally. Existing CRM access rules remain in place until the new permissions are connected to each CRM module.</div>
