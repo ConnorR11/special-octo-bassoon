@@ -40,14 +40,14 @@ export default async function handler(req, res) {
     const appointmentRowId = String(deal.appointment_row_id || "").trim()
     const saved = deal.easy_mcs_document_status || {}
     const automatic = saved._automatic || {}
-    if (!body.force && automatic.F13IH?.signature === appointmentRowId && automatic.F13IH?.status) {
-      return json(res, 200, { exists: automatic.F13IH.status === "Complete", status: automatic.F13IH.status, cached: true, checked_at: automatic.F13IH.checked_at })
-    }
     let exists = false
     if (appointmentRowId && !appointmentRowId.includes("/") && !appointmentRowId.includes("..")) {
-      const { data: files, error: storageError } = await supabase.storage.from("signatures").list("contract-pdfs/" + appointmentRowId, { limit: 100, sortBy: { column: "name", order: "desc" } })
-      if (storageError) throw storageError
-      exists = (files || []).some(file => file?.name && !file.name.startsWith(".") && String(file.name).toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+      const folders = ["contract-pdfs/" + appointmentRowId, "cvf-pdfs/" + appointmentRowId]
+      const results = await Promise.all(folders.map(folder => supabase.storage.from("signatures").list(folder, { limit: 100, sortBy: { column: "name", order: "desc" } })))
+      for (const result of results) {
+        if (result.error) throw result.error
+        if ((result.data || []).some(file => file?.name && !file.name.startsWith(".") && String(file.name).toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))) exists = true
+      }
     }
     const status = exists ? "Complete" : "Incomplete"
     const checkedAt = new Date().toISOString()
