@@ -241,7 +241,7 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
                     <col style={{ width:"43%" }}/>
                     <col style={{ width:190 }}/>
                     <col style={{ width:170 }}/>
-                    <col style={{ width:130 }}/>
+                    <col style={{ width:250 }}/>
                   </colgroup>
                   <tbody>
                     {!datasheetCheck || datasheetCheck.loading ? <tr><td colSpan={6} style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>Checking product datasheets…</td></tr> : datasheetCheck.error ? <tr><td colSpan={6} role="alert" style={{padding:"10px 12px",fontSize:11,color:"#b42318"}}>{datasheetCheck.error}</td></tr> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><tr key={item.type} style={{borderBottom:"1px solid #eaecf0"}}>
