@@ -694,7 +694,7 @@ export default function DNOApplications({ onSelectDeal }) {
             const points=type=>chartStats.map((item,index)=>item[type]===null?null:`${x(index)},${y(item[type])}`).filter(Boolean).join(" ")
             return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:chartW,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label="Average turnaround in days by selected month for G98 and G99">
               {Array.from({length:maxValue/10+1},(_,tick)=>tick*10).map(value=>{const yy=y(value);return <g key={value}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{value}</text></g>})}
-              {monthlyTurnaroundStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
+              {chartStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
               {series.map((type,index)=>{
                 const color=index===0?"#2563eb":"#16a34a"
                 const pts=chartStats.map((item,i)=>item[type]===null?null:{x:x(i),y:y(item[type]),value:item[type],count:item[type+"Count"],month:item.month})
