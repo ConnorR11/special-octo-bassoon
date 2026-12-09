@@ -79,6 +79,19 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
   const [expandedDatasheets, setExpandedDatasheets] = useState(false)
+  const [expandedSalesChecklist, setExpandedSalesChecklist] = useState(false)
+  const [expandedSalesPhotos, setExpandedSalesPhotos] = useState(false)
+  const [salesSurveyAnswers, setSalesSurveyAnswers] = useState({})
+  const [salesSurveyLoading, setSalesSurveyLoading] = useState(false)
+  const [salesSurveyPhotos, setSalesSurveyPhotos] = useState([])
+  const [salesSurveyPhotoUrls, setSalesSurveyPhotoUrls] = useState({})
+  const [salesPhotosLoading, setSalesPhotosLoading] = useState(false)
+  const [salesPhotosError, setSalesPhotosError] = useState("")
+  const [selectedSalesPhoto, setSelectedSalesPhoto] = useState(null)
+  const salesSurveyQuestions = [
+    ["Is this home in a listed building or in a conservation area?", "listed_conservation"], ["Is it a suspended or concrete floor?", "floor_type"], ["Where is the main fusebox located?", "fusebox_location"], ["How far is the fusebox from the intended fit location of the battery/inverter?", "fusebox_distance"], ["How long is the DC run?", "dc_run"], ["Where will the battery/inverter be located?", "inverter_location"], ["Is the battery/inverter being installed on the south facing wall?", "south_wall"], ["Is a canopy or a fireproof encasement being fitted?", "canopy_fireproof"], ["What type of external walls are there?", "external_walls"], ["Building Width", "building_width"], ["Building Height", "building_height"], ["Height of roof from loft-hatch", "roof_height_loft"], ["Roof Tile Type", "roof_tile_type"], ["Condition of Roof", "roof_condition"], ["Shading Issues", "shading_issues"], ["Roof Obstructions", "roof_obstructions"], ["Any Access Issues", "access_issues"], ["Can scaffolding be erected?", "scaffolding"], ["Does customer Wi-Fi reach the battery/inverter?", "wifi_reach"], ["What is the size of the cut out switch?", "cutout_size"], ["What is the customer’s MPAN number?", "mpan"], ["Are there any high energy appliances?", "high_energy_appliances"], ["Is there sufficient loft access?", "loft_access"], ["Does the customer consent to Copex/trunking around the building? (If loft access is insufficient)", "copex_consent"], ["Does the customer have an existing solar system?", "existing_solar"], ["How many panels? (And their output)", "existing_panels"], ["Type & Size of Inverter", "existing_inverter"]
+  ]
+  const salesPhotoSections = ["Front of Property", "Rear of Property", "Side of Property", "Close Up of Consumer Unit", "Close Up of Electricity Meter", "Close Up of Cut Out", "Wide Of Consumer Unit", "Loft Access Point", "Loft Roof Truss", "Internal DC Route", "External DC Route", "Proposed Inverter Location", "Proposed Battery Location", "Proposed Canopy Location", "Proposed Panel Layout", "Alternative Roof Elevations", "Existing Solar Equipment", "Existing EV Charger", "High Electrical Usage Items", "Shading Issues"]
   const [expandedContracts, setExpandedContracts] = useState(false)
   const [contractHistory, setContractHistory] = useState([])
   const [contractHistoryLoading, setContractHistoryLoading] = useState(false)
@@ -92,6 +105,42 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
   const [openingSurveyVideoId, setOpeningSurveyVideoId] = useState("")
   const [surveyVideoUrl, setSurveyVideoUrl] = useState("")
   const [surveyVideoTitle, setSurveyVideoTitle] = useState("")
+  useEffect(() => {
+    let active = true
+    const loadSalesSurveyData = async () => {
+      const id = String(projectId || "").trim()
+      if (!id) return
+      setSalesSurveyLoading(true)
+      setSalesPhotosLoading(true)
+      setSalesPhotosError("")
+      try {
+        const [{ data: answerRow, error: answerError }, { data: photoRows, error: photoError }] = await Promise.all([
+          supabase.from("deal_survey_answers").select("answers").eq("deal_id", id).maybeSingle(),
+          supabase.from("deal_documents").select("id,file_name,created_at,file_size,mime_type,storage_path,survey_section").eq("deal_id", id).eq("category", "survey_photos").order("created_at", { ascending: false })
+        ])
+        if (answerError) throw answerError
+        if (photoError) throw photoError
+        const photos = photoRows || []
+        let urlMap = {}
+        if (photos.length) {
+          const { data: signed, error: signedError } = await supabase.storage.from("deal-documents").createSignedUrls(photos.map(photo => photo.storage_path), 3600)
+          if (signedError) throw signedError
+          urlMap = Object.fromEntries((signed || []).map((item, index) => [photos[index].id, item.signedUrl || null]))
+        }
+        if (active) {
+          setSalesSurveyAnswers(answerRow?.answers && typeof answerRow.answers === "object" ? answerRow.answers : {})
+          setSalesSurveyPhotos(photos)
+          setSalesSurveyPhotoUrls(urlMap)
+        }
+      } catch (error) {
+        if (active) setSalesPhotosError(error?.message || "Unable to load saved survey information.")
+      } finally {
+        if (active) { setSalesSurveyLoading(false); setSalesPhotosLoading(false) }
+      }
+    }
+    loadSalesSurveyData()
+    return () => { active = false }
+  }, [projectId])
   useEffect(() => {
     let active = true
     const loadSurveyVideos = async () => {
@@ -243,9 +292,49 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
               </tr>) : <tr><td colSpan={6} style={{...cellStyle,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</td></tr>}
             </>}
           </React.Fragment>)}
+          <tr>
+            <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales checklist" aria-expanded={expandedSalesChecklist} onClick={()=>setExpandedSalesChecklist(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesChecklist?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
+            <td style={cellStyle}>—</td>
+            <td style={cellStyle}>Sales Survey Checklist</td>
+            <td style={cellStyle}>—</td>
+            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length===salesSurveyQuestions.length?"Complete":salesSurveyQuestions.some(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"In Progress":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length===salesSurveyQuestions.length?"#12b76a":salesSurveyQuestions.some(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"#eaaa08":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length+" / "+salesSurveyQuestions.length+" answered"}</span></td>
+            <td style={cellStyle}>—</td>
+          </tr>
+          {expandedSalesChecklist && <tr><td colSpan={6} style={{...cellStyle,padding:0}}>
+            {salesSurveyLoading?<div style={{padding:14,color:"#667085",fontSize:11}}>Loading saved checklist…</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:0}}>
+              {salesSurveyQuestions.map(([question,key],index)=><div key={key} style={{padding:"10px 14px",borderBottom:"1px solid #eaecf0",borderRight:index%2===0?"1px solid #eaecf0":0}}>
+                <div style={{fontSize:11,color:"#667085"}}>{question}</div>
+                <div style={{fontSize:12,fontWeight:650,color:String(salesSurveyAnswers[key]||"").trim()?"#344054":"#98a2b3",marginTop:4,whiteSpace:"pre-wrap"}}>{String(salesSurveyAnswers[key]||"").trim()||"Not answered"}</div>
+              </div>)}
+            </div>}
+          </td></tr>}
+          <tr>
+            <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales photographs" aria-expanded={expandedSalesPhotos} onClick={()=>setExpandedSalesPhotos(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesPhotos?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
+            <td style={cellStyle}>—</td>
+            <td style={cellStyle}>Sales Photographs</td>
+            <td style={cellStyle}>{salesSurveyPhotos.length?formatStorageDate(salesSurveyPhotos[0]?.created_at):"—"}</td>
+            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyPhotos.length?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyPhotos.length?"#12b76a":"#f04438"}}/>{salesPhotosLoading?"Loading…":salesSurveyPhotos.length+" photos · "+new Set(salesSurveyPhotos.map(photo=>photo.survey_section||"Front of Property")).size+" / "+salesPhotoSections.length+" sections"}</span></td>
+            <td style={cellStyle}>—</td>
+          </tr>
+          {expandedSalesPhotos && <tr><td colSpan={6} style={{...cellStyle,padding:14}}>
+            {salesPhotosLoading?<div style={{fontSize:11,color:"#667085"}}>Loading saved photographs…</div>:salesPhotosError?<div role="alert" style={{fontSize:11,color:"#b42318"}}>{salesPhotosError}</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:12}}>
+              {salesPhotoSections.map(section=>{const photos=salesSurveyPhotos.filter(photo=>(photo.survey_section||"Front of Property")===section);return <div key={section} style={{border:"1px solid #eaecf0",borderRadius:7,overflow:"hidden",background:"#fff"}}>
+                <div style={{padding:"8px 10px",fontSize:11,fontWeight:700,color:"#344054",background:"#f8fafc",borderBottom:"1px solid #eaecf0"}}>{section}<span style={{float:"right",color:"#667085",fontWeight:500}}>{photos.length}</span></div>
+                <div style={{padding:8,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
+                  {photos.length?photos.map(photo=><button key={photo.id} type="button" onClick={()=>setSelectedSalesPhoto({url:salesSurveyPhotoUrls[photo.id],name:photo.file_name})} disabled={!salesSurveyPhotoUrls[photo.id]} title={photo.file_name} style={{border:0,padding:0,background:"#f2f4f7",borderRadius:5,overflow:"hidden",cursor:salesSurveyPhotoUrls[photo.id]?"zoom-in":"default",aspectRatio:"4 / 3"}}><img src={salesSurveyPhotoUrls[photo.id]||""} alt={photo.file_name||section} style={{width:"100%",height:"100%",objectFit:"cover"}}/></button>):<div style={{gridColumn:"1 / -1",padding:"12px 4px",fontSize:10,color:"#98a2b3",textAlign:"center"}}>No photos uploaded</div>}
+                </div>
+              </div>})}
+            </div>}
+          </td></tr>}
         </tbody>
       </table>
     </div>
+    {selectedSalesPhoto && <div role="dialog" aria-modal="true" aria-label="Survey photograph preview" onClick={event=>{if(event.target===event.currentTarget)setSelectedSalesPhoto(null)}} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(15,23,42,.78)",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+      <div style={{maxWidth:"92vw",maxHeight:"90vh",background:"#101828",borderRadius:10,overflow:"hidden"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:"10px 14px",color:"#fff",fontSize:12}}><span>{selectedSalesPhoto.name}</span><button type="button" onClick={()=>setSelectedSalesPhoto(null)} style={{border:0,background:"transparent",color:"#fff",cursor:"pointer"}}><X size={18}/></button></div>
+        <img src={selectedSalesPhoto.url} alt={selectedSalesPhoto.name||"Survey photograph"} style={{display:"block",maxWidth:"92vw",maxHeight:"80vh",objectFit:"contain"}}/>
+      </div>
+    </div>}
     <section style={{ marginTop: 18 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 9px 2px", color: "#344054", fontSize: 13, fontWeight: 750 }}>
         <Video size={16} color="#667085"/> Survey Information
