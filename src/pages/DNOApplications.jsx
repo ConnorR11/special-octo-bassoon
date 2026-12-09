@@ -665,8 +665,8 @@ export default function DNOApplications({ onSelectDeal }) {
         </>}
       </div>
       <div style={{marginTop:16,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
-        <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Average turnaround by month</div>
-        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>Average days between submission and Export MPAN received, grouped by the selected date. Switch between date basis and application type or submission method; volume is shown as n beside each point.</div>
+        <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>{turnaroundMetric==="volume"?"Application volume by month":"Average turnaround by month"}</div>
+        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>{turnaroundMetric==="volume"?"Number of applications by the selected month.":"Average days between submission and Export MPAN received, grouped by the selected date."} Switch between date basis and application type or submission method.</div>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
           <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
             <div style={{display:"inline-flex",gap:4,padding:3,background:"#f2f4f7",borderRadius:8}}>
