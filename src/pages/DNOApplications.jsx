@@ -690,7 +690,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <button onClick={()=>setTurnaroundMetric("volume")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundMetric==="volume"?"#fff":"transparent",color:turnaroundMetric==="volume"?"#175cd3":"#667085",boxShadow:turnaroundMetric==="volume"?"0 1px 2px #00000012":"none"}}>Volume</button>
           </div>
           <div style={{display:"flex",gap:18}}>
-            {(turnaroundBreakdown==="type"?["G98","G99"]:turnaroundBreakdown==="method"?["Portal","Email"]:[]).map((name,index)=><span key={name} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:index===0?"#2563eb":"#16a34a",display:"inline-block"}}/>{name}</span>)}
+            {(turnaroundBreakdown==="type"?["G98","G99"]:turnaroundBreakdown==="method"?["Portal","Email"]:[...new Set((monthlyTurnaroundStats[turnaroundDateBasis]||[]).flatMap(item=>Object.keys(item.people||{})))].sort((a,b)=>{const rows=monthlyTurnaroundStats[turnaroundDateBasis]||[];return (rows.find(item=>item.people?.[a])?.people[a].name||a).localeCompare(rows.find(item=>item.people?.[b])?.people[b].name||b) })).map((name,index)=><span key={name} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d","#9333ea","#c2410c"][index%10],display:"inline-block"}}/>{turnaroundBreakdown==="person"?((monthlyTurnaroundStats[turnaroundDateBasis]||[]).find(item=>item.people?.[name])?.people[name].name||name):name}</span>)}
           </div>
         </div>
         {(monthlyTurnaroundStats[turnaroundDateBasis] || []).length===0?<div style={{padding:20,textAlign:"center",fontSize:11,color:"#98a2b3"}}>No completed applications with valid submission and Export MPAN received dates.</div>:<div style={{overflowX:"auto"}}>
@@ -727,7 +727,7 @@ export default function DNOApplications({ onSelectDeal }) {
                     const color=palette[seriesIndex%palette.length]
                     return <g key={name}>
                       <rect x={x(index)-barWidth/2} y={topY} width={barWidth} height={Math.max(0,bottomY-topY)} rx="2" fill={color}>
-                        <title>{name} · {item.month}: {count} applications</title>
+                        <title>{turnaroundBreakdown==="person"?(item.people?.[name]?.name||name):name} · {item.month}: {count} applications</title>
                       </rect>
                       {count>=2&&<text x={x(index)} y={(topY+bottomY)/2+3} textAnchor="middle" fontSize="8" fontWeight="700" fill="#fff">{count}</text>}
                     </g>
@@ -742,7 +742,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 let current=[]
                 pts.forEach(point=>{if(point)current.push(point);else if(current.length){segments.push(current);current=[]}})
                 if(current.length)segments.push(current)
-                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{type} · {point.month}: {point.value.toFixed(1)} days · n={point.count} applications</title><text x={point.x} y={point.y+(type==="G98"?15:-9)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>n={point.count}</text></g>)}</g>
+                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{turnaroundBreakdown==="person"?(chartStats.find(item=>item.people?.[type])?.people[type].name||type):type} · {point.month}: {point.value.toFixed(1)} days · n={point.count} applications</title><text x={point.x} y={point.y+(type==="G98"?15:-9)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>n={point.count}</text></g>)}</g>
               })}
             </svg>
           })()}
