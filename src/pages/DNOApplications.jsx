@@ -83,6 +83,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [submittedByStats,setSubmittedByStats] = useState([])
   const [monthlySubmittedByStats,setMonthlySubmittedByStats] = useState({months:[],people:[]})
   const [monthlyTurnaroundStats,setMonthlyTurnaroundStats] = useState([])
+  const [turnaroundBreakdown,setTurnaroundBreakdown] = useState("type")
   const [submissionMethodStats,setSubmissionMethodStats] = useState([])
   const [turnaroundPeriodStats,setTurnaroundPeriodStats] = useState({ytd:{G98:null,G99:null},last4Weeks:{G98:null,G99:null},lastWeek:{G98:null,G99:null}})
   const [openSearch,setOpenSearch] = useState("")
@@ -237,17 +238,28 @@ export default function DNOApplications({ onSelectDeal }) {
         const days = (received.getTime() - submitted.getTime()) / 86400000
         if (!Number.isFinite(days) || days < 0) return
         const month = String(row.export_mpan_received_at).slice(0,7)
-        if (!turnaroundByReceivedMonth.has(month)) turnaroundByReceivedMonth.set(month,{month,G98:{total:0,count:0},G99:{total:0,count:0}})
-        const group = turnaroundByReceivedMonth.get(month)[row.application_type]
-        group.total += days
-        group.count += 1
+        if (!turnaroundByReceivedMonth.has(month)) turnaroundByReceivedMonth.set(month,{month,G98:{total:0,count:0},G99:{total:0,count:0},Portal:{total:0,count:0},Email:{total:0,count:0}})
+        const monthGroup = turnaroundByReceivedMonth.get(month)
+        const typeGroup = monthGroup[row.application_type]
+        typeGroup.total += days
+        typeGroup.count += 1
+        const method = String(row.submission_method || "").trim().toLowerCase()
+        const methodKey = method === "portal" ? "Portal" : method === "email" ? "Email" : null
+        if (methodKey) {
+          monthGroup[methodKey].total += days
+          monthGroup[methodKey].count += 1
+        }
       })
       setMonthlyTurnaroundStats([...turnaroundByReceivedMonth.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(group=>({
         month:group.month,
         G98:group.G98.count ? group.G98.total/group.G98.count : null,
         G99:group.G99.count ? group.G99.total/group.G99.count : null,
         G98Count:group.G98.count,
-        G99Count:group.G99.count
+        G99Count:group.G99.count,
+        Portal:group.Portal.count ? group.Portal.total/group.Portal.count : null,
+        Email:group.Email.count ? group.Email.total/group.Email.count : null,
+        PortalCount:group.Portal.count,
+        EmailCount:group.Email.count
       })))
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
@@ -646,24 +658,30 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
       <div style={{marginTop:16,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
         <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Average turnaround by export MPAN received month</div>
-        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>Average days between submission and Export MPAN received, grouped by received month. Volume is shown as n beside each point.</div>
-        <div style={{display:"flex",gap:18,marginBottom:10}}>
-          <span style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:"#2563eb",display:"inline-block"}}/>G98</span>
-          <span style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:"#16a34a",display:"inline-block"}}/>G99</span>
+        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>Average days between submission and Export MPAN received, grouped by received month. Switch between application type and submission method; volume is shown as n beside each point.</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
+          <div style={{display:"inline-flex",gap:4,padding:3,background:"#f2f4f7",borderRadius:8}}>
+            <button onClick={()=>setTurnaroundBreakdown("type")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundBreakdown==="type"?"#fff":"transparent",color:turnaroundBreakdown==="type"?"#175cd3":"#667085",boxShadow:turnaroundBreakdown==="type"?"0 1px 2px #00000012":"none"}}>G98 / G99</button>
+            <button onClick={()=>setTurnaroundBreakdown("method")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundBreakdown==="method"?"#fff":"transparent",color:turnaroundBreakdown==="method"?"#175cd3":"#667085",boxShadow:turnaroundBreakdown==="method"?"0 1px 2px #00000012":"none"}}>Portal / Email</button>
+          </div>
+          <div style={{display:"flex",gap:18}}>
+            {(turnaroundBreakdown==="type"?["G98","G99"]:["Portal","Email"]).map((name,index)=><span key={name} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:index===0?"#2563eb":"#16a34a",display:"inline-block"}}/>{name}</span>)}
+          </div>
         </div>
         {monthlyTurnaroundStats.length===0?<div style={{padding:20,textAlign:"center",fontSize:11,color:"#98a2b3"}}>No completed applications with valid submission and Export MPAN received dates.</div>:<div style={{overflowX:"auto"}}>
           {(() => {
             const chartW=Math.max(640,monthlyTurnaroundStats.length*58), chartH=230, left=42, right=16, top=14, bottom=42
             const plotW=chartW-left-right, plotH=chartH-top-bottom
-            const values=monthlyTurnaroundStats.flatMap(item=>[item.G98,item.G99]).filter(value=>value!==null)
-            const maxValue=Math.max(10,Math.ceil(Math.max(...values)/10)*10)
+            const series=turnaroundBreakdown==="type"?["G98","G99"]:["Portal","Email"]
+            const values=monthlyTurnaroundStats.flatMap(item=>series.map(name=>item[name])).filter(value=>value!==null)
+            const maxValue=Math.max(10,Math.ceil(Math.max(0,...values)/10)*10)
             const x=index=>left+(monthlyTurnaroundStats.length===1?plotW/2:index*plotW/(monthlyTurnaroundStats.length-1))
             const y=value=>top+plotH-(value/maxValue)*plotH
             const points=type=>monthlyTurnaroundStats.map((item,index)=>item[type]===null?null:`${x(index)},${y(item[type])}`).filter(Boolean).join(" ")
             return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:chartW,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label="Average turnaround in days by month Export MPAN was received for G98 and G99">
               {Array.from({length:maxValue/10+1},(_,tick)=>tick*10).map(value=>{const yy=y(value);return <g key={value}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{value}</text></g>})}
               {monthlyTurnaroundStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
-              {["G98","G99"].map((type,index)=>{
+              {series.map((type,index)=>{
                 const color=index===0?"#2563eb":"#16a34a"
                 const pts=monthlyTurnaroundStats.map((item,i)=>item[type]===null?null:{x:x(i),y:y(item[type]),value:item[type],count:item[type+"Count"],month:item.month})
                 const segments=[]
