@@ -717,31 +717,6 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>)}
         </div>}
       </div>
-      <div style={{marginTop:20,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
-        <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Applications submitted by month</div>
-        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:16}}>All applications with a submitted date, stacked by the person recorded as submitted by.</div>
-        {monthlySubmittedByStats.months.length===0?<div style={{padding:20,textAlign:"center",fontSize:11,color:"#98a2b3"}}>No submitted applications to show.</div>:<>
-          <div style={{display:"flex",flexWrap:"wrap",gap:"8px 16px",marginBottom:14}}>
-            {monthlySubmittedByStats.people.map((person,index)=><div key={person.id} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:10,height:10,borderRadius:2,background:["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d"][index%8]}}/>{person.name}</div>)}
-          </div>
-          <div style={{display:"flex",alignItems:"stretch",gap:10,minHeight:230,overflowX:"auto",padding:"4px 4px 0"}}>
-            {monthlySubmittedByStats.months.map(month=>{
-              const total=Object.values(month.counts).reduce((sum,value)=>sum+value,0)
-              const maxTotal=Math.max(1,...monthlySubmittedByStats.months.map(item=>Object.values(item.counts).reduce((sum,value)=>sum+value,0)))
-              return <div key={month.month} style={{flex:"1 0 44px",minWidth:44,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-end",gap:6}}>
-                <div style={{fontSize:10,fontWeight:750,color:"#475467"}}>{total}</div>
-                <div title={month.month+" · "+total+" applications"} style={{width:"100%",height:175,display:"flex",flexDirection:"column",justifyContent:"flex-end",background:"#f8fafc",borderRadius:"5px 5px 0 0",overflow:"hidden"}}>
-                  {monthlySubmittedByStats.people.map((person,index)=>{
-                    const count=month.counts[person.id]||0
-                    return count>0?<div key={person.id} title={person.name+": "+count} style={{height:(count/maxTotal*100)+"%",minHeight:2,background:["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d"][index%8]}}/>:null
-                  })}
-                </div>
-                <div style={{fontSize:9,color:"#667085",whiteSpace:"nowrap"}}>{new Date(month.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</div>
-              </div>
-            })}
-          </div>
-        </>}
-      </div>
       <div style={{marginTop:16,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
         <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>{turnaroundMetric==="volume"?"Application volume by month":"Average turnaround by month"}</div>
         <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>{turnaroundMetric==="volume"?"Number of applications by the selected month.":"Average days between submission and Export MPAN received, grouped by the selected date."} Switch between date basis and application type or submission method.</div>
