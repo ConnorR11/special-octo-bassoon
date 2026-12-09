@@ -470,7 +470,7 @@ function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChang
             <td style={cellStyle}><span>EPVS Application</span>{epvsApplication?.epvs_validation_id ? <span style={{marginLeft:8,fontSize:10,color:"#667085"}}>Ref {epvsApplication.epvs_validation_id}</span> : null}</td>
             <td style={cellStyle}><span style={{whiteSpace:"nowrap",color:"#667085",fontSize:11}}>{formatStorageDate(epvsApplication?.epvs_created_at)}</span></td>
             <td style={cellStyle}>{epvsLoading ? <span style={{fontSize:11,color:"#667085"}}>Checking…</span> : <span title={epvsError || "Latest linked EPVS application status"} style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:epvsTone,fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:epvsDot}}/>{epvsError ? "Check failed" : epvsStatus}</span>}</td>
-            <td style={cellStyle}>—</td>
+            <td style={cellStyle}>{epvsApplication?.epvs_validation_id ? <a href={`https://www.validationhub.co.uk/validations/${encodeURIComponent(epvsApplication.epvs_validation_id)}`} target="_blank" rel="noopener noreferrer" title="Open EPVS application in Validation Hub" style={{border:0,borderRadius:6,background:"#e4e7ec",color:"#667085",width:32,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center",textDecoration:"none"}}><Eye size={16}/></a> : "—"}</td>
           </tr>
           {IN_HOUSE_DOCUMENTS.map(doc => <tr key={doc.ref}>
             <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
