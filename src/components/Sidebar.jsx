@@ -179,6 +179,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
           {isAdministrator && <Folder title="Administration" icon={Settings} open={openFolders.admin} onClick={() => toggleFolder("admin")}>
             <NavItem icon={UserCog} label="Users" active={isActive("users")} onClick={() => navigate("users")}/>
+            <NavItem icon={Lock} label="Permissions" active={isActive("permissions")} onClick={() => navigate("permissions")}/>
             <NavItem icon={Database} label="API & Webhooks" active={isActive("integration-logs")} onClick={() => navigate("integration-logs")}/>
             <NavItem icon={Settings} label="Settings" disabled/>
           </Folder>}
