@@ -797,6 +797,7 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>)}
         </div>}
       </div>
+      </div>
 
     </>
     )}
