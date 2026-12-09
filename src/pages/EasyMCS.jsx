@@ -96,7 +96,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
       const { data, error } = await supabase.storage.from("signatures").list(folder, { limit: 1000 })
       if (error) throw error
       return (data || [])
-        .filter(file => file?.name && !file.name.startsWith(".") && /\\.pdf$/i.test(file.name) && !file.id?.startsWith("folder"))
+        .filter(file => file?.name && !file.name.startsWith(".") && /\.pdf$/i.test(file.name) && !file.id?.startsWith("folder"))
         .map(file => ({ ...file, folder, storagePath: folder + "/" + file.name, documentType: folder.startsWith("cvf-pdfs/") ? "Contract Variation Form" : "Contract of Sale" }))
     })).then(groups => {
       if (!active) return
