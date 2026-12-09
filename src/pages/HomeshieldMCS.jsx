@@ -438,7 +438,7 @@ function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChang
         if (error) throw error
         if (active) {
           setEpvsApplication(data || null)
-          onEpvsCompletionChange?.(Boolean(data && !/^(cancelled|cancellation)/i.test(data.status || "")))
+          onEpvsCompletionChange?.(/^(validated|registered)$/i.test(String(data?.status || "").trim()))
         }
       } catch (error) {
         if (active) setEpvsError(error?.message || "Unable to load EPVS application status.")
@@ -451,8 +451,9 @@ function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChang
     return () => { active = false }
   }, [projectId, onEpvsCompletionChange])
   const epvsStatus = epvsApplication?.status || "Not Submitted"
-  const epvsTone = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) ? "#b42318" : epvsApplication ? "#9a6700" : "#b42318"
-  const epvsDot = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
+  const epvsApproved = /^(validated|registered)$/i.test(String(epvsStatus || "").trim())
+  const epvsTone = epvsApproved ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#b42318" : "#9a6700"
+  const epvsDot = epvsApproved ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
   return <div style={{ padding: "16px 0 24px" }}>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
