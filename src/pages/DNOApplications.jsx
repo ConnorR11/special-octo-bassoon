@@ -598,7 +598,6 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>)}
         </div>}
       </div>
-    </div>
       <div style={{marginTop:20,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
         <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Applications submitted by month</div>
         <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:16}}>All applications with a submitted date, stacked by the person recorded as submitted by.</div>
@@ -624,6 +623,7 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
         </>}
       </div>
+    </div>
     )}
     {["missing","open","approvedMissing","complete"].includes(tab) && <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
