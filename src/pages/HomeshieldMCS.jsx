@@ -535,7 +535,7 @@ const REQUIRED_DOCUMENTS = {
 const DEFAULT_DOCUMENT_STATUSES = {
   Proposal: Object.fromEntries(PROPOSAL_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
   "In-House": Object.fromEntries(IN_HOUSE_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
-  Handover: Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, doc.complete ? "Complete" : "Incomplete"])),
+  Handover: Object.fromEntries(HANDOVER_DOCUMENTS.map(doc => [doc.ref, "Incomplete"])),
 }
 const normalizeDocumentStatuses = section => Object.fromEntries(
   Object.entries(section || {}).map(([ref, status]) => [ref,
