@@ -566,7 +566,6 @@ export default function DNOApplications({ onSelectDeal }) {
         setOpenRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
         setCompleteRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
         setApprovedMissingRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
-        setDuplicateRows(rows=>rows.filter(row=>row.id!==editingApplication.id))
       } else {
         setOpenRows(rows => COMPLETE_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : OPEN_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
         setCompleteRows(rows => OPEN_STATUSES.includes(payload.status) ? rows.filter(row=>row.id!==editingApplication.id) : COMPLETE_STATUSES.includes(payload.status) ? (rows.some(row=>row.id===editingApplication.id)?rows.map(row=>row.id===editingApplication.id?updatedRow:row):[updatedRow,...rows]) : rows)
