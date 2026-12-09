@@ -84,7 +84,8 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
         <thead><tr>
           <th style={{ ...headerStyle, width: 42 }}></th>
           <th style={{ ...headerStyle, width: "9%" }}>REF</th>
-          <th style={{ ...headerStyle, width: "62%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: "43%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 190 }}>CREATED / UPLOADED</th>
           <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
           <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
         </tr></thead>
@@ -102,6 +103,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
                   {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
                 </span>
               </td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F13IH" ? formatStorageDate(documentCreatedDates.F13IH) : doc.ref === "F12IH" ? formatStorageDate(documentCreatedDates.F12IH) : doc.ref === "CC6" ? (datasheetCheck?.components?.length ? "See individual dates" : "—") : "—"}</span></td>
               <td style={cellStyle}>
                 {doc.ref === "F13IH" ? <span title={contractCheckError || "Automatically checked against the contract PDF in Supabase Storage"} style={autoStatusStyle(contractCheckError ? "Check failed" : contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractCheckError ? "#f04438" : contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractCheckError ? "Check failed" : contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span>  : doc.ref === "CC4" ? <span title="Shared Start Up and Shutdown Procedures PDF in the MCS Documents storage bucket" style={autoStatusStyle(cc4Status)}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : cc4Status === "N/A" ? "#98a2b3" : "#eaaa08"}}/>{cc4Status}</span> : doc.ref === "F12IH" ? <span title="Status is set automatically when the safety letter is generated and saved" style={autoStatusStyle(statuses.F12IH || "Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:(statuses.F12IH || "Incomplete") === "Complete" ? "#12b76a" : "#f04438"}}/>{statuses.F12IH || "Incomplete"}</span> : doc.ref === "F71" && hasCurrentEpvsJson ? <span title="A current EPVS calculation is included in the digitally created contract" style={autoStatusStyle("Included Elsewhere")}><span style={{width:7,height:7,borderRadius:"50%",background:"#12b76a"}}/>Included Elsewhere</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
               </td>
@@ -114,10 +116,11 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
             {doc.ref === "CC6" && expandedDatasheets && <tr>
               <td colSpan={5} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
                 <div style={{ width:"100%", background:"#fff" }}>
-                  {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318",background:"#fff"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"42px 9% 62% 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? "1px solid #eaecf0" : "1px solid #eaecf0"}}>
+                  {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318",background:"#fff"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"42px 9% 43% 190px 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? "1px solid #eaecf0" : "1px solid #eaecf0"}}>
                     <div />
                     <div />
                     <div style={{minWidth:0,padding:"0 12px"}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div>{item.product && <div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.product}</div>}</div>
+                    <span style={{fontSize:10,color:"#667085",padding:"0 12px",whiteSpace:"nowrap"}}>{formatStorageDate(documentCreatedDates["CC6:" + item.type])}</span>
                     <span style={{fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318",padding:"0 12px"}}>{item.found?"Datasheet found":"Missing"}</span>
                     <div style={{display:"flex",justifyContent:"center",alignItems:"center"}}>{item.found && item.datasheetPath ? <button type="button" onClick={()=>onViewDatasheet?.(item)} disabled={viewingDatasheet} title="View datasheet" style={{...smallButton,cursor:viewingDatasheet?"wait":"pointer",opacity:viewingDatasheet ? 0.55 : 1}}><Eye size={15}/></button> : null}</div>
                   </div>) : <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</div>}
@@ -157,7 +160,8 @@ function InHouseTab({ statuses, onStatusChange, overstayStatus = "N/A", onViewOv
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
         <thead><tr>
           <th style={{ ...headerStyle, width: "9%" }}>REF</th>
-          <th style={{ ...headerStyle, width: "67%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: "48%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 190 }}>CREATED / UPLOADED</th>
           <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
           <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
         </tr></thead>
@@ -172,6 +176,7 @@ function InHouseTab({ statuses, onStatusChange, overstayStatus = "N/A", onViewOv
                 {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
               </span>
             </td>
+            <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : "—"}</span></td>
             <td style={cellStyle}>
               {doc.ref === "F02H" ? <span style={{ display:"inline-flex", alignItems:"center", padding:"7px 11px", borderRadius:6, background:overstayStatus === "Complete" ? "#dcfae6" : "#eef0f3", color:overstayStatus === "Complete" ? "#067647" : "#667085", fontSize:11, fontWeight:700 }}>{overstayStatus}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>
                 {statusOptions.map(option=><option key={option}>{option}</option>)}
@@ -265,7 +270,8 @@ function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onVi
         <thead><tr>
           <th style={{ ...headerStyle, width: 42 }}></th>
           <th style={{ ...headerStyle, width: "9%" }}>REF</th>
-          <th style={{ ...headerStyle, width: "62%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: "43%" }}>DOCUMENT</th>
+          <th style={{ ...headerStyle, width: 190 }}>CREATED / UPLOADED</th>
           <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
           <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
         </tr></thead>
@@ -285,6 +291,7 @@ function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onVi
                   {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
                 </span>
               </td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : "—"}</span></td>
               <td style={cellStyle}>
                 {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
@@ -298,7 +305,7 @@ function HandoverTab({ statuses, onStatusChange, cc4Status = "Checking…", onVi
                 </div>
               </td>
             </tr>
-            {expanded[doc.ref] && <tr><td colSpan={5} style={{ ...cellStyle, padding: "9px 18px 9px 58px", background: "#fafafa", color: "#98a2b3", fontSize: 11 }}>Document details will be available when file management is connected.</td></tr>}
+            {expanded[doc.ref] && <tr><td colSpan={6} style={{ ...cellStyle, padding: "9px 18px 9px 58px", background: "#fafafa", color: "#98a2b3", fontSize: 11 }}>Document details will be available when file management is connected.</td></tr>}
           </React.Fragment>)}
         </tbody>
       </table>
@@ -320,6 +327,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [viewingOverstay, setViewingOverstay] = useState(false)
   const [cc4Document, setCc4Document] = useState({checked:false,status:"Checking…",path:""})
   const [viewingCC4, setViewingCC4] = useState(false)
+  const [documentCreatedDates, setDocumentCreatedDates] = useState({})
   const savedAutomatic = project.easy_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.easy_mcs_document_status?.Proposal?.F13IH || null)
   const [contractCheckError, setContractCheckError] = useState("")
@@ -473,6 +481,55 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     checkCC4()
     return () => { active = false }
   }, [project.id])
+  useEffect(() => {
+    let active = true
+    const loadCreatedAt = async (bucket, path) => {
+      if (!path) return null
+      const cleanPath = String(path).replace(/^\/+|\/+$/g, "")
+      const slash = cleanPath.lastIndexOf("/")
+      const folder = slash >= 0 ? cleanPath.slice(0, slash) : ""
+      const filename = slash >= 0 ? cleanPath.slice(slash + 1) : cleanPath
+      const { data, error } = await supabase.storage.from(bucket).list(folder, { limit: 100, sortBy: { column: "name", order: "asc" } })
+      if (error) {
+        console.warn("Unable to read storage date:", bucket, cleanPath, error)
+        return null
+      }
+      const file = (data || []).find(item => item?.name === filename && item?.created_at)
+      return file?.created_at || null
+    }
+    const loadDates = async () => {
+      const dates = {}
+      const jobs = [
+        ["F12IH", "deal-documents", String(project.id) + "/F12IH-Ensuring-Safety/F12IH-Ensuring-Safety.pdf"],
+        ["CC4", "mcs-documents", "emergency-shutdown-and-restart---august-2026.pdf"],
+      ]
+      const appointmentId = String(project.appointment_row_id || "").trim()
+      if (appointmentId && !appointmentId.includes("/") && !appointmentId.includes("..")) {
+        jobs.push(["F13IH", "signatures", "contract-pdfs/" + appointmentId + "/__folder_lookup__"])
+      }
+      if (overstayDocument.storagePath) jobs.push(["F02H", "overstay-forms", overstayDocument.storagePath])
+      for (const item of datasheetCheck?.components || []) {
+        if (item?.found && item?.datasheetPath) jobs.push(["CC6:" + item.type, "product-datasheets", item.datasheetPath])
+      }
+      await Promise.all(jobs.map(async ([key, bucket, path]) => {
+        if (key === "F13IH") {
+          const folder = "contract-pdfs/" + appointmentId
+          const { data, error } = await supabase.storage.from(bucket).list(folder, { limit: 100, sortBy: { column: "name", order: "desc" } })
+          if (!error) {
+            const pdf = (data || []).find(file => file?.name && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+            if (pdf?.created_at) dates[key] = pdf.created_at
+          }
+          return
+        }
+        const createdAt = await loadCreatedAt(bucket, path)
+        if (createdAt) dates[key] = createdAt
+      }))
+      if (active) setDocumentCreatedDates(dates)
+    }
+    loadDates()
+    return () => { active = false }
+  }, [project.id, project.appointment_row_id, overstayDocument.storagePath, datasheetCheck?.components])
+  const formatStorageDate = value => value ? new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"
   const viewCC4 = async () => {
     if (viewingCC4 || !cc4Document.path) return
     setViewingCC4(true)
