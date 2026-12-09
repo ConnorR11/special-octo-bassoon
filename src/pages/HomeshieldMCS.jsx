@@ -297,7 +297,7 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
             <td style={cellStyle}>—</td>
             <td style={cellStyle}>Sales Survey Checklist</td>
             <td style={cellStyle}>—</td>
-            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length===salesSurveyQuestions.length?"Complete":salesSurveyQuestions.some(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"In Progress":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length===salesSurveyQuestions.length?"#12b76a":salesSurveyQuestions.some(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"#eaaa08":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length+" / "+salesSurveyQuestions.length+" answered"}</span></td>
+            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"#12b76a":"#f04438"}}/>{salesSurveyLoading?"Loading…":salesSurveyQuestions.every(([,key])=>String(salesSurveyAnswers[key]||"").trim())?"Complete":"Incomplete"}{!salesSurveyLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({salesSurveyQuestions.filter(([,key])=>String(salesSurveyAnswers[key]||"").trim()).length}/{salesSurveyQuestions.length})</span>}</span></td>
             <td style={cellStyle}>—</td>
           </tr>
           {expandedSalesChecklist && <tr><td colSpan={6} style={{...cellStyle,padding:0}}>
@@ -313,7 +313,7 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
             <td style={cellStyle}>—</td>
             <td style={cellStyle}>Sales Photographs</td>
             <td style={cellStyle}>{salesSurveyPhotos.length?formatStorageDate(salesSurveyPhotos[0]?.created_at):"—"}</td>
-            <td style={cellStyle}><span style={autoStatusStyle(salesSurveyPhotos.length?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyPhotos.length?"#12b76a":"#f04438"}}/>{salesPhotosLoading?"Loading…":salesSurveyPhotos.length+" photos · "+new Set(salesSurveyPhotos.map(photo=>photo.survey_section||"Front of Property")).size+" / "+salesPhotoSections.length+" sections"}</span></td>
+            <td style={cellStyle}><span style={autoStatusStyle(salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"#12b76a":"#f04438"}}/>{salesPhotosLoading?"Loading…":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"Incomplete"}{!salesPhotosLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({new Set(salesSurveyPhotos.map(photo=>photo.survey_section||"Front of Property")).size}/{salesPhotoSections.length} sections)</span>}</span></td>
             <td style={cellStyle}>—</td>
           </tr>
           {expandedSalesPhotos && <tr><td colSpan={6} style={{...cellStyle,padding:14}}>
