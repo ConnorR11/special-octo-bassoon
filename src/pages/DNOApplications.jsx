@@ -625,8 +625,8 @@ export default function DNOApplications({ onSelectDeal }) {
     </div>}
     {tab==="breakdown" && (
     <>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,520px),1fr))",gap:16,alignItems:"stretch",marginBottom:16}}>
-    <div style={{...cardStyle,padding:18,marginBottom:0,display:"flex",flexDirection:"column",alignItems:"center"}}>
+    <div style={{display:"grid",gridTemplateColumns:"minmax(0,3fr) minmax(0,7fr)",gap:16,alignItems:"stretch",marginBottom:16}}>
+    <div style={{...cardStyle,padding:18,marginBottom:0,minWidth:0,display:"flex",flexDirection:"column",alignItems:"center"}}>
       <div style={{fontSize:16,fontWeight:800,color:"#1d2939"}}>Solar deal DNO application status</div>
       <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:16}}>All solar deals sold from 2025 onwards, excluding Customer Cancelled and Decline stages. Each deal is counted once.</div>
       {loading?<div style={{padding:20,fontSize:11,color:"#667085"}}>Loading solar deal status…</div>:<div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:12,width:"100%"}}>
@@ -668,7 +668,7 @@ export default function DNOApplications({ onSelectDeal }) {
         </div>
       </div>}
     </div>
-      <div style={{marginTop:16,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
+      <div style={{marginTop:0,minWidth:0,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
         <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>{turnaroundMetric==="volume"?"Application volume by month":"Average turnaround by month"}</div>
         <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>{turnaroundMetric==="volume"?"Number of applications by the selected month.":"Average days between submission and Export MPAN received, grouped by the selected date."} Switch between date basis and application type or submission method.</div>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
