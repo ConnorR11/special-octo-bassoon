@@ -58,7 +58,7 @@ import DigitalTeam from "./pages/DigitalTeam"
 import DNOApplications from "./pages/DNOApplications"
 import UnitWork from "./pages/UnitWork"
 import NAPITSignOff from "./pages/NAPITSignOff"
-import EasyMCS from "./pages/EasyMCS"
+import HomeshieldMCS from "./pages/HomeshieldMCS"
 
 const DEALS_PAGE_SIZE = 50
 const REPORTING_PAGE_SIZE = 1000
@@ -323,7 +323,7 @@ function App() {
   } else if (page === "napit-sign-off") {
     pageContent = <NAPITSignOff onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "easy-mcs") {
-    pageContent = <EasyMCS onSelectDeal={deal => handleDealSelect(deal, page)}/>
+    pageContent = <HomeshieldMCS onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "quotes-to-work") {
     pageContent = <SolarRework quotesOnly previewUser={previewUser} onSelectAppointment={handleAppointmentSelect}/>
   } else if (page === "epvs-applications") {
