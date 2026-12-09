@@ -154,6 +154,7 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
   }, [expandedContracts, appointmentRowId])
   const autoStatusStyle = status => ({ display:"inline-flex", alignItems:"center", gap:6, minWidth:130, padding:"8px 10px", border:"1px solid #d0d5dd", borderRadius:5, background:"#f9fafb", color:status === "Complete" || status === "Included Elsewhere" ? "#067647" : status === "In Progress" ? "#9a6700" : status === "Incomplete" ? "#b42318" : "#667085", fontSize:11, fontWeight:650 })
   return <div style={{ padding: "16px 0 24px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 9px 2px", color: "#344054", fontSize: 13, fontWeight: 750 }}><FileText size={16} color="#667085"/> Sales Information</div>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 1050, borderCollapse: "collapse" }}>
         <thead><tr>
