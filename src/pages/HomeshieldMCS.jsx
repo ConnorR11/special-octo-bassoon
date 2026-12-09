@@ -85,7 +85,6 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
   const [contractHistoryError, setContractHistoryError] = useState("")
   const [surveyVideos, setSurveyVideos] = useState([])
   const [solarBillDocument, setSolarBillDocument] = useState(null)
-  const [solarBillUrl, setSolarBillUrl] = useState("")
   const [solarBillLoading, setSolarBillLoading] = useState(false)
   const [solarBillError, setSolarBillError] = useState("")
   const [surveyVideosLoading, setSurveyVideosLoading] = useState(false)
@@ -131,7 +130,8 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok || !result.url) throw new Error(result.error || "Unable to open the solar bill or EPVS waiver.")
-      setSolarBillUrl(result.url)
+      setDocumentPreviewTitle("Solar Bill / EPVS Waiver")
+      setSafetyLetterUrl(result.url)
     } catch (error) {
       setSolarBillError(error?.message || "Unable to open the solar bill or EPVS waiver.")
     } finally { setSolarBillLoading(false) }
@@ -296,12 +296,6 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
         </table>
       </div>
     </section>
-    {solarBillUrl && <div role="dialog" aria-modal="true" aria-label="Solar bill or EPVS waiver preview" onClick={event => { if (event.target === event.currentTarget) setSolarBillUrl("") }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <div style={{ width: "min(1100px, 96vw)", height: "min(850px, 92vh)", background: "#fff", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.35)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", color: "#344054", fontSize: 13, fontWeight: 700 }}><span>Solar Bill / EPVS Waiver</span><button type="button" onClick={() => setSolarBillUrl("")} aria-label="Close solar bill preview" style={{ border: 0, background: "transparent", color: "#667085", cursor: "pointer", padding: 5, display: "inline-flex" }}><X size={19}/></button></div>
-        <iframe title="Solar Bill / EPVS Waiver" src={solarBillUrl} style={{ flex: 1, width: "100%", border: 0, background: "#f2f4f7" }}/>
-      </div>
-    </div>}
     {surveyVideoUrl && <div role="dialog" aria-modal="true" aria-label="Customer survey video" onClick={event => { if (event.target === event.currentTarget) setSurveyVideoUrl("") }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
       <div style={{ width: "min(1100px, 96vw)", background: "#101828", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.35)", overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", color: "#fff", fontSize: 13, fontWeight: 700 }}><span>{surveyVideoTitle}</span><button type="button" onClick={() => setSurveyVideoUrl("")} aria-label="Close survey video" style={{ border: 0, background: "transparent", color: "#fff", cursor: "pointer", padding: 5, display: "inline-flex" }}><X size={19}/></button></div>
