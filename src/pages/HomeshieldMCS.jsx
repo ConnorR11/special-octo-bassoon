@@ -220,20 +220,41 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
         </tbody>
       </table>
     </div>
-    <section style={{ marginTop: 18, border: "1px solid #d0d5dd", borderRadius: 9, background: "#fff", overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "13px 16px", borderBottom: "1px solid #eaecf0", background: "#fafafa" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-          <Video size={17} color="#475467"/>
-          <div><div style={{ fontSize: 13, fontWeight: 750, color: "#344054" }}>Customer Survey Video</div><div style={{ marginTop: 2, fontSize: 11, color: "#667085" }}>Video recorded by the sales representative during the appointment</div></div>
-        </div>
-        <span style={{ fontSize: 11, fontWeight: 700, color: surveyVideos.length ? "#067647" : "#667085", background: surveyVideos.length ? "#dcfae6" : "#f2f4f7", borderRadius: 999, padding: "4px 9px" }}>{surveyVideos.length ? surveyVideos.length + " uploaded" : "Not uploaded"}</span>
+    <section style={{ marginTop: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 9px 2px", color: "#344054", fontSize: 13, fontWeight: 750 }}>
+        <Video size={16} color="#667085"/> Customer Survey Video
       </div>
-      <div style={{ padding: 14 }}>
-        {surveyVideosLoading ? <div style={{ color: "#667085", fontSize: 12 }}>Loading survey video…</div> : surveyVideosError ? <div role="alert" style={{ color: "#b42318", fontSize: 12 }}>{surveyVideosError}</div> : surveyVideos.length === 0 ? <div style={{ color: "#98a2b3", fontSize: 12 }}>No customer survey video has been uploaded to this deal yet.</div> :
-          <div style={{ display: "grid", gap: 8 }}>{surveyVideos.map((document, index) => <div key={document.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "9px 11px", border: "1px solid #eaecf0", borderRadius: 7 }}>
-            <div style={{ minWidth: 0 }}><div style={{ fontSize: 12, fontWeight: 650, color: "#344054", overflowWrap: "anywhere" }}>{document.file_name || ("Survey video " + (index + 1))}</div><div style={{ marginTop: 3, fontSize: 10, color: "#667085" }}>{document.created_at ? new Date(document.created_at).toLocaleString("en-GB") : "Upload date unavailable"}{document.file_size ? " · " + (document.file_size / (1024 * 1024)).toFixed(1) + " MB" : ""}</div></div>
-            <button type="button" onClick={() => openSurveyVideo(document)} disabled={Boolean(openingSurveyVideoId)} style={{ ...buttonStyle, flex: "0 0 auto", padding: "7px 10px", cursor: openingSurveyVideoId ? "wait" : "pointer", opacity: openingSurveyVideoId && openingSurveyVideoId !== document.id ? .55 : 1 }}><PlayCircle size={15}/>{openingSurveyVideoId === document.id ? "Opening…" : "Watch video"}</button>
-          </div>)}</div>}
+      <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
+        <table style={{ width: "100%", minWidth: 1050, borderCollapse: "collapse" }}>
+          <thead><tr>
+            <th style={{ ...headerStyle, width: 42 }}></th>
+            <th style={{ ...headerStyle, width: "9%" }}>REF</th>
+            <th style={{ ...headerStyle, width: "43%" }}>DOCUMENT</th>
+            <th style={{ ...headerStyle, width: 190 }}>CREATED / UPLOADED</th>
+            <th style={{ ...headerStyle, width: 170 }}>STATUS</th>
+            <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
+          </tr></thead>
+          <tbody>
+            {surveyVideosLoading ? <tr><td colSpan={6} style={{ ...cellStyle, textAlign: "center", color: "#667085" }}>Loading survey video…</td></tr> :
+              surveyVideosError ? <tr><td colSpan={6} role="alert" style={{ ...cellStyle, color: "#b42318" }}>{surveyVideosError}</td></tr> :
+              surveyVideos.length === 0 ? <tr>
+                <td style={{ ...cellStyle, textAlign: "center", color: "#98a2b3" }}>—</td>
+                <td style={cellStyle}>—</td>
+                <td style={cellStyle}>Customer Survey Video</td>
+                <td style={cellStyle}>—</td>
+                <td style={cellStyle}><span style={autoStatusStyle("Incomplete")}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f04438" }}/>Incomplete</span></td>
+                <td style={cellStyle}>—</td>
+              </tr> :
+              surveyVideos.map((document, index) => <tr key={document.id}>
+                <td style={{ ...cellStyle, textAlign: "center", color: "#98a2b3" }}>{index + 1}</td>
+                <td style={cellStyle}>—</td>
+                <td style={cellStyle}><span>{document.file_name || "Customer Survey Video"}</span><span style={{ marginLeft: 9, color: "#667085", fontSize: 10 }}>{document.file_size ? (document.file_size / (1024 * 1024)).toFixed(1) + " MB" : ""}</span></td>
+                <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{document.created_at ? new Date(document.created_at).toLocaleString("en-GB") : "—"}</span></td>
+                <td style={cellStyle}><span style={autoStatusStyle("Complete")}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#12b76a" }}/>Complete</span></td>
+                <td style={cellStyle}><button type="button" onClick={() => openSurveyVideo(document)} disabled={Boolean(openingSurveyVideoId)} title="Watch customer survey video" style={{ ...smallButton, background: "#e0e7ff", color: "#344a78", cursor: openingSurveyVideoId ? "wait" : "pointer", opacity: openingSurveyVideoId && openingSurveyVideoId !== document.id ? .55 : 1 }}><PlayCircle size={15}/></button></td>
+              </tr>)}
+          </tbody>
+        </table>
       </div>
     </section>
     {surveyVideoUrl && <div role="dialog" aria-modal="true" aria-label="Customer survey video" onClick={event => { if (event.target === event.currentTarget) setSurveyVideoUrl("") }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
