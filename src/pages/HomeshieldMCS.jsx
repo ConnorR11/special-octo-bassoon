@@ -234,16 +234,26 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
             </tr>}
             {doc.ref === "CC6" && expandedDatasheets && <tr>
               <td colSpan={6} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
-                <div style={{ width:"100%", background:"#fff" }}>
-                  {!datasheetCheck || datasheetCheck.loading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>Checking product datasheets…</div> : datasheetCheck.error ? <div style={{padding:"10px 12px",fontSize:11,color:"#b42318",background:"#fff"}}>{datasheetCheck.error}</div> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><div key={item.type} style={{display:"grid",gridTemplateColumns:"42px 9% 43% 190px 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:index === datasheetCheck.components.length-1 ? "1px solid #eaecf0" : "1px solid #eaecf0"}}>
-                    <div />
-                    <div />
-                    <div style={{minWidth:0,padding:"0 12px"}}><div style={{fontSize:11,fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div>{item.product && <div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.product}</div>}</div>
-                    <span style={{fontSize:10,color:"#667085",padding:"0 12px",whiteSpace:"nowrap"}}>{formatStorageDate(documentCreatedDates["CC6:" + item.type])}</span>
-                    <span style={{fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318",padding:"0 12px"}}>{item.found?"Datasheet found":"Missing"}</span>
-                    <div style={{display:"flex",justifyContent:"center",alignItems:"center"}}>{item.found && item.datasheetPath ? <button type="button" onClick={()=>onViewDatasheet?.(item)} disabled={viewingDatasheet} title="View datasheet" style={{...smallButton,cursor:viewingDatasheet?"wait":"pointer",opacity:viewingDatasheet ? 0.55 : 1}}><Eye size={15}/></button> : null}</div>
-                  </div>) : <div style={{padding:"10px 12px",fontSize:11,color:"#667085",background:"#fff"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</div>}
-                </div>
+                <table style={{ width:"100%", tableLayout:"fixed", borderCollapse:"collapse", background:"#fff" }}>
+                  <colgroup>
+                    <col style={{ width:42 }}/>
+                    <col style={{ width:"9%" }}/>
+                    <col style={{ width:"43%" }}/>
+                    <col style={{ width:190 }}/>
+                    <col style={{ width:170 }}/>
+                    <col style={{ width:130 }}/>
+                  </colgroup>
+                  <tbody>
+                    {!datasheetCheck || datasheetCheck.loading ? <tr><td colSpan={6} style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>Checking product datasheets…</td></tr> : datasheetCheck.error ? <tr><td colSpan={6} role="alert" style={{padding:"10px 12px",fontSize:11,color:"#b42318"}}>{datasheetCheck.error}</td></tr> : datasheetCheck.components?.length ? datasheetCheck.components.map((item,index)=><tr key={item.type} style={{borderBottom:"1px solid #eaecf0"}}>
+                      <td style={{padding:"9px 12px",fontSize:11}}></td>
+                      <td style={{padding:"9px 12px",fontSize:11}}></td>
+                      <td style={{padding:"9px 12px",fontSize:11,color:"#475467",verticalAlign:"middle"}}><div style={{fontWeight:700,color:"#344054",textTransform:"capitalize"}}>{item.type === "panels" ? "Solar panels" : item.type}</div>{item.product && <div style={{color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{item.product}</div>}</td>
+                      <td style={{padding:"9px 12px",fontSize:10,color:"#667085",whiteSpace:"nowrap",verticalAlign:"middle"}}>{formatStorageDate(documentCreatedDates["CC6:" + item.type])}</td>
+                      <td style={{padding:"9px 12px",fontSize:10,fontWeight:700,color:item.found?"#067647":"#b42318",verticalAlign:"middle"}}>{item.found?"Datasheet found":"Missing"}</td>
+                      <td style={{padding:"9px 12px",verticalAlign:"middle",textAlign:"center"}}>{item.found && item.datasheetPath ? <button type="button" onClick={()=>onViewDatasheet?.(item)} disabled={viewingDatasheet} title="View datasheet" style={{...smallButton,cursor:viewingDatasheet?"wait":"pointer",opacity:viewingDatasheet ? 0.55 : 1}}><Eye size={15}/></button> : null}</td>
+                    </tr>) : <tr><td colSpan={6} style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>{datasheetCheck.message || "No panel, battery or inverter equipment was found in the current JSON."}</td></tr>}
+                  </tbody>
+                </table>
               </td>
             </tr>}
           </React.Fragment>)}
