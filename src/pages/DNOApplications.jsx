@@ -692,7 +692,7 @@ export default function DNOApplications({ onSelectDeal }) {
             const chartW=Math.max(640,chartStats.length*58), chartH=230, left=42, right=16, top=14, bottom=42
             const plotW=chartW-left-right, plotH=chartH-top-bottom
             const series=turnaroundBreakdown==="type"?["G98","G99"]:["Portal","Email"]
-            const values=chartStats.flatMap(item=>series.map(name=>turnaroundMetric==="volume"?item[name+"Count"]:item[name])).filter(value=>value!==null)
+            const values=turnaroundMetric==="volume"?chartStats.map(item=>series.reduce((sum,name)=>sum+(item[name+"Count"]||0),0)):chartStats.flatMap(item=>series.map(name=>item[name])).filter(value=>value!==null)
             const maxValue=Math.max(10,Math.ceil(Math.max(0,...values)/10)*10)
             const x=index=>left+(chartStats.length===1?plotW/2:index*plotW/(chartStats.length-1))
             const y=value=>top+plotH-(value/maxValue)*plotH
