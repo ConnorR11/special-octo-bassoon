@@ -243,11 +243,16 @@ export default function DNOApplications({ onSelectDeal }) {
         const methodKey = method === "portal" ? "Portal" : method === "email" ? "Email" : null
         ;[["submitted",String(row.submitted_at).slice(0,7)],["received",String(row.export_mpan_received_at).slice(0,7)]].forEach(([basis,month])=>{
           const map = turnaroundByMonth[basis]
-          if (!map.has(month)) map.set(month,{month,G98:{total:0,count:0},G99:{total:0,count:0},Portal:{total:0,count:0},Email:{total:0,count:0}})
+          if (!map.has(month)) map.set(month,{month,G98:{total:0,count:0},G99:{total:0,count:0},Portal:{total:0,count:0},Email:{total:0,count:0},people:{}})
           const monthGroup = map.get(month)
           const typeGroup = monthGroup[row.application_type]
           typeGroup.total += days
           typeGroup.count += 1
+          const personId = row.submitted_by ? String(row.submitted_by) : "unassigned"
+          const personName = row.submitted_by ? (profileNames.get(personId) || "Unknown user") : "Not assigned"
+          if (!monthGroup.people[personId]) monthGroup.people[personId] = {name:personName,total:0,count:0}
+          monthGroup.people[personId].total += days
+          monthGroup.people[personId].count += 1
           if (methodKey) {
             monthGroup[methodKey].total += days
             monthGroup[methodKey].count += 1
@@ -263,7 +268,8 @@ export default function DNOApplications({ onSelectDeal }) {
         Portal:group.Portal.count ? group.Portal.total/group.Portal.count : null,
         Email:group.Email.count ? group.Email.total/group.Email.count : null,
         PortalCount:group.Portal.count,
-        EmailCount:group.Email.count
+        EmailCount:group.Email.count,
+        people:Object.fromEntries(Object.entries(group.people).map(([id,p])=>[id,{name:p.name,average:p.count?p.total/p.count:null,count:p.count}]))
       }))
       setMonthlyTurnaroundStats({
         submitted:formatTurnaroundMonths(turnaroundByMonth.submitted),
@@ -677,13 +683,14 @@ export default function DNOApplications({ onSelectDeal }) {
           <div style={{display:"inline-flex",gap:4,padding:3,background:"#f2f4f7",borderRadius:8}}>
             <button onClick={()=>setTurnaroundBreakdown("type")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundBreakdown==="type"?"#fff":"transparent",color:turnaroundBreakdown==="type"?"#175cd3":"#667085",boxShadow:turnaroundBreakdown==="type"?"0 1px 2px #00000012":"none"}}>G98 / G99</button>
             <button onClick={()=>setTurnaroundBreakdown("method")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundBreakdown==="method"?"#fff":"transparent",color:turnaroundBreakdown==="method"?"#175cd3":"#667085",boxShadow:turnaroundBreakdown==="method"?"0 1px 2px #00000012":"none"}}>Portal / Email</button>
+            <button onClick={()=>setTurnaroundBreakdown("person")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundBreakdown==="person"?"#fff":"transparent",color:turnaroundBreakdown==="person"?"#175cd3":"#667085",boxShadow:turnaroundBreakdown==="person"?"0 1px 2px #00000012":"none"}}>Submitted By</button>
           </div>
           <div style={{display:"inline-flex",gap:4,padding:3,background:"#f2f4f7",borderRadius:8}}>
             <button onClick={()=>setTurnaroundMetric("turnaround")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundMetric==="turnaround"?"#fff":"transparent",color:turnaroundMetric==="turnaround"?"#175cd3":"#667085",boxShadow:turnaroundMetric==="turnaround"?"0 1px 2px #00000012":"none"}}>Turnaround</button>
             <button onClick={()=>setTurnaroundMetric("volume")} style={{border:0,borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:750,cursor:"pointer",background:turnaroundMetric==="volume"?"#fff":"transparent",color:turnaroundMetric==="volume"?"#175cd3":"#667085",boxShadow:turnaroundMetric==="volume"?"0 1px 2px #00000012":"none"}}>Volume</button>
           </div>
           <div style={{display:"flex",gap:18}}>
-            {(turnaroundBreakdown==="type"?["G98","G99"]:["Portal","Email"]).map((name,index)=><span key={name} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:index===0?"#2563eb":"#16a34a",display:"inline-block"}}/>{name}</span>)}
+            {(turnaroundBreakdown==="type"?["G98","G99"]:turnaroundBreakdown==="method"?["Portal","Email"]:[]).map((name,index)=><span key={name} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:index===0?"#2563eb":"#16a34a",display:"inline-block"}}/>{name}</span>)}
           </div>
         </div>
         {(monthlyTurnaroundStats[turnaroundDateBasis] || []).length===0?<div style={{padding:20,textAlign:"center",fontSize:11,color:"#98a2b3"}}>No completed applications with valid submission and Export MPAN received dates.</div>:<div style={{overflowX:"auto"}}>
@@ -691,8 +698,10 @@ export default function DNOApplications({ onSelectDeal }) {
             const chartStats=monthlyTurnaroundStats[turnaroundDateBasis] || []
             const chartW=Math.max(640,chartStats.length*58), chartH=230, left=42, right=16, top=14, bottom=42
             const plotW=chartW-left-right, plotH=chartH-top-bottom
-            const series=turnaroundBreakdown==="type"?["G98","G99"]:["Portal","Email"]
-            const values=turnaroundMetric==="volume"?chartStats.map(item=>series.reduce((sum,name)=>sum+(item[name+"Count"]||0),0)):chartStats.flatMap(item=>series.map(name=>item[name])).filter(value=>value!==null)
+            const personIds=[...new Set(chartStats.flatMap(item=>Object.keys(item.people||{})))].sort((a,b)=>{const an=chartStats.find(item=>item.people?.[a])?.people[a].name||a;const bn=chartStats.find(item=>item.people?.[b])?.people[b].name||b;return an.localeCompare(bn)})
+            const series=turnaroundBreakdown==="type"?["G98","G99"]:turnaroundBreakdown==="method"?["Portal","Email"]:personIds
+            const getValue=(item,name)=>turnaroundBreakdown==="person"?(turnaroundMetric==="volume"?(item.people?.[name]?.count||0):(item.people?.[name]?.average??null)):(turnaroundMetric==="volume"?(item[name+"Count"]||0):item[name])
+            const values=turnaroundMetric==="volume"?chartStats.map(item=>series.reduce((sum,name)=>sum+getValue(item,name),0)):chartStats.flatMap(item=>series.map(name=>getValue(item,name))).filter(value=>value!==null)
             const maxValue=Math.max(10,Math.ceil(Math.max(0,...values)/10)*10)
             const x=index=>left+(chartStats.length===1?plotW/2:index*plotW/(chartStats.length-1))
             const y=value=>top+plotH-(value/maxValue)*plotH
@@ -702,7 +711,7 @@ export default function DNOApplications({ onSelectDeal }) {
               {Array.from({length:maxValue/10+1},(_,tick)=>tick*10).map(value=>{const yy=y(value);return <g key={value}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{value}</text></g>})}
               {chartStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
               {turnaroundMetric==="volume" ? chartStats.map((item,index)=>{
-                const counts=series.map(name=>item[name+"Count"]||0)
+                const counts=series.map(name=>getValue(item,name))
                 const total=counts.reduce((sum,value)=>sum+value,0)
                 const barWidth=Math.min(30,Math.max(12,plotW/Math.max(1,chartStats.length)*0.52))
                 let accumulated=0
@@ -714,7 +723,8 @@ export default function DNOApplications({ onSelectDeal }) {
                     if(!count) return null
                     const topY=y(accumulated)
                     const bottomY=y(previous)
-                    const color=seriesIndex===0?"#2563eb":"#16a34a"
+                    const palette=["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d","#9333ea","#c2410c"]
+                    const color=palette[seriesIndex%palette.length]
                     return <g key={name}>
                       <rect x={x(index)-barWidth/2} y={topY} width={barWidth} height={Math.max(0,bottomY-topY)} rx="2" fill={color}>
                         <title>{name} · {item.month}: {count} applications</title>
@@ -725,8 +735,9 @@ export default function DNOApplications({ onSelectDeal }) {
                   {total>0&&<text x={x(index)} y={y(total)-6} textAnchor="middle" fontSize="9" fontWeight="700" fill="#475467">{total}</text>}
                 </g>
               }) : series.map((type,index)=>{
-                const color=index===0?"#2563eb":"#16a34a"
-                const pts=chartStats.map((item,i)=>item[type]===null?null:{x:x(i),y:y(item[type]),value:item[type],count:item[type+"Count"],month:item.month})
+                const palette=["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d","#9333ea","#c2410c"]
+                const color=palette[index%palette.length]
+                const pts=chartStats.map((item,i)=>{const value=getValue(item,type);const count=turnaroundBreakdown==="person"?(item.people?.[type]?.count||0):item[type+"Count"];return value===null?null:{x:x(i),y:y(value),value,count,month:item.month}})
                 const segments=[]
                 let current=[]
                 pts.forEach(point=>{if(point)current.push(point);else if(current.length){segments.push(current);current=[]}})
