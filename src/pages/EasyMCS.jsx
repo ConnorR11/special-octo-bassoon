@@ -70,13 +70,40 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CC6", name: "Manufacturers Data Sheets", panels: true, battery: true, refresh: false },
 ]
 
-function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate }) {
+function ProposalTab({ statuses, onStatusChange, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate, appointmentRowId = "", onViewContractFile }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
-  const [expandedDatasheets, setExpandedDatasheets] = useState(false)
+  const [expandedDatasheets, setExpandedDatasheets] = useState(false)\n  const [expandedContracts, setExpandedContracts] = useState(false)\n  const [contractHistory, setContractHistory] = useState([])\n  const [contractHistoryLoading, setContractHistoryLoading] = useState(false)\n  const [contractHistoryError, setContractHistoryError] = useState("")
+  useEffect(() => {
+    let active = true
+    if (!expandedContracts) return () => { active = false }
+    const id = String(appointmentRowId || "").trim()
+    if (!id || id.includes("/") || id.includes("..")) {
+      setContractHistory([])
+      setContractHistoryError("The contract folder could not be identified.")
+      return () => { active = false }
+    }
+    setContractHistoryLoading(true)
+    setContractHistoryError("")
+    Promise.all(["contract-pdfs/" + id, "cvf-pdfs/" + id].map(async folder => {
+      const { data, error } = await supabase.storage.from("signatures").list(folder, { limit: 1000 })
+      if (error) throw error
+      return (data || [])
+        .filter(file => file?.name && !file.name.startsWith(".") && /\\.pdf$/i.test(file.name) && !file.id?.startsWith("folder"))
+        .map(file => ({ ...file, folder, storagePath: folder + "/" + file.name, documentType: folder.startsWith("cvf-pdfs/") ? "Contract Variation Form" : "Contract of Sale" }))
+    })).then(groups => {
+      if (!active) return
+      setContractHistory(groups.flat().sort((a,b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0) || b.name.localeCompare(a.name)))
+    }).catch(error => {
+      if (!active) return
+      setContractHistoryError(error?.message || "Unable to load contract history.")
+      setContractHistory([])
+    }).finally(() => { if (active) setContractHistoryLoading(false) })
+    return () => { active = false }
+  }, [expandedContracts, appointmentRowId])
   const autoStatusStyle = status => ({ display:"inline-flex", alignItems:"center", gap:6, minWidth:130, padding:"8px 10px", border:"1px solid #d0d5dd", borderRadius:5, background:"#f9fafb", color:status === "Complete" || status === "Included Elsewhere" ? "#067647" : status === "In Progress" ? "#9a6700" : status === "Incomplete" ? "#b42318" : "#667085", fontSize:11, fontWeight:650 })
   return <div style={{ padding: "16px 0 24px" }}>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
@@ -93,7 +120,7 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
           {PROPOSAL_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}>
             <tr>
               <td style={{ ...cellStyle, textAlign: "center", padding: "8px 4px" }}>
-                {doc.ref === "CC6" && <button type="button" aria-label="Expand CC6" aria-expanded={expandedDatasheets} onClick={() => setExpandedDatasheets(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedDatasheets ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button>}
+                {doc.ref === "CC6" ? <button type="button" aria-label="Expand CC6" aria-expanded={expandedDatasheets} onClick={() => setExpandedDatasheets(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedDatasheets ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button> : doc.ref === "F13IH" ? <button type="button" aria-label="Expand contract history" aria-expanded={expandedContracts} onClick={() => setExpandedContracts(value => !value)} style={{ border: 0, background: "transparent", padding: 3, color: "#475467", cursor: "pointer" }}><ChevronRight size={16} style={{ transform: expandedContracts ? "rotate(90deg)" : "none", transition: "transform .15s" }}/></button> : null}
               </td>
               <td style={cellStyle}>{doc.ref === "F13IH" || doc.ref === "CC6" ? "-" : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
               <td style={cellStyle}>
@@ -113,6 +140,20 @@ function ProposalTab({ statuses, onStatusChange, contractStatus = null, contract
                 </div>
               </td>
             </tr>
+            {doc.ref === "F13IH" && expandedContracts && <tr>
+              <td colSpan={6} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
+                <div style={{ width:"100%", background:"#fff" }}>
+                  {contractHistoryLoading ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>Loading contract history…</div> : contractHistoryError ? <div role="alert" style={{padding:"10px 12px",fontSize:11,color:"#b42318"}}>{contractHistoryError}</div> : contractHistory.length <= 1 ? <div style={{padding:"10px 12px",fontSize:11,color:"#667085"}}>{contractHistory.length === 1 ? "No older contracts or variations." : "No contract PDFs found."}</div> : contractHistory.slice(1).map((file,index) => <div key={file.storagePath} style={{display:"grid",gridTemplateColumns:"42px 9% 43% 190px 170px 130px",alignItems:"center",gap:0,boxSizing:"border-box",width:"100%",padding:"9px 0",background:"#fff",borderBottom:"1px solid #eaecf0"}}>
+                    <div />
+                    <div />
+                    <div style={{minWidth:0,padding:"0 12px"}}><div style={{fontSize:11,fontWeight:700,color:"#344054"}}>{file.documentType}</div><div style={{fontSize:11,color:"#667085",marginTop:3,overflowWrap:"anywhere"}}>{file.name}</div></div>
+                    <span style={{fontSize:10,color:"#667085",padding:"0 12px",whiteSpace:"nowrap"}}>{formatStorageDate(file.created_at || file.updated_at)}</span>
+                    <span style={{fontSize:10,color:"#667085",padding:"0 12px"}}>{index === 0 ? "Previous version" : "Archived version"}</span>
+                    <div style={{display:"flex",justifyContent:"center",alignItems:"center"}}><button type="button" onClick={()=>onViewContractFile?.(file)} title="View this contract version" style={{...smallButton,cursor:"pointer",opacity:1}}><Eye size={15}/></button></div>
+                  </div>)}
+                </div>
+              </td>
+            </tr>}
             {doc.ref === "CC6" && expandedDatasheets && <tr>
               <td colSpan={6} style={{ ...cellStyle, padding:0, background:"#fff", borderBottom:0 }}>
                 <div style={{ width:"100%", background:"#fff" }}>
@@ -567,27 +608,30 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       setViewingDatasheet(false)
     }
   }
-  const viewContract = async () => {
+  const viewContract = async selectedFile => {
     if (viewingContract) return
     setViewingContract(true)
     setStatusSaveError("")
     try {
       const appointmentRowId = String(project.appointment_row_id || "").trim()
       if (!appointmentRowId || appointmentRowId.includes("/") || appointmentRowId.includes("..")) throw new Error("The contract folder could not be identified.")
-      const folders = ["contract-pdfs/" + appointmentRowId, "cvf-pdfs/" + appointmentRowId]
-      const listed = await Promise.all(folders.map(async folder => {
-        const { data: files, error } = await supabase.storage.from("signatures").list(folder, { limit:100, sortBy:{ column:"name", order:"desc" } })
-        if (error) throw error
-        return (files || [])
-          .filter(file => file?.name && !file.name.startsWith(".") && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
-          .map(file => ({ ...file, folder, storagePath: folder + "/" + file.name }))
-      }))
-      const pdf = listed.flat().sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0) || b.name.localeCompare(a.name))[0]
+      let pdf = selectedFile
+      if (!pdf) {
+        const folders = ["contract-pdfs/" + appointmentRowId, "cvf-pdfs/" + appointmentRowId]
+        const listed = await Promise.all(folders.map(async folder => {
+          const { data: files, error } = await supabase.storage.from("signatures").list(folder, { limit:1000 })
+          if (error) throw error
+          return (files || [])
+            .filter(file => file?.name && !file.name.startsWith(".") && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+            .map(file => ({ ...file, folder, storagePath: folder + "/" + file.name }))
+        }))
+        pdf = listed.flat().sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0) || b.name.localeCompare(a.name))[0]
+      }
       if (!pdf) throw new Error("No contract or contract variation PDF is currently available.")
       const { data, error } = await supabase.storage.from("signatures").createSignedUrl(pdf.storagePath, 300)
       if (error) throw error
       if (!data?.signedUrl) throw new Error("Unable to create a secure link for the latest contract document.")
-      setDocumentPreviewTitle(pdf.folder.startsWith("cvf-pdfs/") ? "Latest Contract Variation Form" : "Contract of Sale")
+      setDocumentPreviewTitle((pdf.folder || "").startsWith("cvf-pdfs/") ? "Contract Variation Form" : "Contract of Sale")
       setSafetyLetterUrl(data.signedUrl)
     } catch (error) {
       setStatusSaveError("Unable to open the contract: " + (error?.message || "Please try again."))
@@ -810,7 +854,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
