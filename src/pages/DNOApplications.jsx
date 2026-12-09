@@ -83,6 +83,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [submittedByStats,setSubmittedByStats] = useState([])
   const [monthlySubmittedByStats,setMonthlySubmittedByStats] = useState({months:[],people:[]})
   const [monthlyTurnaroundStats,setMonthlyTurnaroundStats] = useState({submitted:[],received:[]})
+  const [solarDealStatusBreakdown,setSolarDealStatusBreakdown] = useState({total:0,noApplication:0,submitted:0,approved:0})
   const [turnaroundDateBasis,setTurnaroundDateBasis] = useState("submitted")
   const [turnaroundBreakdown,setTurnaroundBreakdown] = useState("type")
   const [turnaroundMetric,setTurnaroundMetric] = useState("turnaround")
@@ -127,6 +128,21 @@ export default function DNOApplications({ onSelectDeal }) {
       setProfiles(profilesResult.data || [])
       const allAppRows = appsResult.data || []
       const solarDeals = solarResult.data || []
+      const eligibleSolarDeals = solarDeals.filter(deal => !["customer cancelled","decline"].includes(String(deal.pipedrive_stage || "").trim().toLowerCase()))
+      const applicationsByDeal = new Map()
+      allAppRows.forEach(row => {
+        if (!row.deal_id) return
+        if (!applicationsByDeal.has(row.deal_id)) applicationsByDeal.set(row.deal_id, [])
+        applicationsByDeal.get(row.deal_id).push(String(row.status || "").trim().toLowerCase())
+      })
+      const solarStatusCounts = {total:eligibleSolarDeals.length,noApplication:0,submitted:0,approved:0}
+      eligibleSolarDeals.forEach(deal => {
+        const statuses = applicationsByDeal.get(deal.id) || []
+        if (statuses.includes("approved")) solarStatusCounts.approved += 1
+        else if (statuses.includes("submitted")) solarStatusCounts.submitted += 1
+        else solarStatusCounts.noApplication += 1
+      })
+      setSolarDealStatusBreakdown(solarStatusCounts)
       const monthlyGroups = new Map()
       allAppRows.forEach(row => {
         if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
@@ -608,6 +624,49 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>}
     </div>}
     {tab==="breakdown" && (
+    <>
+    <div style={{...cardStyle,padding:18,marginBottom:16}}>
+      <div style={{fontSize:16,fontWeight:800,color:"#1d2939"}}>Solar deal DNO application status</div>
+      <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:16}}>All solar deals sold from 2025 onwards, excluding Customer Cancelled and Decline stages. Each deal is counted once.</div>
+      {loading?<div style={{padding:20,fontSize:11,color:"#667085"}}>Loading solar deal status…</div>:<div style={{display:"flex",alignItems:"center",gap:28,flexWrap:"wrap"}}>
+        <div style={{width:220,height:220,flex:"0 0 220px",position:"relative",margin:"0 auto"}}>
+          <svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Pie chart of solar deal DNO application status">
+            {(()=>{
+              const values=[solarDealStatusBreakdown.noApplication,solarDealStatusBreakdown.submitted,solarDealStatusBreakdown.approved]
+              const colors=["#d97706","#2563eb","#16a34a"]
+              const total=solarDealStatusBreakdown.total
+              if(!total) return <circle cx="110" cy="110" r="82" fill="none" stroke="#e5e7eb" strokeWidth="34"/>
+              let angle=-Math.PI/2
+              return values.map((value,index)=>{
+                const next=angle+(value/total)*Math.PI*2
+                const path=pieSlicePath(110,110,82,angle,next)
+                angle=next
+                return <path key={index} d={path} fill={colors[index]} stroke="#fff" strokeWidth="2"/>
+              })
+            })()}
+            <circle cx="110" cy="110" r="48" fill="#fff"/>
+            <text x="110" y="105" textAnchor="middle" fontSize="25" fontWeight="850" fill="#1d2939">{solarDealStatusBreakdown.total}</text>
+            <text x="110" y="124" textAnchor="middle" fontSize="10" fill="#667085">Solar deals</text>
+          </svg>
+        </div>
+        <div style={{display:"grid",gap:14,minWidth:220,flex:"1 1 250px"}}>
+          {[
+            {label:"No application",value:solarDealStatusBreakdown.noApplication,color:"#d97706"},
+            {label:"Submitted",value:solarDealStatusBreakdown.submitted,color:"#2563eb"},
+            {label:"Approved",value:solarDealStatusBreakdown.approved,color:"#16a34a"}
+          ].map(item=>{
+            const percentage=solarDealStatusBreakdown.total?item.value/solarDealStatusBreakdown.total*100:0
+            return <div key={item.label} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,borderBottom:"1px solid #edf0f4",paddingBottom:10}}>
+              <div style={{display:"flex",alignItems:"center",gap:9,minWidth:0}}>
+                <span style={{width:11,height:11,borderRadius:3,background:item.color,flex:"0 0 11px"}}/>
+                <span style={{fontSize:12,fontWeight:700,color:"#344054"}}>{item.label}</span>
+              </div>
+              <div style={{fontSize:12,fontWeight:800,color:"#1d2939",whiteSpace:"nowrap"}}>{item.value.toLocaleString("en-GB")} <span style={{fontWeight:600,color:"#667085"}}>({percentage.toFixed(1)}%)</span></div>
+            </div>
+          })}
+        </div>
+      </div>}
+    </div>
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:14}}>
         <div>
@@ -762,6 +821,7 @@ export default function DNOApplications({ onSelectDeal }) {
         </div>}
       </div>
     </div>
+    </>
     )}
     {["missing","open","approvedMissing","complete"].includes(tab) && <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
