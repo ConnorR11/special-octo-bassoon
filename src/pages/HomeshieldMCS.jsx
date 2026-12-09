@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X } from "lucide-react"
+import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X, Video, PlayCircle } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import { jsPDF } from "jspdf"
 
@@ -72,7 +72,7 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "ECOF", name: "ECOF – Choice of Funding", panels: true, battery: true, refresh: false, storageLinked: true },
 ]
 
-function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…", onViewOverstay, viewingOverstay = false, ecofStatus = "Checking…", onViewECOF, viewingECOF = false, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate, appointmentRowId = "", onViewContractFile }) {
+function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…", onViewOverstay, viewingOverstay = false, ecofStatus = "Checking…", onViewECOF, viewingECOF = false, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate, appointmentRowId = "", onViewContractFile, projectId = "" }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -83,6 +83,48 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
   const [contractHistory, setContractHistory] = useState([])
   const [contractHistoryLoading, setContractHistoryLoading] = useState(false)
   const [contractHistoryError, setContractHistoryError] = useState("")
+  const [surveyVideos, setSurveyVideos] = useState([])
+  const [surveyVideosLoading, setSurveyVideosLoading] = useState(false)
+  const [surveyVideosError, setSurveyVideosError] = useState("")
+  const [openingSurveyVideoId, setOpeningSurveyVideoId] = useState("")
+  const [surveyVideoUrl, setSurveyVideoUrl] = useState("")
+  const [surveyVideoTitle, setSurveyVideoTitle] = useState("")
+  useEffect(() => {
+    let active = true
+    const loadSurveyVideos = async () => {
+      const id = String(projectId || "").trim()
+      if (!id) { setSurveyVideos([]); setSurveyVideosLoading(false); return }
+      setSurveyVideosLoading(true)
+      setSurveyVideosError("")
+      try {
+        const { data, error } = await supabase.from("deal_documents").select("id,file_name,created_at,file_size,mime_type").eq("deal_id", id).eq("category", "survey_video").order("created_at", { ascending: false })
+        if (error) throw error
+        if (active) setSurveyVideos(data || [])
+      } catch (error) {
+        if (active) { setSurveyVideos([]); setSurveyVideosError(error?.message || "Unable to load the survey video.") }
+      } finally { if (active) setSurveyVideosLoading(false) }
+    }
+    loadSurveyVideos()
+    return () => { active = false }
+  }, [projectId])
+  const openSurveyVideo = async document => {
+    if (!document?.id || openingSurveyVideoId) return
+    setOpeningSurveyVideoId(document.id)
+    setSurveyVideosError("")
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError) throw sessionError
+      const token = sessionData?.session?.access_token
+      if (!token) throw new Error("Your session has expired. Please sign in again.")
+      const response = await fetch("/api/deals/open-survey-video", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ document_id: document.id }) })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || !result.url) throw new Error(result.error || "Unable to open the survey video.")
+      setSurveyVideoTitle(document.file_name || "Customer Survey Video")
+      setSurveyVideoUrl(result.url)
+    } catch (error) {
+      setSurveyVideosError(error?.message || "Unable to open the survey video.")
+    } finally { setOpeningSurveyVideoId("") }
+  }
   useEffect(() => {
     let active = true
     if (!expandedContracts) return () => { active = false }
@@ -178,6 +220,28 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
         </tbody>
       </table>
     </div>
+    <section style={{ marginTop: 18, border: "1px solid #d0d5dd", borderRadius: 9, background: "#fff", overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "13px 16px", borderBottom: "1px solid #eaecf0", background: "#fafafa" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+          <Video size={17} color="#475467"/>
+          <div><div style={{ fontSize: 13, fontWeight: 750, color: "#344054" }}>Customer Survey Video</div><div style={{ marginTop: 2, fontSize: 11, color: "#667085" }}>Video recorded by the sales representative during the appointment</div></div>
+        </div>
+        <span style={{ fontSize: 11, fontWeight: 700, color: surveyVideos.length ? "#067647" : "#667085", background: surveyVideos.length ? "#dcfae6" : "#f2f4f7", borderRadius: 999, padding: "4px 9px" }}>{surveyVideos.length ? surveyVideos.length + " uploaded" : "Not uploaded"}</span>
+      </div>
+      <div style={{ padding: 14 }}>
+        {surveyVideosLoading ? <div style={{ color: "#667085", fontSize: 12 }}>Loading survey video…</div> : surveyVideosError ? <div role="alert" style={{ color: "#b42318", fontSize: 12 }}>{surveyVideosError}</div> : surveyVideos.length === 0 ? <div style={{ color: "#98a2b3", fontSize: 12 }}>No customer survey video has been uploaded to this deal yet.</div> :
+          <div style={{ display: "grid", gap: 8 }}>{surveyVideos.map((document, index) => <div key={document.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "9px 11px", border: "1px solid #eaecf0", borderRadius: 7 }}>
+            <div style={{ minWidth: 0 }}><div style={{ fontSize: 12, fontWeight: 650, color: "#344054", overflowWrap: "anywhere" }}>{document.file_name || ("Survey video " + (index + 1))}</div><div style={{ marginTop: 3, fontSize: 10, color: "#667085" }}>{document.created_at ? new Date(document.created_at).toLocaleString("en-GB") : "Upload date unavailable"}{document.file_size ? " · " + (document.file_size / (1024 * 1024)).toFixed(1) + " MB" : ""}</div></div>
+            <button type="button" onClick={() => openSurveyVideo(document)} disabled={Boolean(openingSurveyVideoId)} style={{ ...buttonStyle, flex: "0 0 auto", padding: "7px 10px", cursor: openingSurveyVideoId ? "wait" : "pointer", opacity: openingSurveyVideoId && openingSurveyVideoId !== document.id ? .55 : 1 }}><PlayCircle size={15}/>{openingSurveyVideoId === document.id ? "Opening…" : "Watch video"}</button>
+          </div>)}</div>}
+      </div>
+    </section>
+    {surveyVideoUrl && <div role="dialog" aria-modal="true" aria-label="Customer survey video" onClick={event => { if (event.target === event.currentTarget) setSurveyVideoUrl("") }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <div style={{ width: "min(1100px, 96vw)", background: "#101828", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.35)", overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", color: "#fff", fontSize: 13, fontWeight: 700 }}><span>{surveyVideoTitle}</span><button type="button" onClick={() => setSurveyVideoUrl("")} aria-label="Close survey video" style={{ border: 0, background: "transparent", color: "#fff", cursor: "pointer", padding: 5, display: "inline-flex" }}><X size={19}/></button></div>
+        <video controls autoPlay playsInline src={surveyVideoUrl} style={{ display: "block", width: "100%", maxHeight: "78vh", background: "#000" }}>Your browser does not support video playback.</video>
+      </div>
+    </div>}
   </div>
 }
 
@@ -908,7 +972,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
