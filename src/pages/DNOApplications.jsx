@@ -746,7 +746,7 @@ export default function DNOApplications({ onSelectDeal }) {
           })()}
         </div>}
       </div>
-    </div>    </div>
+    </div>
     <div style={{...cardStyle,padding:18,marginBottom:16}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:14}}>
         <div>
