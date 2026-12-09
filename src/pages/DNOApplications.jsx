@@ -282,7 +282,10 @@ export default function DNOApplications({ onSelectDeal }) {
   const filteredMissing = useMemo(()=>{
     let eligible = missingRows
     if(includeCompletedDeals) eligible = eligible.filter(d=>!!d.installation_completion_date)
-    if(includeInstallationStartDeals) eligible = eligible.filter(d=>!!d.installation_start_date)
+    if(includeInstallationStartDeals) {
+      const today = new Date().toISOString().slice(0,10)
+      eligible = eligible.filter(d => d.installation_start_date && String(d.installation_start_date).slice(0,10) < today)
+    }
     const term=missingSearch.trim().toLowerCase()
     return eligible.filter(d=>!term || [d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
       .sort((a,b)=>{
