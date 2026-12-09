@@ -84,6 +84,10 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
   const [contractHistoryLoading, setContractHistoryLoading] = useState(false)
   const [contractHistoryError, setContractHistoryError] = useState("")
   const [surveyVideos, setSurveyVideos] = useState([])
+  const [solarBillDocument, setSolarBillDocument] = useState(null)
+  const [solarBillUrl, setSolarBillUrl] = useState("")
+  const [solarBillLoading, setSolarBillLoading] = useState(false)
+  const [solarBillError, setSolarBillError] = useState("")
   const [surveyVideosLoading, setSurveyVideosLoading] = useState(false)
   const [surveyVideosError, setSurveyVideosError] = useState("")
   const [openingSurveyVideoId, setOpeningSurveyVideoId] = useState("")
@@ -97,9 +101,13 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
       setSurveyVideosLoading(true)
       setSurveyVideosError("")
       try {
-        const { data, error } = await supabase.from("deal_documents").select("id,file_name,created_at,file_size,mime_type").eq("deal_id", id).eq("category", "survey_video").order("created_at", { ascending: false })
+        const [{ data, error }, { data: bill, error: billError }] = await Promise.all([
+          supabase.from("deal_documents").select("id,file_name,created_at,file_size,mime_type").eq("deal_id", id).eq("category", "survey_video").order("created_at", { ascending: false }),
+          supabase.from("deal_documents").select("id,file_name,created_at,file_size,mime_type").eq("deal_id", id).eq("category", "electricity_bill_epvs_waiver").order("created_at", { ascending: false }).limit(1).maybeSingle()
+        ])
         if (error) throw error
-        if (active) setSurveyVideos(data || [])
+        if (billError) throw billError
+        if (active) { setSurveyVideos(data || []); setSolarBillDocument(bill || null) }
       } catch (error) {
         if (active) { setSurveyVideos([]); setSurveyVideosError(error?.message || "Unable to load the survey video.") }
       } finally { if (active) setSurveyVideosLoading(false) }
@@ -107,6 +115,27 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
     loadSurveyVideos()
     return () => { active = false }
   }, [projectId])
+  const openSolarBill = async () => {
+    if (!solarBillDocument?.id || solarBillLoading) return
+    setSolarBillLoading(true)
+    setSolarBillError("")
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError) throw sessionError
+      const token = sessionData?.session?.access_token
+      if (!token) throw new Error("Your session has expired. Please sign in again.")
+      const response = await fetch("/api/deals/open-solar-bill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ document_id: solarBillDocument.id })
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || !result.url) throw new Error(result.error || "Unable to open the solar bill or EPVS waiver.")
+      setSolarBillUrl(result.url)
+    } catch (error) {
+      setSolarBillError(error?.message || "Unable to open the solar bill or EPVS waiver.")
+    } finally { setSolarBillLoading(false) }
+  }
   const openSurveyVideo = async document => {
     if (!document?.id || openingSurveyVideoId) return
     setOpeningSurveyVideoId(document.id)
@@ -254,10 +283,25 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
                 <td style={cellStyle}><span style={autoStatusStyle("Complete")}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#12b76a" }}/>Complete</span></td>
                 <td style={cellStyle}><button type="button" onClick={() => openSurveyVideo(document)} disabled={Boolean(openingSurveyVideoId)} title="View customer survey video" style={{ ...smallButton, background: "#e0e7ff", color: "#344a78", cursor: openingSurveyVideoId ? "wait" : "pointer", opacity: openingSurveyVideoId && openingSurveyVideoId !== document.id ? .55 : 1 }}><Eye size={15}/></button></td>
               </tr>)}
+            <tr>
+              <td style={{ ...cellStyle, textAlign: "center" }}></td>
+              <td style={cellStyle}>—</td>
+              <td style={cellStyle}>Solar Bill / EPVS Waiver{solarBillDocument?.file_size ? <span style={{ marginLeft: 9, color: "#667085", fontSize: 10 }}>{(solarBillDocument.file_size / (1024 * 1024)).toFixed(1)} MB</span> : null}</td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{solarBillDocument?.created_at ? new Date(solarBillDocument.created_at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "—"}</span></td>
+              <td style={cellStyle}><span style={autoStatusStyle(solarBillDocument ? "Complete" : "Incomplete")}><span style={{ width: 7, height: 7, borderRadius: "50%", background: solarBillDocument ? "#12b76a" : "#f04438" }}/>{solarBillDocument ? "Complete" : "Incomplete"}</span></td>
+              <td style={cellStyle}>{solarBillDocument ? <button type="button" onClick={openSolarBill} disabled={solarBillLoading} title="View solar bill or EPVS waiver" style={{ ...smallButton, background: "#e0e7ff", color: "#344a78", cursor: solarBillLoading ? "wait" : "pointer", opacity: solarBillLoading ? .55 : 1 }}><Eye size={15}/></button> : "—"}</td>
+            </tr>
+            {solarBillError && <tr><td colSpan={6} role="alert" style={{ ...cellStyle, color: "#b42318" }}>{solarBillError}</td></tr>}
           </tbody>
         </table>
       </div>
     </section>
+    {solarBillUrl && <div role="dialog" aria-modal="true" aria-label="Solar bill or EPVS waiver preview" onClick={event => { if (event.target === event.currentTarget) setSolarBillUrl("") }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <div style={{ width: "min(1100px, 96vw)", height: "min(850px, 92vh)", background: "#fff", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.35)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", color: "#344054", fontSize: 13, fontWeight: 700 }}><span>Solar Bill / EPVS Waiver</span><button type="button" onClick={() => setSolarBillUrl("")} aria-label="Close solar bill preview" style={{ border: 0, background: "transparent", color: "#667085", cursor: "pointer", padding: 5, display: "inline-flex" }}><X size={19}/></button></div>
+        <iframe title="Solar Bill / EPVS Waiver" src={solarBillUrl} style={{ flex: 1, width: "100%", border: 0, background: "#f2f4f7" }}/>
+      </div>
+    </div>}
     {surveyVideoUrl && <div role="dialog" aria-modal="true" aria-label="Customer survey video" onClick={event => { if (event.target === event.currentTarget) setSurveyVideoUrl("") }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
       <div style={{ width: "min(1100px, 96vw)", background: "#101828", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.35)", overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", color: "#fff", fontSize: 13, fontWeight: 700 }}><span>{surveyVideoTitle}</span><button type="button" onClick={() => setSurveyVideoUrl("")} aria-label="Close survey video" style={{ border: 0, background: "transparent", color: "#fff", cursor: "pointer", padding: 5, display: "inline-flex" }}><X size={19}/></button></div>
