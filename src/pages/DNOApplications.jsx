@@ -428,7 +428,8 @@ export default function DNOApplications({ onSelectDeal }) {
         ...applicationForm,
         submitted_by: applicationForm.submitted_by || null,
         submitted_at: applicationForm.submitted_at || null,
-        export_mpan_received_at: applicationForm.export_mpan_received_at || null
+        export_mpan_received_at: applicationForm.export_mpan_received_at || null,
+        checked_at: new Date().toISOString()
       }
       const { error: insertError } = await supabase.from("dno_applications").insert(payload)
       if (insertError) throw insertError
