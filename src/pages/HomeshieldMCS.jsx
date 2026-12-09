@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X, Video, PlayCircle } from "lucide-react"
+import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X, Video } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import { jsPDF } from "jspdf"
 
@@ -222,7 +222,7 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
     </div>
     <section style={{ marginTop: 18 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 9px 2px", color: "#344054", fontSize: 13, fontWeight: 750 }}>
-        <Video size={16} color="#667085"/> Customer Survey Video
+        <Video size={16} color="#667085"/> Survey Information
       </div>
       <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
         <table style={{ width: "100%", minWidth: 1050, borderCollapse: "collapse" }}>
@@ -240,18 +240,18 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
               surveyVideos.length === 0 ? <tr>
                 <td style={{ ...cellStyle, textAlign: "center", color: "#98a2b3" }}>—</td>
                 <td style={cellStyle}>—</td>
-                <td style={cellStyle}>Customer Survey Video</td>
+                <td style={cellStyle}>Survey Video</td>
                 <td style={cellStyle}>—</td>
                 <td style={cellStyle}><span style={autoStatusStyle("Incomplete")}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f04438" }}/>Incomplete</span></td>
                 <td style={cellStyle}>—</td>
               </tr> :
               surveyVideos.map((document, index) => <tr key={document.id}>
-                <td style={{ ...cellStyle, textAlign: "center", color: "#98a2b3" }}>{index + 1}</td>
+                <td style={{ ...cellStyle, textAlign: "center" }}></td>
                 <td style={cellStyle}>—</td>
-                <td style={cellStyle}><span>{document.file_name || "Customer Survey Video"}</span><span style={{ marginLeft: 9, color: "#667085", fontSize: 10 }}>{document.file_size ? (document.file_size / (1024 * 1024)).toFixed(1) + " MB" : ""}</span></td>
-                <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{document.created_at ? new Date(document.created_at).toLocaleString("en-GB") : "—"}</span></td>
+                <td style={cellStyle}><span>Survey Video</span><span style={{ marginLeft: 9, color: "#667085", fontSize: 10 }}>{document.file_size ? (document.file_size / (1024 * 1024)).toFixed(1) + " MB" : ""}</span></td>
+                <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{document.created_at ? new Date(document.created_at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(",", ",") : "—"}</span></td>
                 <td style={cellStyle}><span style={autoStatusStyle("Complete")}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#12b76a" }}/>Complete</span></td>
-                <td style={cellStyle}><button type="button" onClick={() => openSurveyVideo(document)} disabled={Boolean(openingSurveyVideoId)} title="Watch customer survey video" style={{ ...smallButton, background: "#e0e7ff", color: "#344a78", cursor: openingSurveyVideoId ? "wait" : "pointer", opacity: openingSurveyVideoId && openingSurveyVideoId !== document.id ? .55 : 1 }}><PlayCircle size={15}/></button></td>
+                <td style={cellStyle}><button type="button" onClick={() => openSurveyVideo(document)} disabled={Boolean(openingSurveyVideoId)} title="View customer survey video" style={{ ...smallButton, background: "#e0e7ff", color: "#344a78", cursor: openingSurveyVideoId ? "wait" : "pointer", opacity: openingSurveyVideoId && openingSurveyVideoId !== document.id ? .55 : 1 }}><Eye size={15}/></button></td>
               </tr>)}
           </tbody>
         </table>
