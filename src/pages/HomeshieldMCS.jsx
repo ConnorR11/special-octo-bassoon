@@ -301,10 +301,10 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
             <td style={cellStyle}>—</td>
           </tr>
           {expandedSalesChecklist && <tr><td colSpan={6} style={{...cellStyle,padding:0}}>
-            {salesSurveyLoading?<div style={{padding:14,color:"#667085",fontSize:11}}>Loading saved checklist…</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:0}}>
-              {salesSurveyQuestions.map(([question,key],index)=><div key={key} style={{padding:"10px 14px",borderBottom:"1px solid #eaecf0",borderRight:index%2===0?"1px solid #eaecf0":0}}>
+            {salesSurveyLoading?<div style={{padding:14,color:"#667085",fontSize:11}}>Loading saved checklist…</div>:<div>
+              {salesSurveyQuestions.map(([question,key])=><div key={key} style={{display:"grid",gridTemplateColumns:"minmax(0,1.6fr) minmax(0,1fr)",alignItems:"center",gap:16,padding:"10px 14px",borderBottom:"1px solid #eaecf0"}}>
                 <div style={{fontSize:11,color:"#667085"}}>{question}</div>
-                <div style={{fontSize:12,fontWeight:650,color:String(salesSurveyAnswers[key]||"").trim()?"#344054":"#98a2b3",marginTop:4,whiteSpace:"pre-wrap"}}>{String(salesSurveyAnswers[key]||"").trim()||"Not answered"}</div>
+                <div style={{fontSize:12,fontWeight:650,color:String(salesSurveyAnswers[key]||"").trim()?"#344054":"#98a2b3",whiteSpace:"pre-wrap"}}>{String(salesSurveyAnswers[key]||"").trim()||"Not answered"}</div>
               </div>)}
             </div>}
           </td></tr>}
