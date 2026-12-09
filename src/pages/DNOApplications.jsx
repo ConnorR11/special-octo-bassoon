@@ -93,6 +93,8 @@ export default function DNOApplications({ onSelectDeal }) {
   const [openTypeFilter,setOpenTypeFilter] = useState("All types")
   const [completeSearch,setCompleteSearch] = useState("")
   const [missingSearch,setMissingSearch] = useState("")
+  const [approvedTypeFilter,setApprovedTypeFilter] = useState("All types")
+  const [approvedSubmittedByFilter,setApprovedSubmittedByFilter] = useState("All submitters")
   const [includeCompletedDeals,setIncludeCompletedDeals] = useState(false)
   const [includeInstallationStartDeals,setIncludeInstallationStartDeals] = useState(false)
   const [openPage,setOpenPage] = useState(0)
@@ -361,11 +363,22 @@ export default function DNOApplications({ onSelectDeal }) {
       })
   },[missingRows,missingSearch,includeCompletedDeals,includeInstallationStartDeals])
 
+  const approvedSubmittedByOptions = useMemo(()=>{
+    const names = new Map(profiles.map(profile=>[String(profile.id),String(profile.full_name || profile.display_name || "Unnamed user")]))
+    const ids = [...new Set(approvedMissingRows.map(row=>row.submitted_by ? String(row.submitted_by) : "unassigned"))]
+    return ids.map(id=>({id,name:id==="unassigned"?"Not assigned":names.get(id)||"Unknown user"})).sort((a,b)=>a.name.localeCompare(b.name))
+  },[approvedMissingRows,profiles])
+
   const filteredApprovedMissing = useMemo(()=>{
     const term=missingSearch.trim().toLowerCase()
     return approvedMissingRows.filter(row=>{
       const d=row.deals || {}
-      return !term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,...missingApplicationFields(row)].some(v=>clean(v).toLowerCase().includes(term))
+      const submitterId=row.submitted_by ? String(row.submitted_by) : "unassigned"
+      const submitterName=approvedSubmittedByOptions.find(option=>option.id===submitterId)?.name || "Unknown user"
+      const matchesSearch=!term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,submitterName,...missingApplicationFields(row)].some(v=>clean(v).toLowerCase().includes(term))
+      const matchesType=approvedTypeFilter==="All types" || String(row.application_type||"").toUpperCase()===approvedTypeFilter
+      const matchesSubmitter=approvedSubmittedByFilter==="All submitters" || submitterId===approvedSubmittedByFilter
+      return matchesSearch && matchesType && matchesSubmitter
     }).sort((a,b)=>{
       // Show applications needing the fewest corrections first. Keep the
       // existing newest-sale-first order when two applications need the same
@@ -379,7 +392,7 @@ export default function DNOApplications({ onSelectDeal }) {
       if(!dateB) return -1
       return new Date(dateB).getTime()-new Date(dateA).getTime()
     })
-  },[approvedMissingRows,missingSearch])
+  },[approvedMissingRows,missingSearch,approvedTypeFilter,approvedSubmittedByFilter,approvedSubmittedByOptions])
 
   const currentRows = tab==="open" ? filteredOpen : tab==="complete" ? filteredComplete : tab==="approvedMissing" ? filteredApprovedMissing : filteredMissing
   const currentPage = tab==="open" ? openPage : tab==="complete" ? completePage : missingPage
@@ -758,13 +771,17 @@ export default function DNOApplications({ onSelectDeal }) {
         </div>
         {tab==="open" && <select value={openStatusFilter} onChange={e=>{setOpenStatusFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by status" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:170,color:"#344054"}}><option>All statuses</option>{OPEN_STATUSES.map(status=><option key={status} value={status}>{status}</option>)}</select>}
         {tab==="open" && <select value={openTypeFilter} onChange={e=>{setOpenTypeFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by G98 or G99" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:160,color:"#344054"}}><option value="All types">All types ({openRows.length})</option><option value="G98">G98 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G98").length})</option><option value="G99">G99 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G99").length})</option></select>}
-        {tab==="approvedMissing" && <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        {tab==="approvedMissing" && <>
+          <select value={approvedTypeFilter} onChange={e=>{setApprovedTypeFilter(e.target.value);setCompletePage(0)}} aria-label="Filter approved applications by type" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:135,color:"#344054"}}><option value="All types">All types ({approvedMissingRows.length})</option><option value="G98">G98 ({approvedMissingRows.filter(row=>String(row.application_type||"").toUpperCase()==="G98").length})</option><option value="G99">G99 ({approvedMissingRows.filter(row=>String(row.application_type||"").toUpperCase()==="G99").length})</option></select>
+          <select value={approvedSubmittedByFilter} onChange={e=>{setApprovedSubmittedByFilter(e.target.value);setCompletePage(0)}} aria-label="Filter approved applications by submitter" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:175,color:"#344054"}}><option value="All submitters">All submitted by ({approvedMissingRows.length})</option>{approvedSubmittedByOptions.map(option=><option key={option.id} value={option.id}>{option.name} ({approvedMissingRows.filter(row=>(row.submitted_by?String(row.submitted_by):"unassigned")===option.id).length})</option>)}</select>
+          <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={updateMissingDnoProviders} disabled={updatingDnoProviders} style={{...buttonStyle,background:"#175cd3",color:"#fff",opacity:updatingDnoProviders?.65:1}}>
             <Zap size={14}/>{updatingDnoProviders?"Updating providers…":"Update empty DNO providers"}
           </button>
           <span style={{fontSize:11,color:"#667085"}}>Uses the import MPAN to identify the distributor.</span>
           {dnoProviderUpdateMessage && <span style={{fontSize:11,color:dnoProviderUpdateMessage.startsWith("Update stopped")?"#b42318":"#167443"}}>{dnoProviderUpdateMessage}</span>}
-        </div>}
+          </div>
+        </>}
         {tab==="missing" && <div style={{display:"flex",alignItems:"center",gap:18,flexWrap:"wrap"}}>
           <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
             <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
