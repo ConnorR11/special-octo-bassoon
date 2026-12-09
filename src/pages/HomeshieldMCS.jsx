@@ -78,6 +78,37 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
+  const [epvsApplication, setEpvsApplication] = useState(null)
+  const [epvsLoading, setEpvsLoading] = useState(true)
+  const [epvsError, setEpvsError] = useState("")
+  useEffect(() => {
+    let active = true
+    const loadEpvsApplication = async () => {
+      setEpvsLoading(true)
+      setEpvsError("")
+      try {
+        const { data, error } = await supabase.from("epvs_submissions")
+          .select("status,epvs_created_at,epvs_updated_at,last_activity_at,epvs_validation_id")
+          .eq("linked_deal_id", projectId)
+          .order("last_activity_at", { ascending: false, nullsFirst: false })
+          .order("epvs_updated_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle()
+        if (error) throw error
+        if (active) setEpvsApplication(data || null)
+      } catch (error) {
+        if (active) setEpvsError(error?.message || "Unable to load EPVS application status.")
+      } finally {
+        if (active) setEpvsLoading(false)
+      }
+    }
+    if (projectId) loadEpvsApplication()
+    else setEpvsLoading(false)
+    return () => { active = false }
+  }, [projectId])
+  const epvsStatus = epvsApplication?.status || "Not Submitted"
+  const epvsTone = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) ? "#b42318" : epvsApplication ? "#9a6700" : "#b42318"
+  const epvsDot = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
   const [expandedDatasheets, setExpandedDatasheets] = useState(false)
   const [expandedSalesChecklist, setExpandedSalesChecklist] = useState(false)
   const [expandedSalesPhotos, setExpandedSalesPhotos] = useState(false)
@@ -413,7 +444,7 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
 ]
 
-function InHouseTab({ statuses, onStatusChange, documentCreatedDates = {}, formatStorageDate }) {
+function InHouseTab({ projectId, statuses, onStatusChange, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -430,6 +461,13 @@ function InHouseTab({ statuses, onStatusChange, documentCreatedDates = {}, forma
           <th style={{ ...headerStyle, width: 130 }}>CONTROLS</th>
         </tr></thead>
         <tbody>
+          <tr>
+            <td style={cellStyle}>—</td>
+            <td style={cellStyle}><span>EPVS Application</span>{epvsApplication?.epvs_validation_id ? <span style={{marginLeft:8,fontSize:10,color:"#667085"}}>Ref {epvsApplication.epvs_validation_id}</span> : null}</td>
+            <td style={cellStyle}><span style={{whiteSpace:"nowrap",color:"#667085",fontSize:11}}>{formatStorageDate(epvsApplication?.epvs_created_at)}</span></td>
+            <td style={cellStyle}>{epvsLoading ? <span style={{fontSize:11,color:"#667085"}}>Checking…</span> : <span title={epvsError || "Latest linked EPVS application status"} style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:epvsTone,fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:epvsDot}}/>{epvsError ? "Check failed" : epvsStatus}</span>}</td>
+            <td style={cellStyle}>—</td>
+          </tr>
           {IN_HOUSE_DOCUMENTS.map(doc => <tr key={doc.ref}>
             <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
             <td style={cellStyle}>
@@ -1150,7 +1188,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
