@@ -413,7 +413,7 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
 ]
 
-function InHouseTab({ projectId, statuses, onStatusChange, documentCreatedDates = {}, formatStorageDate }) {
+function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChange, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -436,7 +436,10 @@ function InHouseTab({ projectId, statuses, onStatusChange, documentCreatedDates 
           .limit(1)
           .maybeSingle()
         if (error) throw error
-        if (active) setEpvsApplication(data || null)
+        if (active) {
+          setEpvsApplication(data || null)
+          onEpvsCompletionChange?.(Boolean(data && !/^(cancelled|cancellation)/i.test(data.status || "")))
+        }
       } catch (error) {
         if (active) setEpvsError(error?.message || "Unable to load EPVS application status.")
       } finally {
@@ -446,7 +449,7 @@ function InHouseTab({ projectId, statuses, onStatusChange, documentCreatedDates 
     if (projectId) loadEpvsApplication()
     else setEpvsLoading(false)
     return () => { active = false }
-  }, [projectId])
+  }, [projectId, onEpvsCompletionChange])
   const epvsStatus = epvsApplication?.status || "Not Submitted"
   const epvsTone = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) ? "#b42318" : epvsApplication ? "#9a6700" : "#b42318"
   const epvsDot = /^(validated|registered|audited)$/i.test(epvsStatus) ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
@@ -635,6 +638,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [contractCheckFinished, setContractCheckFinished] = useState(false)
   const [datasheetCheck, setDatasheetCheck] = useState(() => savedAutomatic.CC6?.result ? { ...savedAutomatic.CC6.result, loading:false } : { loading:true, status:project.homeshield_mcs_document_status?.Proposal?.CC6 || null, components:[], found:[] })
   const [salesSupplementalDocuments, setSalesSupplementalDocuments] = useState({ surveyVideo: false, solarBill: false })
+  const [epvsApplicationComplete, setEpvsApplicationComplete] = useState(false)
   useEffect(() => {
     let active = true
     const loadSalesSupplementalDocuments = async () => {
@@ -1088,7 +1092,9 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     }).length
     const supplementalComplete = section === "Proposal" ? Number(salesSupplementalDocuments.surveyVideo) + Number(salesSupplementalDocuments.solarBill) : 0
     const supplementalTotal = section === "Proposal" ? 2 : 0
-    return { complete: complete + supplementalComplete, total: docs.length + supplementalTotal }
+    const epvsComplete = section === "In-House" && epvsApplicationComplete ? 1 : 0
+    const epvsTotal = section === "In-House" ? 1 : 0
+    return { complete: complete + supplementalComplete + epvsComplete, total: docs.length + supplementalTotal + epvsTotal }
   }
   const equipment = getProjectEquipment(project)
   const customerEmail = project.email || project.email_address || project.customer_email || ""
@@ -1188,7 +1194,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
