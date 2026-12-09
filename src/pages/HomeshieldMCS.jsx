@@ -840,7 +840,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
           background: isFilesTab ? "#dbeafe" : isComplete ? "#dcfae6" : hasProgress ? "#fef0c7" : "#eef0f3",
         }
         return <button key={tab} type="button" onClick={() => setActiveTab(tab)} style={{ height: 56, border: 0, borderBottom: activeTab === tab ? "3px solid #536b9b" : "3px solid transparent", background: "transparent", color: activeTab === tab ? "#4b5563" : "#3f4650", fontSize: 13, fontWeight: activeTab === tab ? 700 : 500, cursor: "pointer" }}>
-          {tab === "Proposal" ? "Sales & Appointment" : tab}<span style={pillStyle}>{isFilesTab ? progress.count : `${progress.complete}/${progress.total}`}</span>
+          {tab === "Proposal" ? "Sales & Surveys" : tab}<span style={pillStyle}>{isFilesTab ? progress.count : `${progress.complete}/${progress.total}`}</span>
         </button>
       })}
     </nav>
