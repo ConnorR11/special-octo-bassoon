@@ -495,7 +495,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const findECOF = async () => {
       const appointmentId = String(project.appointment_row_id || "").trim()
       if (!appointmentId || appointmentId.includes("/") || appointmentId.includes("..")) {
-        if (active) setEcofDocument({ checked:true, status:"N/A", storagePath:"" })
+        if (active) { setEcofDocument({ checked:true, status:"N/A", storagePath:"" }); await updateDocumentStatus("Proposal", "ECOF", "N/A") }
         return
       }
       try {
@@ -504,10 +504,10 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         if (error) throw error
         const pdfs = (files || []).filter(file => file?.name && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
         const latest = pdfs.sort((a,b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0))[0]
-        if (active) setEcofDocument({ checked:true, status:latest ? "Complete" : "N/A", storagePath:latest ? folder + "/" + latest.name : "" })
+        if (active) { const status = latest ? "Complete" : "N/A"; setEcofDocument({ checked:true, status, storagePath:latest ? folder + "/" + latest.name : "" }); await updateDocumentStatus("Proposal", "ECOF", status) }
       } catch (error) {
         console.error("Unable to check stored ECOF:", error)
-        if (active) setEcofDocument({ checked:true, status:"N/A", storagePath:"" })
+        if (active) { setEcofDocument({ checked:true, status:"N/A", storagePath:"" }); await updateDocumentStatus("Proposal", "ECOF", "N/A") }
       }
     }
     setEcofDocument({ checked:false, status:"Checking…", storagePath:"" })
