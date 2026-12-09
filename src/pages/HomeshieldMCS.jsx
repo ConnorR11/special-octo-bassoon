@@ -69,9 +69,10 @@ const PROPOSAL_DOCUMENTS = [
   { ref: "CC1", name: "Consumer Code Leaflet", panels: true, battery: true, refresh: false },
   { ref: "CC6", name: "Manufacturers Data Sheets", panels: true, battery: true, refresh: false },
   { ref: "F02H", name: "Overstay Form", panels: true, battery: true, refresh: false, storageLinked: true },
+  { ref: "ECOF", name: "ECOF – Choice of Funding", panels: true, battery: true, refresh: false, storageLinked: true },
 ]
 
-function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…", onViewOverstay, viewingOverstay = false, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate, appointmentRowId = "", onViewContractFile }) {
+function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…", onViewOverstay, viewingOverstay = false, ecofStatus = "Checking…", onViewECOF, viewingECOF = false, contractStatus = null, contractCheckError = "", datasheetCheck = null, hasCurrentEpvsJson = false, onGenerateSafetyLetter, generatingSafetyLetter = false, onViewSafetyLetter, viewingSafetyLetter = false, onViewContract, viewingContract = false, onViewDatasheet, viewingDatasheet = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate, appointmentRowId = "", onViewContractFile }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -135,13 +136,13 @@ function ProposalTab({ statuses, onStatusChange, overstayStatus = "Checking…",
                   {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
                 </span>
               </td>
-              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F13IH" ? formatStorageDate(documentCreatedDates.F13IH) : doc.ref === "F12IH" ? formatStorageDate(documentCreatedDates.F12IH) : doc.ref === "CC6" ? (datasheetCheck?.components?.length ? "See individual dates" : "—") : doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : "—"}</span></td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F13IH" ? formatStorageDate(documentCreatedDates.F13IH) : doc.ref === "F12IH" ? formatStorageDate(documentCreatedDates.F12IH) : doc.ref === "ECOF" ? formatStorageDate(documentCreatedDates.ECOF) : doc.ref === "CC6" ? (datasheetCheck?.components?.length ? "See individual dates" : "—") : doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : "—"}</span></td>
               <td style={cellStyle}>
-                {doc.ref === "F13IH" ? <span title={contractCheckError || "Automatically checked against the contract PDF in Supabase Storage"} style={autoStatusStyle(contractCheckError ? "Check failed" : contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractCheckError ? "#f04438" : contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractCheckError ? "Check failed" : contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span>  : doc.ref === "CC4" ? <span title="Shared Start Up and Shutdown Procedures PDF in the MCS Documents storage bucket" style={autoStatusStyle(cc4Status)}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : cc4Status === "N/A" ? "#98a2b3" : "#eaaa08"}}/>{cc4Status}</span> : doc.ref === "F12IH" ? <span title="Status is set automatically when the safety letter is generated and saved" style={autoStatusStyle(statuses.F12IH || "Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:(statuses.F12IH || "Incomplete") === "Complete" ? "#12b76a" : "#f04438"}}/>{statuses.F12IH || "Incomplete"}</span> : doc.ref === "F02H" ? <span style={autoStatusStyle(overstayStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:overstayStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{overstayStatus}</span> : doc.ref === "F71" && hasCurrentEpvsJson ? <span title="A current EPVS calculation is included in the digitally created contract" style={autoStatusStyle("Included Elsewhere")}><span style={{width:7,height:7,borderRadius:"50%",background:"#12b76a"}}/>Included Elsewhere</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
+                {doc.ref === "F13IH" ? <span title={contractCheckError || "Automatically checked against the contract PDF in Supabase Storage"} style={autoStatusStyle(contractCheckError ? "Check failed" : contractStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:contractCheckError ? "#f04438" : contractStatus === "Complete" ? "#12b76a" : contractStatus === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{contractCheckError ? "Check failed" : contractStatus || "Checking…"}</span> : doc.ref === "CC6" ? <span title="Automatically checked against product datasheets in the current deal JSON" style={autoStatusStyle(datasheetCheck?.status)}><span style={{width:7,height:7,borderRadius:"50%",background:datasheetCheck?.status === "Complete" ? "#12b76a" : datasheetCheck?.status === "In Progress" ? "#eaaa08" : datasheetCheck?.status === "Incomplete" ? "#f04438" : "#98a2b3"}}/>{datasheetCheck?.status || "Checking…"}</span>  : doc.ref === "CC4" ? <span title="Shared Start Up and Shutdown Procedures PDF in the MCS Documents storage bucket" style={autoStatusStyle(cc4Status)}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : cc4Status === "N/A" ? "#98a2b3" : "#eaaa08"}}/>{cc4Status}</span> : doc.ref === "F12IH" ? <span title="Status is set automatically when the safety letter is generated and saved" style={autoStatusStyle(statuses.F12IH || "Incomplete")}><span style={{width:7,height:7,borderRadius:"50%",background:(statuses.F12IH || "Incomplete") === "Complete" ? "#12b76a" : "#f04438"}}/>{statuses.F12IH || "Incomplete"}</span>  : doc.ref === "F02H" ? <span style={autoStatusStyle(overstayStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:overstayStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{overstayStatus}</span> : doc.ref === "ECOF" ? <span title="Automatically checked against the ECOF PDF saved for this appointment" style={autoStatusStyle(ecofStatus)}><span style={{width:7,height:7,borderRadius:"50%",background:ecofStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{ecofStatus}</span> : doc.ref === "F71" && hasCurrentEpvsJson ? <span title="A current EPVS calculation is included in the digitally created contract" style={autoStatusStyle("Included Elsewhere")}><span style={{width:7,height:7,borderRadius:"50%",background:"#12b76a"}}/>Included Elsewhere</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
-                  {doc.ref === "F13IH" ? (contractStatus === "Complete" && <button type="button" onClick={() => onViewContract?.()} disabled={viewingContract} title="View latest contract or variation PDF" style={{ ...smallButton, cursor: viewingContract ? "wait" : "pointer", opacity: viewingContract ? .55 : 1 }}><Eye size={15}/></button>)  : doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "F12IH" ? <>{(statuses.F12IH === "Complete") && <button type="button" onClick={onViewSafetyLetter} disabled={viewingSafetyLetter} title="View generated safety letter" style={{ ...smallButton, cursor: viewingSafetyLetter ? "wait" : "pointer", opacity: viewingSafetyLetter ? .55 : 1 }}><Eye size={15}/></button>}<button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button></> : doc.ref === "F02H" ? (overstayStatus === "Complete" ? <button type="button" onClick={onViewOverstay} disabled={viewingOverstay} title="View overstay form from storage" style={{...smallButton,background:"#e0e7ff",color:"#344a78",cursor:viewingOverstay?"wait":"pointer",opacity:viewingOverstay ? 0.55 : 1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : doc.ref === "F71" ? null : <>{doc.refresh && <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button><button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button></>}</>}
+                  {doc.ref === "F13IH" ? (contractStatus === "Complete" && <button type="button" onClick={() => onViewContract?.()} disabled={viewingContract} title="View latest contract or variation PDF" style={{ ...smallButton, cursor: viewingContract ? "wait" : "pointer", opacity: viewingContract ? .55 : 1 }}><Eye size={15}/></button>)  : doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "F12IH" ? <>{(statuses.F12IH === "Complete") && <button type="button" onClick={onViewSafetyLetter} disabled={viewingSafetyLetter} title="View generated safety letter" style={{ ...smallButton, cursor: viewingSafetyLetter ? "wait" : "pointer", opacity: viewingSafetyLetter ? .55 : 1 }}><Eye size={15}/></button>}<button type="button" onClick={onGenerateSafetyLetter} disabled={generatingSafetyLetter} title="Generate and save the safety letter to this deal" style={{ ...smallButton, cursor: generatingSafetyLetter ? "wait" : "pointer", opacity: generatingSafetyLetter ? .55 : 1 }}><RefreshCw size={15} style={{ animation: generatingSafetyLetter ? "spin 1s linear infinite" : "none" }}/></button></> : doc.ref === "F02H" ? (overstayStatus === "Complete" ? <button type="button" onClick={onViewOverstay} disabled={viewingOverstay} title="View overstay form from storage" style={{...smallButton,background:"#e0e7ff",color:"#344a78",cursor:viewingOverstay?"wait":"pointer",opacity:viewingOverstay ? 0.55 : 1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : doc.ref === "ECOF" ? (ecofStatus === "Complete" ? <button type="button" onClick={onViewECOF} disabled={viewingECOF} title="View ECOF PDF" style={{...smallButton,background:"#e0e7ff",color:"#344a78",cursor:viewingECOF?"wait":"pointer",opacity:viewingECOF ? 0.55 : 1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : doc.ref === "F71" ? null : <>{doc.refresh && <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button><button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button></>}</>}
                 </div>
               </td>
             </tr>
@@ -367,6 +368,8 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [viewingSafetyLetter, setViewingSafetyLetter] = useState(false)
   const [overstayDocument, setOverstayDocument] = useState({ checked:false, status:"N/A", storagePath:"", externalUrl:"" })
   const [viewingOverstay, setViewingOverstay] = useState(false)
+  const [ecofDocument, setEcofDocument] = useState({ checked:false, status:"Checking…", storagePath:"" })
+  const [viewingECOF, setViewingECOF] = useState(false)
   const [cc4Document, setCc4Document] = useState({checked:false,status:"Checking…",path:""})
   const [viewingCC4, setViewingCC4] = useState(false)
   const [documentCreatedDates, setDocumentCreatedDates] = useState({})
@@ -487,6 +490,54 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     findOverstayForm()
     return () => { active = false }
   }, [project.appointment_row_id])
+  useEffect(() => {
+    let active = true
+    const findECOF = async () => {
+      const appointmentId = String(project.appointment_row_id || "").trim()
+      if (!appointmentId || appointmentId.includes("/") || appointmentId.includes("..")) {
+        if (active) setEcofDocument({ checked:true, status:"N/A", storagePath:"" })
+        return
+      }
+      try {
+        const folder = "ecof-pdfs/" + appointmentId
+        const { data: files, error } = await supabase.storage.from("signatures").list(folder, { limit:100, sortBy:{column:"name",order:"desc"} })
+        if (error) throw error
+        const pdfs = (files || []).filter(file => file?.name && file.name.toLowerCase().endsWith(".pdf") && !file.id?.startsWith("folder"))
+        const latest = pdfs.sort((a,b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0))[0]
+        if (active) setEcofDocument({ checked:true, status:latest ? "Complete" : "N/A", storagePath:latest ? folder + "/" + latest.name : "" })
+      } catch (error) {
+        console.error("Unable to check stored ECOF:", error)
+        if (active) setEcofDocument({ checked:true, status:"N/A", storagePath:"" })
+      }
+    }
+    setEcofDocument({ checked:false, status:"Checking…", storagePath:"" })
+    findECOF()
+    return () => { active = false }
+  }, [project.appointment_row_id])
+  const viewECOF = async () => {
+    if (viewingECOF || ecofDocument.status !== "Complete" || !ecofDocument.storagePath) return
+    setViewingECOF(true)
+    setStatusSaveError("")
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError) throw sessionError
+      const token = sessionData?.session?.access_token
+      if (!token) throw new Error("Your session has expired. Please sign in again.")
+      const response = await fetch("/api/sales/open-ecof-file", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
+        body:JSON.stringify({ path:ecofDocument.storagePath })
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok || !payload.url) throw new Error(payload.error || "Unable to open the ECOF PDF.")
+      setDocumentPreviewTitle("ECOF – Choice of Funding")
+      setSafetyLetterUrl(payload.url)
+    } catch (error) {
+      setStatusSaveError("Unable to open the ECOF: " + (error?.message || "Please try again."))
+    } finally {
+      setViewingECOF(false)
+    }
+  }
   const viewOverstayForm = async () => {
     if (viewingOverstay || overstayDocument.status !== "Complete") return
     setViewingOverstay(true)
@@ -551,6 +602,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       jobs.push(["F13IH_CVF", "signatures", "cvf-pdfs/" + appointmentId + "/__folder_lookup__"])
       }
       if (overstayDocument.storagePath) jobs.push(["F02H", "overstay-forms", overstayDocument.storagePath])
+      if (ecofDocument.storagePath) jobs.push(["ECOF", "signatures", ecofDocument.storagePath])
       for (const item of datasheetCheck?.components || []) {
         if (item?.found && item?.datasheetPath) jobs.push(["CC6:" + item.type, "product-datasheets", item.datasheetPath])
       }
@@ -575,7 +627,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     }
     loadDates()
     return () => { active = false }
-  }, [project.id, project.appointment_row_id, overstayDocument.storagePath, datasheetCheck?.components])
+  }, [project.id, project.appointment_row_id, overstayDocument.storagePath, ecofDocument.storagePath, datasheetCheck?.components])
   const formatStorageDate = value => value ? new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"
   const viewCC4 = async () => {
     if (viewingCC4 || !cc4Document.path) return
@@ -750,6 +802,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     const complete = docs.filter(doc => {
       if (section === "Handover" && doc.ref === "CC4") return cc4Document.status === "Complete"
       if (section === "Proposal" && doc.ref === "F02H") return overstayDocument.checked && overstayDocument.status === "Complete"
+      if (section === "Proposal" && doc.ref === "ECOF") return ecofDocument.checked && ecofDocument.status === "Complete"
       if (section === "Proposal" && doc.ref === "F13IH") return contractFileStatus === "Complete"
       if (section === "Proposal" && doc.ref === "CC6") return datasheetCheck.status === "Complete"
       if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
@@ -855,7 +908,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab statuses={documentStatuses.Proposal} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
