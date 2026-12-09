@@ -701,14 +701,37 @@ export default function DNOApplications({ onSelectDeal }) {
             return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:chartW,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label={turnaroundMetric==="volume"?"Application volume by selected month":"Average turnaround in days by selected month"}>
               {Array.from({length:maxValue/10+1},(_,tick)=>tick*10).map(value=>{const yy=y(value);return <g key={value}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{value}</text></g>})}
               {chartStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
-              {series.map((type,index)=>{
+              {turnaroundMetric==="volume" ? chartStats.map((item,index)=>{
+                const counts=series.map(name=>item[name+"Count"]||0)
+                const total=counts.reduce((sum,value)=>sum+value,0)
+                const barWidth=Math.min(30,Math.max(12,plotW/Math.max(1,chartStats.length)*0.52))
+                let accumulated=0
+                return <g key={item.month}>
+                  {series.map((name,seriesIndex)=>{
+                    const count=counts[seriesIndex]
+                    const previous=accumulated
+                    accumulated+=count
+                    if(!count) return null
+                    const topY=y(accumulated)
+                    const bottomY=y(previous)
+                    const color=seriesIndex===0?"#2563eb":"#16a34a"
+                    return <g key={name}>
+                      <rect x={x(index)-barWidth/2} y={topY} width={barWidth} height={Math.max(0,bottomY-topY)} rx="2" fill={color}>
+                        <title>{name} · {item.month}: {count} applications</title>
+                      </rect>
+                      {count>=2&&<text x={x(index)} y={(topY+bottomY)/2+3} textAnchor="middle" fontSize="8" fontWeight="700" fill="#fff">{count}</text>}
+                    </g>
+                  })}
+                  {total>0&&<text x={x(index)} y={y(total)-6} textAnchor="middle" fontSize="9" fontWeight="700" fill="#475467">{total}</text>}
+                </g>
+              }) : series.map((type,index)=>{
                 const color=index===0?"#2563eb":"#16a34a"
-                const pts=chartStats.map((item,i)=>{const value=turnaroundMetric==="volume"?item[type+"Count"]:item[type];return value===null||value===0?null:{x:x(i),y:y(value),value,count:item[type+"Count"],month:item.month}})
+                const pts=chartStats.map((item,i)=>item[type]===null?null:{x:x(i),y:y(item[type]),value:item[type],count:item[type+"Count"],month:item.month})
                 const segments=[]
                 let current=[]
                 pts.forEach(point=>{if(point)current.push(point);else if(current.length){segments.push(current);current=[]}})
                 if(current.length)segments.push(current)
-                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{type} · {point.month}: {turnaroundMetric==="volume"?point.value+" applications":point.value.toFixed(1)+" days"}{turnaroundMetric==="turnaround"?" · n="+point.count+" applications":""}</title>{turnaroundMetric==="turnaround"&&<text x={point.x} y={point.y+(type==="G98"?15:-9)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>n={point.count}</text>}</g>)}</g>
+                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{type} · {point.month}: {point.value.toFixed(1)} days · n={point.count} applications</title><text x={point.x} y={point.y+(type==="G98"?15:-9)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>n={point.count}</text></g>)}</g>
               })}
             </svg>
           })()}
