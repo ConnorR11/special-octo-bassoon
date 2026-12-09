@@ -245,7 +245,9 @@ export default function DNOApplications({ onSelectDeal }) {
       setMonthlyTurnaroundStats([...turnaroundByReceivedMonth.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(group=>({
         month:group.month,
         G98:group.G98.count ? group.G98.total/group.G98.count : null,
-        G99:group.G99.count ? group.G99.total/group.G99.count : null
+        G99:group.G99.count ? group.G99.total/group.G99.count : null,
+        G98Count:group.G98.count,
+        G99Count:group.G99.count
       })))
       const dealIds = [...new Set(allAppRows.map(row=>row.deal_id).filter(Boolean))]
       let linkedDeals = []
@@ -644,7 +646,7 @@ export default function DNOApplications({ onSelectDeal }) {
       </div>
       <div style={{marginTop:16,border:"1px solid #e8edf3",borderRadius:9,padding:16,background:"#fff"}}>
         <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Average turnaround by export MPAN received month</div>
-        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>Average days between application submission and Export MPAN received, grouped by the month the Export MPAN was received.</div>
+        <div style={{fontSize:11,color:"#667085",marginTop:3,marginBottom:12}}>Average days between submission and Export MPAN received, grouped by received month. Volume is shown as n beside each point.</div>
         <div style={{display:"flex",gap:18,marginBottom:10}}>
           <span style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:"#2563eb",display:"inline-block"}}/>G98</span>
           <span style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:"#16a34a",display:"inline-block"}}/>G99</span>
@@ -663,12 +665,12 @@ export default function DNOApplications({ onSelectDeal }) {
               {monthlyTurnaroundStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
               {["G98","G99"].map((type,index)=>{
                 const color=index===0?"#2563eb":"#16a34a"
-                const pts=monthlyTurnaroundStats.map((item,i)=>item[type]===null?null:{x:x(i),y:y(item[type]),value:item[type],month:item.month})
+                const pts=monthlyTurnaroundStats.map((item,i)=>item[type]===null?null:{x:x(i),y:y(item[type]),value:item[type],count:item[type+"Count"],month:item.month})
                 const segments=[]
                 let current=[]
                 pts.forEach(point=>{if(point)current.push(point);else if(current.length){segments.push(current);current=[]}})
                 if(current.length)segments.push(current)
-                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{type} · {point.month}: {point.value.toFixed(1)} days</title></g>)}</g>
+                return <g key={type}>{segments.map((segment,i)=><polyline key={i} points={segment.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}{pts.filter(Boolean).map(point=><g key={point.month}><circle cx={point.x} cy={point.y} r="3.5" fill={color}/><title>{type} · {point.month}: {point.value.toFixed(1)} days · n={point.count} applications</title><text x={point.x} y={point.y+(type==="G98"?15:-9)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>n={point.count}</text></g>)}</g>
               })}
             </svg>
           })()}
