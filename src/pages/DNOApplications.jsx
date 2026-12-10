@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase"
 import { downloadG98Form } from "./MissingMPAN"
 
 const PAGE_SIZE = 30
-const OPEN_STATUSES = ["Draft", "Submitted", "More Information Required"]
+const OPEN_STATUSES = ["Submitted", "More Information Required"]
 const COMPLETE_STATUSES = ["Approved", "Rejected"]
 const EXCLUDED_APPLICATION_STATUSES = ["Superseded"]
 const inputStyle = { padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:13,background:"#fff",width:"100%",boxSizing:"border-box" }
@@ -491,7 +491,7 @@ export default function DNOApplications({ onSelectDeal }) {
       submission_method: "",
       submitted_by: "",
       dno_reference: "",
-      status: "Draft",
+      status: "Submitted",
       export_mpan_received_at: ""
     })
   }
@@ -508,7 +508,7 @@ export default function DNOApplications({ onSelectDeal }) {
       submission_method: row.submission_method || "",
       submitted_by: row.submitted_by || "",
       dno_reference: row.dno_reference || "",
-      status: row.status || "Draft",
+      status: row.status || "Submitted",
       export_mpan_received_at: row.export_mpan_received_at ? String(row.export_mpan_received_at).slice(0,10) : ""
     })
   }
@@ -900,7 +900,7 @@ export default function DNOApplications({ onSelectDeal }) {
             <div style={{fontSize:13,fontWeight:800,color:"#175cd3",marginBottom:12,paddingBottom:8,borderBottom:"1px solid #e5eaf0"}}>Export MPAN info</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:14}}>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN<input value={applicationForm.export_mpan} onChange={e=>setApplicationForm(f=>({...f,export_mpan:e.target.value}))} style={inputStyle}/></label>
-              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Draft</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option><option>Superseded</option></select></label>
+              <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Status<select value={applicationForm.status} onChange={e=>setApplicationForm(f=>({...f,status:e.target.value}))} style={inputStyle}><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More Information Required</option><option>Superseded</option></select></label>
               <label style={{fontSize:12,fontWeight:650,color:"#344054"}}>Export MPAN received<input type="date" value={applicationForm.export_mpan_received_at} onChange={e=>setApplicationForm(f=>({...f,export_mpan_received_at:e.target.value}))} style={inputStyle}/></label>
             </div>
           </section>
