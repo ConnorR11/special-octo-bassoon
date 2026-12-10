@@ -192,46 +192,101 @@ function Toggle({ label, value, onChange }) {
 
 
 const SAP_ZONES = [
-  { code: "8S", name: "Dumfries", sunshine: 3.59 },
-  { code: "9S", name: "Edinburgh", sunshine: 3.97 },
-  { code: "9E", name: "Newcastle", sunshine: 4.25 },
-  { code: "14", name: "Glasgow", sunshine: 3.38 },
-  { code: "15", name: "Dundee", sunshine: 4.00 },
-  { code: "16", name: "Aberdeen", sunshine: 3.97 },
-  { code: "17", name: "Inverness", sunshine: 3.42 },
-  { code: "19", name: "Kirkwall", sunshine: 3.32 },
+  { code: "1", name: "Thames", sunshine: 2.79 },
+  { code: "2", name: "South East England", sunshine: 2.96 },
+  { code: "3", name: "Southern England", sunshine: 3.03 },
+  { code: "4", name: "South West England", sunshine: 3.00 },
+  { code: "5E", name: "Severn – England", sunshine: 2.89 },
+  { code: "5W", name: "Severn – Wales", sunshine: 2.89 },
+  { code: "6", name: "Midlands", sunshine: 2.68 },
+  { code: "7E", name: "West Pennines – England", sunshine: 2.58 },
+  { code: "7W", name: "West Pennines – Wales", sunshine: 2.58 },
+  { code: "8E", name: "North West England", sunshine: 2.61 },
+  { code: "8S", name: "South West Scotland", sunshine: 3.59 },
+  { code: "9E", name: "North East England Borders", sunshine: 4.25 },
+  { code: "9S", name: "Scottish Borders", sunshine: 3.97 },
+  { code: "10", name: "North East England", sunshine: 2.59 },
+  { code: "11", name: "East Pennines", sunshine: 2.60 },
+  { code: "12", name: "East Anglia", sunshine: 2.85 },
+  { code: "13", name: "Wales", sunshine: 2.79 },
+  { code: "14", name: "West Scotland", sunshine: 3.38 },
+  { code: "15", name: "East Scotland", sunshine: 4.00 },
+  { code: "16", name: "North East Scotland", sunshine: 3.97 },
+  { code: "17", name: "Highland", sunshine: 3.42 },
+  { code: "18", name: "Western Isles", sunshine: 3.40 },
+  { code: "19", name: "Orkney", sunshine: 3.32 },
+  { code: "20", name: "Shetland", sunshine: 3.30 },
+  { code: "21", name: "Northern Ireland", sunshine: 3.50 },
 ]
 
-// Postcode districts are grouped exactly as supplied in the approved postcode table.
-const POSTCODE_ZONE_GROUPS = {
-  "16": "AB10 AB11 AB12 AB13 AB14 AB15 AB16 AB21 AB22 AB23 AB24 AB25 AB30 AB31 AB32 AB33 AB34 AB35 AB36 AB37 AB38 AB39 AB41 AB42 AB43 AB44 AB45 AB51 AB52 AB53 AB54 AB55 AB56 IV30 IV31 IV32 IV36 PH26",
-  "15": "DD1 DD10 DD11 DD2 DD3 DD4 DD5 DD6 DD7 DD8 DD9 EH1 EH10 EH11 EH12 EH13 EH14 EH15 EH16 EH17 EH18 EH19 EH2 EH20 EH21 EH22 EH23 EH24 EH25 EH26 EH27 EH28 EH29 EH3 EH30 EH31 EH32 EH33 EH34 EH35 EH36 EH37 EH38 EH39 EH4 EH40 EH41 EH42 EH47 EH48 EH49 EH5 EH51 EH52 EH53 EH54 EH55 EH6 EH7 EH77 EH8 EH9 EH91 EH95 EH99 KY1 KY10 KY11 KY12 KY13 KY14 KY15 KY16 KY2 KY3 KY4 KY5 KY6 KY7 KY8 KY9 PH1 PH10 PH11 PH12 PH13 PH14 PH15 PH16 PH17 PH18 PH2 PH3 PH4 PH5 PH6 PH7 PH8 PH9",
-  "8S": "DG1 DG10 DG11 DG12 DG13 DG14 DG16 DG2 DG3 DG4 DG5 DG6 DG7 DG8 DG9",
-  "9S": "EH43 EH44 EH45 EH46 TD1 TD10 TD11 TD13 TD14 TD2 TD3 TD4 TD5 TD6 TD7 TD8 TD9",
-  "14": "FK1 FK10 FK11 FK12 FK13 FK14 FK15 FK16 FK17 FK18 FK19 FK2 FK20 FK21 FK3 FK4 FK5 FK6 FK7 FK8 FK9 G1 G11 G12 G13 G14 G15 G2 G20 G21 G22 G23 G3 G31 G32 G33 G34 G4 G40 G41 G42 G43 G44 G45 G46 G5 G51 G52 G53 G58 G60 G61 G62 G63 G64 G65 G66 G67 G68 G69 G71 G72 G73 G74 G75 G76 G77 G78 G81 G82 G83 G84 G9 KA1 KA10 KA11 KA12 KA13 KA14 KA15 KA16 KA17 KA18 KA19 KA2 KA20 KA21 KA22 KA23 KA24 KA25 KA26 KA27 KA28 KA29 KA3 KA30 KA4 KA5 KA6 KA7 KA8 KA9 ML1 ML10 ML11 ML12 ML2 ML3 ML4 ML5 ML6 ML7 ML8 ML9 PA1 PA10 PA11 PA12 PA13 PA14 PA15 PA16 PA17 PA18 PA19 PA2 PA20 PA21 PA22 PA23 PA24 PA25 PA26 PA27 PA28 PA29 PA3 PA30 PA31 PA32 PA33 PA34 PA35 PA36 PA37 PA38 PA4 PA41 PA42 PA43 PA44 PA45 PA46 PA47 PA48 PA49 PA5 PA6 PA60 PA61 PA62 PA63 PA64 PA65 PA66 PA67 PA68 PA69 PA7 PA70 PA71 PA72 PA73 PA74 PA75 PA76 PA77 PA78 PA8 PA80 PA9 PH49 PH50",
-  "17": "IV1 IV10 IV11 IV12 IV13 IV14 IV15 IV16 IV17 IV18 IV19 IV2 IV20 IV21 IV22 IV23 IV24 IV25 IV26 IV27 IV28 IV3 IV4 IV40 IV41 IV42 IV43 IV44 IV45 IV46 IV47 IV48 IV49 IV5 IV51 IV52 IV53 IV54 IV55 IV56 IV6 IV63 IV7 IV8 IV9 KW1 KW10 KW11 KW12 KW13 KW14 KW2 KW3 KW5 KW6 KW7 KW8 KW9 PH19 PH20 PH21 PH22 PH23 PH24 PH25 PH30 PH31 PH32 PH33 PH34 PH35 PH36 PH37 PH38 PH39 PH40 PH41 PH42 PH43 PH44",
-  "19": "KW15 KW16 KW17",
-  "9E": "TD12 TD15",
+// SAP 10.2 Appendix U, Table U6. Area defaults are overridden by the
+// postcode-district exceptions below. Keep this as a district lookup so ML1
+// can never be confused with M1 (Manchester) or another M postcode.
+const POSTCODE_AREA_ZONES = {
+  AB:"16", AL:"1", B:"6", BA:"5E", BB:"7E", BD:"11", BH:"3", BL:"7E",
+  BN:"2", BR:"2", BS:"5E", BT:"21", CA:"8E", CB:"12", CF:"5W", CH:"7E",
+  CM:"12", CO:"12", CR:"1", CT:"2", CV:"6", CW:"7E", DA:"2", DD:"15",
+  DE:"6", DG:"8S", DH:"10", DL:"10", DN:"11", DT:"3", DY:"6", E:"1",
+  EC:"1", EH:"15", EN:"1", EX:"4", FK:"14", FY:"7E", G:"14", GL:"5E",
+  GU:"1", HA:"1", HD:"11", HG:"10", HP:"1", HR:"6", HS:"18", HU:"11",
+  HX:"11", IG:"12", IP:"12", IV:"17", KA:"14", KT:"1", KW:"17", KY:"15",
+  L:"7E", LA:"7E", LD:"13", LE:"6", LL:"7W", LN:"11", LS:"11", LU:"1",
+  M:"7E", ME:"2", MK:"1", ML:"14", N:"1", NE:"9E", NG:"11", NN:"6",
+  NP:"5W", NR:"12", NW:"1", OL:"7E", OX:"1", PA:"14", PE:"12", PL:"4",
+  PO:"3", PR:"7E", RG:"1", RH:"1", RM:"12", S:"11", SA:"5W", SE:"1",
+  SG:"1", SK:"7E", SL:"1", SM:"1", SN:"5E", SO:"3", SP:"5E", SR:"9E",
+  SS:"12", ST:"6", SW:"1", SY:"6", TA:"5E", TD:"9S", TF:"6", TN:"2",
+  TQ:"4", TR:"4", TS:"10", TW:"1", UB:"1", W:"1", WA:"7E", WC:"1",
+  WD:"1", WF:"11", WN:"7E", WR:"6", WS:"6", WV:"6", YO:"10", ZE:"20",
 }
 
-const POSTCODE_TO_SAP_ZONE = Object.fromEntries(
-  Object.entries(POSTCODE_ZONE_GROUPS).flatMap(([zoneCode, districts]) =>
-    districts.split(/\s+/).map((district) => [district, zoneCode])
-  )
-)
+const POSTCODE_DISTRICT_OVERRIDES = [
+  [/^BD(?:23|24)$/, "10"],
+  [/^CH[5-8]$/, "7W"],
+  [/^CM(?:21|22|23)$/, "1"],
+  [/^DH[45]$/, "9E"],
+  [/^EH(?:43|44|45|46)$/, "9S"],
+  [/^EN9$/, "12"],
+  [/^GU(?:11|12|14)$/, "3"],
+  [/^GU(?:28|29)$/, "2"],
+  [/^GU(?:30|31|32|33|34|35|46|51|52)$/, "3"],
+  [/^LA(?:7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23)$/, "8E"],
+  [/^LL(?:23|24|25|26|27|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|70|71|72|73|74|75|76|77|78)$/, "13"],
+  [/^LS24$/, "10"],
+  [/^PE(?:9|10|11|12|20|21|22|23|24|25)$/, "11"],
+  [/^PH(?:19|20|21|22|23|24|25|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44)$/, "17"],
+  [/^PH26$/, "16"],
+  [/^PH49$/, "14"],
+  [/^PH50$/, "14"],
+  [/^PO(?:18|19|20|21|22)$/, "2"],
+  [/^RG(?:21|22|23|24|25|26|27|28|29)$/, "3"],
+  [/^RH(?:10|11|12|13|14|15|16|17|18|19|20)$/, "2"],
+  [/^SA(?:14|15|16|17|18|19|20|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|61|62|63|64|65|66|67|68|69|70|71|72|73)$/, "13"],
+  [/^SK(?:13|17|22|23)$/, "6"],
+  [/^SN7$/, "1"],
+  [/^SP(?:6|7|8|9|10|11)$/, "3"],
+  [/^SR(?:7|8)$/, "10"],
+  [/^SY14$/, "7E"],
+  [/^SY(?:15|16|17|18|19|20|21|22|23|24|25)$/, "13"],
+  [/^TD(?:12|15)$/, "9E"],
+  [/^YO(?:15|16|25)$/, "11"],
+  [/^KW(?:15|16|17)$/, "19"],
+  [/^IV(?:30|31|32|36)$/, "16"],
+]
 
 function inferSapZone(postcode) {
-  const compact = String(postcode || "")
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, "")
-  // Prefer parsing the complete UK postcode so outward districts such as ML1
-  // are not accidentally read as ML14 when the space is omitted.
+  const compact = String(postcode || "").trim().toUpperCase().replace(/\\s+/g, "")
+  // Full postcode first, then outward-code input. This deliberately parses
+  // ML1 2AB as ML1 and ML10 1AA as ML10, never as M1 / Manchester.
   const outward =
-    compact.match(/^([A-Z]{1,2}\d[A-Z\d]?)\d[A-Z]{2}$/)?.[1] ||
-    compact.match(/^[A-Z]{1,2}\d{1,2}/)?.[0]
-  const code = outward ? POSTCODE_TO_SAP_ZONE[outward] : null
-  return code || null
+    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)\\d[A-Z]{2}$/)?.[1] ||
+    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)$/)?.[1]
+  if (!outward) return null
+  const district = outward.match(/^([A-Z]{1,2})(\\d{1,2}[A-Z]?)$/)
+  if (!district) return null
+  const [, area, districtCode] = district
+  const override = POSTCODE_DISTRICT_OVERRIDES.find(([pattern]) => pattern.test(outward))
+  return override?.[1] ? override[1] && override[1].source && override[1].source ? override[1] : POSTCODE_AREA_ZONES[area] : POSTCODE_AREA_ZONES[area]
 }
 
 export function getSapZone(postcode) {
