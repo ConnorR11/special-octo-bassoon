@@ -254,30 +254,47 @@ export default function DNOApplications({ onSelectDeal }) {
         months: [...monthlySubmissionGroups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([month,people])=>({month,counts:Object.fromEntries(people)})),
         people: [...monthlyPeople.entries()].map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name))
       })
+      // Volume is counted independently by its selected date. Turnaround averages
+      // still require both dates and a non-negative duration.
       const turnaroundByMonth = { submitted: new Map(), received: new Map() }
       allAppRows.forEach(row => {
-        if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
-        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
-        const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
-        const days = (received.getTime() - submitted.getTime()) / 86400000
-        if (!Number.isFinite(days) || days < 0) return
+        if (!["G98","G99"].includes(row.application_type)) return
+        const submittedDate = row.submitted_at ? String(row.submitted_at).slice(0,10) : ""
+        const receivedDate = row.export_mpan_received_at ? String(row.export_mpan_received_at).slice(0,10) : ""
+        const submitted = submittedDate ? new Date(submittedDate + "T00:00:00Z") : null
+        const received = receivedDate ? new Date(receivedDate + "T00:00:00Z") : null
+        const days = submitted && received ? (received.getTime() - submitted.getTime()) / 86400000 : null
+        const validTurnaround = Number.isFinite(days) && days >= 0
         const method = String(row.submission_method || "").trim().toLowerCase()
         const methodKey = method === "portal" ? "Portal" : method === "email" ? "Email" : null
-        ;[["submitted",String(row.submitted_at).slice(0,7)],["received",String(row.export_mpan_received_at).slice(0,7)]].forEach(([basis,month])=>{
+        const personId = row.submitted_by ? String(row.submitted_by) : "unassigned"
+        const personName = row.submitted_by ? (profileNames.get(personId) || "Unknown user") : "Not assigned"
+        ;[["submitted",submittedDate],["received",receivedDate]].forEach(([basis,date])=>{
+          if (!date) return
+          const month = date.slice(0,7)
           const map = turnaroundByMonth[basis]
-          if (!map.has(month)) map.set(month,{month,G98:{total:0,count:0},G99:{total:0,count:0},Portal:{total:0,count:0},Email:{total:0,count:0},people:{}})
-          const monthGroup = map.get(month)
-          const typeGroup = monthGroup[row.application_type]
-          typeGroup.total += days
-          typeGroup.count += 1
-          const personId = row.submitted_by ? String(row.submitted_by) : "unassigned"
-          const personName = row.submitted_by ? (profileNames.get(personId) || "Unknown user") : "Not assigned"
-          if (!monthGroup.people[personId]) monthGroup.people[personId] = {name:personName,total:0,count:0}
-          monthGroup.people[personId].total += days
-          monthGroup.people[personId].count += 1
+          if (!map.has(month)) map.set(month,{
+            month,
+            G98:{total:0,count:0,volume:0},G99:{total:0,count:0,volume:0},
+            Portal:{total:0,count:0,volume:0},Email:{total:0,count:0,volume:0},
+            people:{}
+          })
+          const group = map.get(month)
+          const typeGroup = group[row.application_type]
+          typeGroup.volume += 1
+          if (validTurnaround) { typeGroup.total += days; typeGroup.count += 1 }
+          if (!group.people[personId]) group.people[personId] = {name:personName,total:0,count:0,volume:0}
+          group.people[personId].volume += 1
+          if (validTurnaround) {
+            group.people[personId].total += days
+            group.people[personId].count += 1
+          }
           if (methodKey) {
-            monthGroup[methodKey].total += days
-            monthGroup[methodKey].count += 1
+            group[methodKey].volume += 1
+            if (validTurnaround) {
+              group[methodKey].total += days
+              group[methodKey].count += 1
+            }
           }
         })
       })
@@ -285,13 +302,13 @@ export default function DNOApplications({ onSelectDeal }) {
         month:group.month,
         G98:group.G98.count ? group.G98.total/group.G98.count : null,
         G99:group.G99.count ? group.G99.total/group.G99.count : null,
-        G98Count:group.G98.count,
-        G99Count:group.G99.count,
+        G98Count:group.G98.volume,
+        G99Count:group.G99.volume,
         Portal:group.Portal.count ? group.Portal.total/group.Portal.count : null,
         Email:group.Email.count ? group.Email.total/group.Email.count : null,
-        PortalCount:group.Portal.count,
-        EmailCount:group.Email.count,
-        people:Object.fromEntries(Object.entries(group.people).map(([id,p])=>[id,{name:p.name,average:p.count?p.total/p.count:null,count:p.count}]))
+        PortalCount:group.Portal.volume,
+        EmailCount:group.Email.volume,
+        people:Object.fromEntries(Object.entries(group.people).map(([id,p])=>[id,{name:p.name,average:p.count?p.total/p.count:null,count:p.volume}]))
       }))
       setMonthlyTurnaroundStats({
         submitted:formatTurnaroundMonths(turnaroundByMonth.submitted),
