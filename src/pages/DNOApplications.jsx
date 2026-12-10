@@ -377,7 +377,7 @@ export default function DNOApplications({ onSelectDeal }) {
         if(!a.sale_date && !b.sale_date) return 0
         if(!a.sale_date) return 1
         if(!b.sale_date) return -1
-        return new Date(b.sale_date).getTime() - new Date(a.sale_date).getTime()
+        return new Date(a.sale_date).getTime() - new Date(b.sale_date).getTime()
       })
   },[missingRows,missingSearch,includeCompletedDeals,includeInstallationStartDeals])
 
