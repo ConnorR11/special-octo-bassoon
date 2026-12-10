@@ -184,13 +184,19 @@ export default function DNOApplications({ onSelectDeal }) {
         })
       })
       setTurnaroundPeriodStats(Object.fromEntries(Object.entries(periods).map(([key,period])=>[key,Object.fromEntries(Object.entries(period.groups).map(([type,group])=>[type,group.count?{average:group.total/group.count,count:group.count}:null]))])))
-      const supplierGroups = new Map()
-      allAppRows.forEach(row => {
-        if (!row.submitted_at || !row.export_mpan_received_at) return
+      // The snapshot breakdown uses the same completed-in-current-year window as the headline cards.
+      const snapshotRows = allAppRows.filter(row => {
+        if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return false
         const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
         const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
         const days = (received.getTime() - submitted.getTime()) / 86400000
-        if (!Number.isFinite(days) || days < 0) return
+        return Number.isFinite(days) && days >= 0 && received >= startOfYear && received <= now
+      })
+      const supplierGroups = new Map()
+      snapshotRows.forEach(row => {
+        const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
+        const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
+        const days = (received.getTime() - submitted.getTime()) / 86400000
         const supplier = String(row.dno_provider || "").trim() || "Not specified"
         if (!supplierGroups.has(supplier)) supplierGroups.set(supplier,{supplier,totalDays:0,count:0,types:{G98:{totalDays:0,count:0},G99:{totalDays:0,count:0}}})
         const group = supplierGroups.get(supplier)
@@ -203,12 +209,10 @@ export default function DNOApplications({ onSelectDeal }) {
       })
       setDnoSupplierStats([...supplierGroups.values()].map(group=>({...group,average:group.totalDays/group.count,types:Object.fromEntries(Object.entries(group.types).map(([type,value])=>[type,{...value,average:value.count?value.totalDays/value.count:null}]))})).sort((a,b)=>b.count-a.count))
       const submissionMethodGroups = new Map()
-      allAppRows.forEach(row => {
-        if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
+      snapshotRows.forEach(row => {
         const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
         const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
         const days = (received.getTime() - submitted.getTime()) / 86400000
-        if (!Number.isFinite(days) || days < 0) return
         const method = String(row.submission_method || "").trim() || "Not specified"
         if (!submissionMethodGroups.has(method)) submissionMethodGroups.set(method,{method,totalDays:0,count:0,types:{G98:{totalDays:0,count:0},G99:{totalDays:0,count:0}}})
         const group = submissionMethodGroups.get(method)
@@ -220,12 +224,10 @@ export default function DNOApplications({ onSelectDeal }) {
       setSubmissionMethodStats([...submissionMethodGroups.values()].map(group=>({...group,average:group.totalDays/group.count,types:Object.fromEntries(Object.entries(group.types).map(([type,value])=>[type,{...value,average:value.count?value.totalDays/value.count:null}]))})).sort((a,b)=>b.count-a.count))
       const profileNames = new Map((profilesResult.data || []).map(profile=>[String(profile.id),String(profile.full_name || profile.display_name || "Unnamed user")]))
       const submittedByGroups = new Map()
-      allAppRows.forEach(row => {
-        if (!row.submitted_at || !row.export_mpan_received_at || !["G98","G99"].includes(row.application_type)) return
+      snapshotRows.forEach(row => {
         const submitted = new Date(String(row.submitted_at).slice(0,10) + "T00:00:00Z")
         const received = new Date(String(row.export_mpan_received_at).slice(0,10) + "T00:00:00Z")
         const days = (received.getTime() - submitted.getTime()) / 86400000
-        if (!Number.isFinite(days) || days < 0) return
         const id = row.submitted_by ? String(row.submitted_by) : "unassigned"
         const name = row.submitted_by ? (profileNames.get(id) || "Unknown user") : "Not assigned"
         if (!submittedByGroups.has(id)) submittedByGroups.set(id,{id,name,totalDays:0,count:0,types:{G98:{totalDays:0,count:0},G99:{totalDays:0,count:0}}})
@@ -759,7 +761,7 @@ export default function DNOApplications({ onSelectDeal }) {
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:14}}>
         <div>
           <div style={{fontSize:16,fontWeight:800,color:"#1d2939"}}>Application snapshot</div>
-          <div style={{fontSize:11,color:"#667085",marginTop:3}}>Completed applications · Export MPAN received</div>
+          <div style={{fontSize:11,color:"#667085",marginTop:3}}>Completed applications · Export MPAN received in 2026</div>
         </div>
         <div style={{fontSize:10,color:"#667085"}}>Average turnaround from submission to MPAN received</div>
       </div>
