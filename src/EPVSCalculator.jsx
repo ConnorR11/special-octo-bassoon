@@ -275,18 +275,18 @@ const POSTCODE_DISTRICT_OVERRIDES = [
 ]
 
 function inferSapZone(postcode) {
-  const compact = String(postcode || "").trim().toUpperCase().replace(/\\s+/g, "")
+  const compact = String(postcode || "").trim().toUpperCase().replace(/\s+/g, "")
   // Full postcode first, then outward-code input. This deliberately parses
   // ML1 2AB as ML1 and ML10 1AA as ML10, never as M1 / Manchester.
   const outward =
-    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)\\d[A-Z]{2}$/)?.[1] ||
-    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)$/)?.[1]
+    compact.match(/^([A-Z]{1,2}\d{1,2}[A-Z]?)\d[A-Z]{2}$/)?.[1] ||
+    compact.match(/^([A-Z]{1,2}\d{1,2}[A-Z]?)$/)?.[1]
   if (!outward) return null
-  const district = outward.match(/^([A-Z]{1,2})(\\d{1,2}[A-Z]?)$/)
+  const district = outward.match(/^([A-Z]{1,2})(\d{1,2}[A-Z]?)$/)
   if (!district) return null
-  const [, area, districtCode] = district
+  const [, area] = district
   const override = POSTCODE_DISTRICT_OVERRIDES.find(([pattern]) => pattern.test(outward))
-  return override?.[1] ? override[1] && override[1].source && override[1].source ? override[1] : POSTCODE_AREA_ZONES[area] : POSTCODE_AREA_ZONES[area]
+  return override ? override[1] : (POSTCODE_AREA_ZONES[area] || null)
 }
 
 export function getSapZone(postcode) {
