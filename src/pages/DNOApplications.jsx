@@ -699,7 +699,7 @@ export default function DNOApplications({ onSelectDeal }) {
             {(turnaroundBreakdown==="type"?["G98","G99"]:turnaroundBreakdown==="method"?["Portal","Email"]:[...new Set((monthlyTurnaroundStats[turnaroundDateBasis]||[]).flatMap(item=>Object.keys(item.people||{})))].sort((a,b)=>{const rows=monthlyTurnaroundStats[turnaroundDateBasis]||[];return (rows.find(item=>item.people?.[a])?.people[a].name||a).localeCompare(rows.find(item=>item.people?.[b])?.people[b].name||b) })).map((name,index)=><span key={name} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"#475467"}}><span style={{width:18,height:3,background:["#2563eb","#16a34a","#d97706","#7c3aed","#db2777","#0891b2","#64748b","#65a30d","#9333ea","#c2410c"][index%10],display:"inline-block"}}/>{turnaroundBreakdown==="person"?((monthlyTurnaroundStats[turnaroundDateBasis]||[]).find(item=>item.people?.[name])?.people[name].name||name):name}</span>)}
           </div>
         </div>
-        {(monthlyTurnaroundStats[turnaroundDateBasis] || []).length===0?<div style={{padding:20,textAlign:"center",fontSize:11,color:"#98a2b3"}}>No completed applications with valid submission and Export MPAN received dates.</div>:<div style={{overflowX:"auto"}}>
+        {(monthlyTurnaroundStats[turnaroundDateBasis] || []).length===0?<div style={{padding:20,textAlign:"center",fontSize:11,color:"#98a2b3"}}>No completed applications with valid submission and Export MPAN received dates.</div>:<div style={{width:"100%",minWidth:0,overflow:"hidden"}}>
           {(() => {
             const chartStats=monthlyTurnaroundStats[turnaroundDateBasis] || []
             const chartW=Math.max(640,chartStats.length*58), chartH=230, left=42, right=16, top=14, bottom=42
@@ -713,7 +713,7 @@ export default function DNOApplications({ onSelectDeal }) {
             const y=value=>top+plotH-(value/maxValue)*plotH
             const metricLabel=turnaroundMetric==="volume"?"applications":"days"
             const points=type=>chartStats.map((item,index)=>item[type]===null?null:`${x(index)},${y(item[type])}`).filter(Boolean).join(" ")
-            return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:chartW,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label={turnaroundMetric==="volume"?"Application volume by selected month":"Average turnaround in days by selected month"}>
+            return <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{width:"100%",minWidth:0,maxWidth:"100%",height:"auto",display:"block"}} role="img" aria-label={turnaroundMetric==="volume"?"Application volume by selected month":"Average turnaround in days by selected month"}>
               {Array.from({length:maxValue/10+1},(_,tick)=>tick*10).map(value=>{const yy=y(value);return <g key={value}><line x1={left} x2={chartW-right} y1={yy} y2={yy} stroke="#e8edf3" strokeWidth="1"/><text x={left-8} y={yy+3} textAnchor="end" fontSize="9" fill="#667085">{value}</text></g>})}
               {chartStats.map((item,index)=><text key={item.month} x={x(index)} y={chartH-14} textAnchor="middle" fontSize="9" fill="#667085">{new Date(item.month+"-01T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"2-digit"})}</text>)}
               {turnaroundMetric==="volume" ? chartStats.map((item,index)=>{
