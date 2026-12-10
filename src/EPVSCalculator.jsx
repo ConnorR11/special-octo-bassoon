@@ -223,10 +223,10 @@ const SAP_ZONES = [
 import { POSTCODE_DISTRICT_ZONES } from "./data/postcodeSapZones"
 
 function inferSapZone(postcode) {
-  const compact = String(postcode || "").trim().toUpperCase().replace(/\\s+/g, "")
+  const compact = String(postcode || "").trim().toUpperCase().replace(/\s+/g, "")
   const outward =
-    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)\\d[A-Z]{2}$/)?.[1] ||
-    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)$/)?.[1]
+    compact.match(/^([A-Z]{1,2}\d{1,2}[A-Z]?)\d[A-Z]{2}$/)?.[1] ||
+    compact.match(/^([A-Z]{1,2}\d{1,2}[A-Z]?)$/)?.[1]
   if (!outward) return null
   return POSTCODE_DISTRICT_ZONES[outward] || null
 }
