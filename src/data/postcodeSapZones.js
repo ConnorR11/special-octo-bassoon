@@ -4,15 +4,13 @@ const zones = {};
 for (const group of compressed.split(";")) {
   const [area, zone, districts] = group.match(/^([A-Z]{1,2})=([0-9]+[A-Z]?):(.+)$/).slice(1);
   for (const token of districts.split(",")) {
-    const suffix = token.match(/^(\\d+)([A-Z]?)$/);
-    if (!suffix) continue;
-    const [, number, letter] = suffix;
-    const range = number.match(/^(\\d+)-(\\d+)$/);
+    const range = token.match(/^(\d+)-(\d+)$/);
     if (range) {
-      for (let n = Number(range[1]); n <= Number(range[2]); n++) zones[`${area}${n}${letter}`] = zone;
-    } else {
-      zones[`${area}${number}${letter}`] = zone;
+      for (let n = Number(range[1]); n <= Number(range[2]); n++) zones[area + n] = zone;
+      continue;
     }
+    const district = token.match(/^(\d+)([A-Z]?)$/);
+    if (district) zones[area + district[1] + district[2]] = zone;
   }
 }
 export const POSTCODE_DISTRICT_ZONES = Object.freeze(zones);
