@@ -219,75 +219,16 @@ const SAP_ZONES = [
   { code: "21", name: "Northern Ireland", sunshine: 3.50 },
 ]
 
-// SAP 10.2 Appendix U, Table U6. Area defaults are overridden by the
-// postcode-district exceptions below. Keep this as a district lookup so ML1
-// can never be confused with M1 (Manchester) or another M postcode.
-const POSTCODE_AREA_ZONES = {
-  AB:"16", AL:"1", B:"6", BA:"5E", BB:"7E", BD:"11", BH:"3", BL:"7E",
-  BN:"2", BR:"2", BS:"5E", BT:"21", CA:"8E", CB:"12", CF:"5W", CH:"7E",
-  CM:"12", CO:"12", CR:"1", CT:"2", CV:"6", CW:"7E", DA:"2", DD:"15",
-  DE:"6", DG:"8S", DH:"10", DL:"10", DN:"11", DT:"3", DY:"6", E:"1",
-  EC:"1", EH:"15", EN:"1", EX:"4", FK:"14", FY:"7E", G:"14", GL:"5E",
-  GU:"1", HA:"1", HD:"11", HG:"10", HP:"1", HR:"6", HS:"18", HU:"11",
-  HX:"11", IG:"12", IP:"12", IV:"17", KA:"14", KT:"1", KW:"17", KY:"15",
-  L:"7E", LA:"7E", LD:"13", LE:"6", LL:"7W", LN:"11", LS:"11", LU:"1",
-  M:"7E", ME:"2", MK:"1", ML:"14", N:"1", NE:"9E", NG:"11", NN:"6",
-  NP:"5W", NR:"12", NW:"1", OL:"7E", OX:"1", PA:"14", PE:"12", PL:"4",
-  PO:"3", PR:"7E", RG:"1", RH:"1", RM:"12", S:"11", SA:"5W", SE:"1",
-  SG:"1", SK:"7E", SL:"1", SM:"1", SN:"5E", SO:"3", SP:"5E", SR:"9E",
-  SS:"12", ST:"6", SW:"1", SY:"6", TA:"5E", TD:"9S", TF:"6", TN:"2",
-  TQ:"4", TR:"4", TS:"10", TW:"1", UB:"1", W:"1", WA:"7E", WC:"1",
-  WD:"1", WF:"11", WN:"7E", WR:"6", WS:"6", WV:"6", YO:"10", ZE:"20",
-}
-
-const POSTCODE_DISTRICT_OVERRIDES = [
-  [/^BD(?:23|24)$/, "10"],
-  [/^CH[5-8]$/, "7W"],
-  [/^CM(?:21|22|23)$/, "1"],
-  [/^DH[45]$/, "9E"],
-  [/^EH(?:43|44|45|46)$/, "9S"],
-  [/^EN9$/, "12"],
-  [/^GU(?:11|12|14)$/, "3"],
-  [/^GU(?:28|29)$/, "2"],
-  [/^GU(?:30|31|32|33|34|35|46|51|52)$/, "3"],
-  [/^LA(?:7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23)$/, "8E"],
-  [/^LL(?:2[3-7]|[3-7][0-9]|78)$/, "13"],
-  [/^LS24$/, "10"],
-  [/^NP8$/, "13"],
-  [/^PE(?:9|10|11|12|20|21|22|23|24|25)$/, "11"],
-  [/^PH(?:19|20|21|22|23|24|25|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44)$/, "17"],
-  [/^PH26$/, "16"],
-  [/^PH49$/, "14"],
-  [/^PH50$/, "14"],
-  [/^PO(?:18|19|20|21|22)$/, "2"],
-  [/^RG(?:21|22|23|24|25|26|27|28|29)$/, "3"],
-  [/^RH(?:10|11|12|13|14|15|16|17|18|19|20)$/, "2"],
-  [/^SA(?:14|15|16|17|18|19|20|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|61|62|63|64|65|66|67|68|69|70|71|72|73)$/, "13"],
-  [/^SK(?:13|17|22|23)$/, "6"],
-  [/^SN7$/, "1"],
-  [/^SP(?:6|7|8|9|10|11)$/, "3"],
-  [/^SR(?:7|8)$/, "10"],
-  [/^SY14$/, "7E"],
-  [/^SY(?:15|16|17|18|19|20|21|22|23|24|25)$/, "13"],
-  [/^TD(?:12|15)$/, "9E"],
-  [/^YO(?:15|16|25)$/, "11"],
-  [/^KW(?:15|16|17)$/, "19"],
-  [/^IV(?:30|31|32|36)$/, "16"],
-]
+// Exact postcode district mapping supplied by Homeshield.
+import { POSTCODE_DISTRICT_ZONES } from "./data/postcodeSapZones"
 
 function inferSapZone(postcode) {
-  const compact = String(postcode || "").trim().toUpperCase().replace(/\s+/g, "")
-  // Full postcode first, then outward-code input. This deliberately parses
-  // ML1 2AB as ML1 and ML10 1AA as ML10, never as M1 / Manchester.
+  const compact = String(postcode || "").trim().toUpperCase().replace(/\\s+/g, "")
   const outward =
-    compact.match(/^([A-Z]{1,2}\d{1,2}[A-Z]?)\d[A-Z]{2}$/)?.[1] ||
-    compact.match(/^([A-Z]{1,2}\d{1,2}[A-Z]?)$/)?.[1]
+    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)\\d[A-Z]{2}$/)?.[1] ||
+    compact.match(/^([A-Z]{1,2}\\d{1,2}[A-Z]?)$/)?.[1]
   if (!outward) return null
-  const district = outward.match(/^([A-Z]{1,2})(\d{1,2}[A-Z]?)$/)
-  if (!district) return null
-  const [, area] = district
-  const override = POSTCODE_DISTRICT_OVERRIDES.find(([pattern]) => pattern.test(outward))
-  return override ? override[1] : (POSTCODE_AREA_ZONES[area] || null)
+  return POSTCODE_DISTRICT_ZONES[outward] || null
 }
 
 export function getSapZone(postcode) {
