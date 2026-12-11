@@ -321,19 +321,21 @@ export default function XeroBills() {
         <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
           <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
             <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
-              {["Supplier","Jobs",...supplierStatuses.map(status=>status+" POs"),"PO value (ex VAT)"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
+              {["Supplier",...supplierStatuses.map(status=>status+" POs"),"Jobs","PO value (ex VAT)","Value per job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
             </tr></thead>
             <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
               <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
               {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{(row.statusCounts[status] || 0).toLocaleString("en-GB")}</td>)}
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
               <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
-            </tr>) : <tr><td colSpan={supplierStatuses.length+3} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.jobs > 0 ? money(row.poValue / row.jobs,"GBP") : "—"}</td>
+            </tr>) : <tr><td colSpan={supplierStatuses.length+4} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
             {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
               <td style={{padding:"10px 12px"}}>Total</td>
-              <td style={{padding:"10px 12px"}}>{new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size.toLocaleString("en-GB")}</td>
               {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
+              <td style={{padding:"10px 12px"}}>{new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size.toLocaleString("en-GB")}</td>
               <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
+              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const jobs = new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size; const value = supplierSummary.reduce((sum,row)=>sum+row.poValue,0); return jobs > 0 ? money(value / jobs,"GBP") : "—"; })()}</td>
             </tr></tfoot>}
           </table>
         </div>
