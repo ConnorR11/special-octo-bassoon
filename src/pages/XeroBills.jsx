@@ -338,8 +338,8 @@ export default function XeroBills() {
               <td style={{padding:"10px 12px"}}>Total</td>
               {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
               <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
-              <td style={{padding:"10px 12px"}}>{new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size.toLocaleString("en-GB")}</td>
-              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const jobs = new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size; const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return jobs > 0 ? money(matchedValue / jobs,"GBP") : "—"; })()}</td>
+              <td style={{padding:"10px 12px"}}>{supplierSummary.reduce((sum,row)=>sum+row.jobs,0).toLocaleString("en-GB")}</td>
+              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const supplierJobCount = supplierSummary.reduce((sum,row)=>sum+row.jobs,0); const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return supplierJobCount > 0 ? money(matchedValue / supplierJobCount,"GBP") : "—"; })()}</td>
             </tr></tfoot>}
           </table>
         </div>
