@@ -181,7 +181,7 @@ export default function XeroBills() {
   });
   const inferredDealByPoId = new Map();
   eligibleOrders.forEach(po => {
-    const match = String(po.reference || "").match(/(?:^|[^A-Z0-9])(S\\d{3,})(?=$|[^A-Z0-9])/i);
+    const match = String(po.reference || "").match(/(?:^|[^A-Z0-9])(S\d{3,})(?=$|[^A-Z0-9])/i);
     if (!match) return;
     const candidates = dealsByContract.get(match[1].toUpperCase()) || [];
     if (candidates.length === 1) inferredDealByPoId.set(po.id, candidates[0].id);
