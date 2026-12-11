@@ -1226,6 +1226,7 @@ export default function HomeshieldMCS({ onSelectDeal }) {
   const [projects, setProjects] = useState([])
   const [selectedProject, setSelectedProject] = useState(null)
   const [search, setSearch] = useState("")
+  const [handoverFilter, setHandoverFilter] = useState("not_sent")
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -1260,7 +1261,7 @@ export default function HomeshieldMCS({ onSelectDeal }) {
 
   useEffect(() => { loadProjects() }, [loadProjects])
 
-  const filtered = useMemo(() => {
+  const searchedProjects = useMemo(() => {
     const term = search.trim().toLowerCase()
     if (!term) return projects
     return projects.filter(project => [
@@ -1268,6 +1269,17 @@ export default function HomeshieldMCS({ onSelectDeal }) {
       project.product, project.salesperson_name
     ].some(value => String(value || "").toLowerCase().includes(term)))
   }, [projects, search])
+
+  const filtered = useMemo(() => searchedProjects.filter(project =>
+    handoverFilter === "sent"
+      ? Boolean(project.mcs_handover_pack_sent_date)
+      : !project.mcs_handover_pack_sent_date
+  ), [searchedProjects, handoverFilter])
+
+  const handoverCounts = useMemo(() => ({
+    notSent: searchedProjects.filter(project => !project.mcs_handover_pack_sent_date).length,
+    sent: searchedProjects.filter(project => Boolean(project.mcs_handover_pack_sent_date)).length
+  }), [searchedProjects])
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
@@ -1304,13 +1316,21 @@ export default function HomeshieldMCS({ onSelectDeal }) {
       <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
         <button type="button" style={buttonStyle} disabled title="Templates will be added in a later step"><FileText size={15}/> Templates</button>
         <button type="button" style={buttonStyle} disabled title="Document Bank will be added in a later step"><FolderOpen size={15}/> Document Bank</button>
-        <button type="button" style={{ ...buttonStyle, background: "#059669", color: "#fff", borderColor: "#059669", opacity: .65, cursor: "not-allowed" }} disabled title="We'll define project creation from an existing CRM deal next"><Plus size={15}/> New Project</button>
       </div>
     </div>
 
-    <div style={{ position: "relative", marginBottom: 24 }}>
+    <div style={{ position: "relative", marginBottom: 14 }}>
       <Search size={16} style={{ position: "absolute", left: 14, top: 14, color: "#667085" }}/>
       <input value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} placeholder="Search projects by reference, customer, address or technology..." style={{ width: "100%", boxSizing: "border-box", height: 46, border: "1px solid #d0d5dd", borderRadius: 8, padding: "0 14px 0 39px", fontSize: 13, outlineColor: "#0d9b69", background: "#fff" }}/>
+    </div>
+
+    <div style={{ display: "flex", gap: 6, padding: 4, background: "#f2f4f7", borderRadius: 9, width: "fit-content", marginBottom: 18 }}>
+      <button type="button" onClick={() => { setHandoverFilter("not_sent"); setPage(0) }} style={{ border: 0, borderRadius: 7, padding: "9px 14px", background: handoverFilter === "not_sent" ? "#fff" : "transparent", color: handoverFilter === "not_sent" ? "#175cd3" : "#667085", fontSize: 12, fontWeight: 750, cursor: "pointer", boxShadow: handoverFilter === "not_sent" ? "0 1px 2px #00000012" : "none" }}>
+        MCS Handover Not Sent <span style={{ marginLeft: 5, opacity: .75 }}>({handoverCounts.notSent})</span>
+      </button>
+      <button type="button" onClick={() => { setHandoverFilter("sent"); setPage(0) }} style={{ border: 0, borderRadius: 7, padding: "9px 14px", background: handoverFilter === "sent" ? "#fff" : "transparent", color: handoverFilter === "sent" ? "#175cd3" : "#667085", fontSize: 12, fontWeight: 750, cursor: "pointer", boxShadow: handoverFilter === "sent" ? "0 1px 2px #00000012" : "none" }}>
+        MCS Handover Sent <span style={{ marginLeft: 5, opacity: .75 }}>({handoverCounts.sent})</span>
+      </button>
     </div>
 
     {error && <div style={{ padding: 13, borderRadius: 8, background: "#fff1f0", color: "#b42318", marginBottom: 16, fontSize: 13 }}>{error}</div>}
