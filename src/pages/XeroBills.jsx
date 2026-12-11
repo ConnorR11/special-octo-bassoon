@@ -18,6 +18,9 @@ export default function XeroBills() {
   const [deals, setDeals] = useState([]);
   const [expandedPo, setExpandedPo] = useState({});
   const [savingLine, setSavingLine] = useState(null);
+  const [allocationSearch, setAllocationSearch] = useState("");
+  const [activeAllocationPo, setActiveAllocationPo] = useState(null);
+  const [selectedAllocationDeal, setSelectedAllocationDeal] = useState(null);
 
   async function loadOrders() {
     const { count } = await supabase.from("xero_documents").select("*", { count: "exact", head: true }).eq("document_type","PURCHASEORDER").neq("status","DELETED");
@@ -234,12 +237,22 @@ export default function XeroBills() {
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",minWidth:290}}>
                     <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
-                      <select aria-label={"Allocate whole PO " + (po.document_number || "") + " to deal"} id={"po-deal-" + po.id} defaultValue="" disabled={savingLine==="po:"+po.id} style={{maxWidth:190,padding:6,border:"1px solid #d0d5dd",borderRadius:6}}>
-                        <option value="">Select deal for whole PO</option>
-                        {deals.map(deal=><option key={deal.id} value={deal.id}>{deal.contract_number || "No contract"} · {deal.customer_name || "Unknown customer"}</option>)}
-                      </select>
-                      <button type="button" disabled={savingLine==="po:"+po.id || !lines.length} onClick={()=>{const select=document.getElementById("po-deal-"+po.id); if(select?.value) allocateWholePo(po.id,select.value);}} style={{border:"1px solid #13a06f",borderRadius:6,padding:"6px 8px",background:"#effaf4",color:"#13734f",cursor:"pointer",fontWeight:650}}>Apply to all</button>
+                      <input
+                        aria-label={"Search deal for purchase order " + (po.document_number || "")}
+                        type="text"
+                        placeholder="Search contract or customer…"
+                        value={activeAllocationPo === po.id ? allocationSearch : ""}
+                        disabled={savingLine==="po:"+po.id}
+                        onFocus={()=>{setActiveAllocationPo(po.id);setAllocationSearch("");setSelectedAllocationDeal(null);}}
+                        onChange={e=>{setAllocationSearch(e.target.value);setSelectedAllocationDeal(null);}}
+                        style={{width:220,maxWidth:"100%",padding:7,border:"1px solid #d0d5dd",borderRadius:6}}
+                      />
+                      <button type="button" disabled={savingLine==="po:"+po.id || !lines.length || activeAllocationPo!==po.id || !selectedAllocationDeal} onClick={()=>allocateWholePo(po.id,selectedAllocationDeal)} style={{border:"1px solid #13a06f",borderRadius:6,padding:"6px 8px",background:"#effaf4",color:"#13734f",cursor:"pointer",fontWeight:650}}>Apply to all</button>
                     </div>
+                    {activeAllocationPo === po.id && allocationSearch.trim() && <div style={{marginTop:6,maxHeight:190,overflowY:"auto",border:"1px solid #e5e7eb",borderRadius:6,background:"#fff"}}>
+                      {deals.filter(deal=>String(deal.contract_number||"").toLowerCase().includes(allocationSearch.trim().toLowerCase()) || String(deal.customer_name||"").toLowerCase().includes(allocationSearch.trim().toLowerCase())).slice(0,30).map(deal=><button key={deal.id} type="button" onClick={()=>{setSelectedAllocationDeal(deal.id);setAllocationSearch((deal.contract_number||"No contract")+" · "+(deal.customer_name||"Unknown customer"));}} style={{display:"block",width:"100%",textAlign:"left",padding:"8px 10px",border:0,borderBottom:"1px solid #eef0f2",background:selectedAllocationDeal===deal.id?"#effaf4":"#fff",cursor:"pointer",fontSize:12}}>{deal.contract_number || "No contract"} · {deal.customer_name || "Unknown customer"}</button>)}
+                      {deals.filter(deal=>String(deal.contract_number||"").toLowerCase().includes(allocationSearch.trim().toLowerCase()) || String(deal.customer_name||"").toLowerCase().includes(allocationSearch.trim().toLowerCase())).length===0 && <div style={{padding:10,color:"#667085",fontSize:12}}>No matching deals found.</div>}
+                    </div>}
                     <button type="button" onClick={()=>setExpandedPo(prev=>({...prev,[po.id]:!prev[po.id]}))} style={{marginTop:7,border:"1px solid #d0d5dd",borderRadius:6,padding:"6px 9px",background:"#fff",cursor:"pointer"}}>{expandedPo[po.id]?"Hide individual lines":`Individual lines (${lines.filter(line=>line.deal_id).length}/${lines.length})`}</button>
                   </td>
                 </tr>
