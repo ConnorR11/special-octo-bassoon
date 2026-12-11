@@ -194,6 +194,30 @@ export default function XeroBills() {
     }).filter(Boolean).sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")));
     return { ...deal, poCount: total.poIds.size, poCost: total.poCost, poLineCosts: total.poLineCosts, purchaseOrders, poCostPercent: netValue > 0 ? total.poCost / netValue * 100 : null };
   }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);
+  // Supplier summary: count distinct linked jobs and sum each eligible PO's
+  // net subtotal once (never sum line values to avoid duplicate inflation).
+  const supplierTotals = new Map();
+  const supplierLineSeen = new Set();
+  const supplierJobsByPo = new Map();
+  poLines.forEach(line => {
+    if (!line.id || supplierLineSeen.has(line.id)) return;
+    supplierLineSeen.add(line.id);
+    if (!line.deal_id || !eligiblePoById.has(line.document_id)) return;
+    const jobs = supplierJobsByPo.get(line.document_id) || new Set();
+    jobs.add(line.deal_id);
+    supplierJobsByPo.set(line.document_id, jobs);
+  });
+  eligibleOrders.forEach(po => {
+    const supplier = String(po.contact_name || "Unknown supplier").trim() || "Unknown supplier";
+    const row = supplierTotals.get(supplier) || { jobs: new Set(), poValue: 0, poCount: 0 };
+    row.poValue += po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
+    row.poCount += 1;
+    (supplierJobsByPo.get(po.id) || new Set()).forEach(dealId => row.jobs.add(dealId));
+    supplierTotals.set(supplier, row);
+  });
+  const supplierSummary = [...supplierTotals.entries()].map(([supplier, row]) => ({
+    supplier, jobs: row.jobs.size, poCount: row.poCount, poValue: row.poValue
+  })).sort((a,b) => b.poValue - a.poValue);
   async function searchAllocationDeals(value, poId) {
     setActiveAllocationPo(poId);
     setAllocationSearch(value);
@@ -289,6 +313,26 @@ export default function XeroBills() {
         {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
       </div>
       {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
+      <div style={{marginTop:22,marginBottom:18}}>
+        <div style={{fontSize:16,fontWeight:700,color:"#172b3a",marginBottom:10}}>Supplier PO summary <span style={{fontSize:12,fontWeight:500,color:"#667085"}}>(excluding VAT · excludes draft and deleted POs)</span></div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
+              {["Supplier","Jobs","PO value (ex VAT)"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
+            </tr></thead>
+            <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
+            </tr>) : <tr><td colSpan="3" style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
+            {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
+              <td style={{padding:"10px 12px"}}>Total</td>
+              <td style={{padding:"10px 12px"}}>{new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size.toLocaleString("en-GB")}</td>
+              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
+            </tr></tfoot>}
+          </table>
+        </div>
+      </div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
         {[
           ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
