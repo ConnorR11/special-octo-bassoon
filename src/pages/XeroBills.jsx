@@ -168,7 +168,7 @@ export default function XeroBills() {
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.delivery_date || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
-            </tr>) : <tr><td colSpan="7" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading?"Loading purchase orders…":"{activeTab === "unlinked" ? "No unlinked purchase orders." : activeTab === "mismatch" ? "No invoices with a different total found." : "No matching invoices found."}"}</td></tr>}
+            </tr>) : <tr><td colSpan="7" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading ? "Loading purchase orders…" : activeTab === "unlinked" ? "No unlinked purchase orders." : activeTab === "mismatch" ? "No invoices with a different total found." : "No matching invoices found."}</td></tr>}
           </tbody>
         </table>
       </div>
