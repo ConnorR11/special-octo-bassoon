@@ -370,7 +370,7 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
           )}
           <tr>
             <td style={{...cellStyle,textAlign:"center",padding:"8px 4px"}}><button type="button" aria-label="Expand sales photographs" aria-expanded={expandedSalesPhotos} onClick={()=>setExpandedSalesPhotos(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:expandedSalesPhotos?"rotate(90deg)":"none",transition:"transform .15s"}}/></button></td>
-            <td style={cellStyle}>—</td>
+            <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{color:"#475467",textDecoration:"underline"}}>CC18</a></td>
             <td style={cellStyle}>Sales Photographs</td>
             <td style={cellStyle}>{salesSurveyPhotos.length?formatStorageDate(salesSurveyPhotos[0]?.created_at):"—"}</td>
             <td style={cellStyle}><span style={autoStatusStyle(salesSurveyPhotos.length===0?"Incomplete":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"In Progress")}><span style={{width:7,height:7,borderRadius:"50%",background:salesSurveyPhotos.length===0?"#f04438":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"#12b76a":"#eaaa08"}}/>{salesPhotosLoading?"Loading…":salesSurveyPhotos.length===0?"Incomplete":salesPhotoSections.every(section=>salesSurveyPhotos.some(photo=>(photo.survey_section||"Front of Property")===section))?"Complete":"In Progress"}{!salesPhotosLoading&&<span style={{marginLeft:5,fontWeight:500,color:"#667085"}}>({new Set(salesSurveyPhotos.map(photo=>photo.survey_section||"Front of Property")).size}/{salesPhotoSections.length})</span>}</span></td>
@@ -409,7 +409,6 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "F73", name: "Battery Method Statement Example", panels: false, battery: true, refresh: true },
   { ref: "F45", name: "Solar PV Method Statement Example", panels: true, battery: false, refresh: true },
   { ref: "CC2", name: "Structural Survey Report/Calculations", panels: true, battery: true, refresh: false },
-  { ref: "CC18", name: "Project Photographs", panels: true, battery: true, refresh: false },
   { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
 ]
 
