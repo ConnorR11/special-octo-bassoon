@@ -125,7 +125,8 @@ export default function XeroBills() {
     const poCost = lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0);
     const netValue = Number(deal.net_value || 0);
     return { ...deal, poCount: poIds.length, poCost, poCostPercent: netValue > 0 ? poCost / netValue * 100 : null };
-  }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);\n  async function allocateWholePo(poId, dealId) {
+  }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);
+  async function allocateWholePo(poId, dealId) {
     const lines = poLines.filter(line => line.document_id === poId);
     if (!lines.length) {
       setError("This purchase order has no imported lines to allocate.");
@@ -148,7 +149,16 @@ export default function XeroBills() {
     }
   }
 
-  async function allocateLine(lineId, dealId) {\n    setSavingLine(lineId); setError("");\n    try {\n      const { error: updateError } = await supabase.from("xero_document_lines").update({ deal_id: dealId || null }).eq("id", lineId);\n      if (updateError) throw updateError;\n      await loadOrders();\n      setNotice("PO line allocation saved.");\n    } catch (e) { setError(e?.message || "Unable to allocate this PO line."); }\n    finally { setSavingLine(null); }\n  }
+  async function allocateLine(lineId, dealId) {
+    setSavingLine(lineId); setError("");
+    try {
+      const { error: updateError } = await supabase.from("xero_document_lines").update({ deal_id: dealId || null }).eq("id", lineId);
+      if (updateError) throw updateError;
+      await loadOrders();
+      setNotice("PO line allocation saved.");
+    } catch (e) { setError(e?.message || "Unable to allocate this PO line."); }
+    finally { setSavingLine(null); }
+  }
   const money = (value, currency) => new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "GBP" }).format(Number(value || 0));
 
   return <section style={{maxWidth:1400}}>
@@ -187,7 +197,8 @@ export default function XeroBills() {
         {[
           ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
           ["mismatch","POs with Invoices That Don't Match",mismatchedOrders.length],
-          ["matched","POs That Match",matchedOrders.length],\n          ["deals","Deals with POs Attached",dealCostRows.length],
+          ["matched","POs That Match",matchedOrders.length],
+          ["deals","Deals with POs Attached",dealCostRows.length],
         ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
       </div>
       {activeTab === "deals" ? <div style={{overflowX:"auto",marginTop:20}}>
