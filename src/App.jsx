@@ -58,7 +58,8 @@ import DNOApplications from "./pages/DNOApplications"
 import UnitWork from "./pages/UnitWork"
 import NAPITSignOff from "./pages/NAPITSignOff"
 import HomeshieldMCS from "./pages/HomeshieldMCS"
-import SolarTimeline from "./pages/SolarTimeline"\nimport XeroBills from "./pages/XeroBills"
+import SolarTimeline from "./pages/SolarTimeline"
+import XeroBills from "./pages/XeroBills"
 
 const DEALS_PAGE_SIZE = 50
 const REPORTING_PAGE_SIZE = 1000
