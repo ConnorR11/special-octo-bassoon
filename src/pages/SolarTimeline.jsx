@@ -17,8 +17,10 @@ export default function SolarTimeline(){
   const all=[];for(let offset=0;;offset+=1000){const {data,error}=await supabase.from("deals").select("id,product,pipedrive_data,status,pipedrive_stage,sale_date,installation_start_date,installation_completion_date,mcs_handover_pack_sent_date").order("sale_date",{ascending:true}).range(offset,offset+999);if(error)throw error;all.push(...(data||[]));if(!data||data.length<1000)break}
   const solar=all.filter(d=>/solar|photovoltaic|\\bpv\\b/i.test(String(d.product||"")+" "+String(d.pipedrive_data?.product||""))&&!/customer\\s+cancelled|\\bdecline\\b/i.test(String(d.status||"")+" "+String(d.pipedrive_stage||"")+" "+String(d.pipedrive_data?.status||"")+" "+String(d.pipedrive_data?.stage||"")))
   const ids=solar.map(d=>d.id),apps=[];for(let i=0;i<ids.length;i+=150){const {data,error}=await supabase.from("dno_applications").select("deal_id,submitted_at,export_mpan_received_at,export_mpan_confirmed_at,export_mpan,updated_at").in("deal_id",ids.slice(i,i+150)).order("updated_at",{ascending:false});if(error)throw error;apps.push(...(data||[]))}
-  const latest=new Map();apps.forEach(a=>{if(!latest.has(String(a.deal_id)))latest.set(String(a.deal_id),a)})
-  setDeals(solar);setDnos([...latest.entries()].map(([deal_id,a])=>({deal_id,...a})))
+  // Keep the newest non-empty milestone dates across every application for each deal.
+  // A newer DNO application can exist without carrying forward the earlier MPAN receipt date.
+  const latest=new Map();apps.forEach(a=>{const id=String(a.deal_id);const current=latest.get(id)||{deal_id:id,submitted_at:null,export_mpan_received_at:null,export_mpan:null,export_mpan_confirmed_at:null};if(!current.submitted_at&&a.submitted_at)current.submitted_at=a.submitted_at;if(a.export_mpan_received_at&&(!current.export_mpan_received_at||a.export_mpan_received_at>current.export_mpan_received_at))current.export_mpan_received_at=a.export_mpan_received_at;if(!current.export_mpan&&a.export_mpan)current.export_mpan=a.export_mpan;if(!current.export_mpan_confirmed_at&&a.export_mpan_confirmed_at)current.export_mpan_confirmed_at=a.export_mpan_confirmed_at;latest.set(id,current)})
+  setDeals(solar);setDnos([...latest.values()])
  }catch(e){setError(e?.message||"Unable to load Solar Timeline.");setDeals([]);setDnos([])}finally{setLoading(false)}},[])
  useEffect(()=>{load()},[load])
  const points=useMemo(()=>{const dm=new Map(dnos.map(d=>[String(d.deal_id),d])),rows=[]
