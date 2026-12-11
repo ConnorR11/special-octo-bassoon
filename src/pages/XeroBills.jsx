@@ -75,8 +75,8 @@ export default function XeroBills() {
       if (data?.error) throw new Error(data.error);
       setSyncResult(data);
       setNotice(data.complete
-        ? "Purchase order synchronisation completed successfully."
-        : data.message || "Purchase order import paused safely. Run sync again to continue.");
+        ? "All purchase orders have been imported successfully."
+        : data.message || "Batch imported. Click again for the next 20 purchase orders.");
       await loadOrders();
     } catch (e) {
       setError(e?.message || "Unable to import purchase orders.");
@@ -109,16 +109,16 @@ export default function XeroBills() {
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}>
         <div>
           <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Purchase orders</div>
-          <div style={{fontSize:13,color:"#667085",marginTop:5}}>Import all existing Xero purchase orders, including line items. Later runs only fetch changes since the previous completed sync.</div>
+          <div style={{fontSize:13,color:"#667085",marginTop:5}}>Import purchase orders in batches of 20, including every line item. Each click imports the next batch until all pages have been processed.</div>
         </div>
-        <button type="button" onClick={syncPurchaseOrders} disabled={syncing||loading} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:syncing?0.65:1}}>{syncing?"Importing purchase orders…":"Import / Sync purchase orders"}</button>
+        <button type="button" onClick={syncPurchaseOrders} disabled={syncing||loading} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:syncing?0.65:1}}>{syncing?"Importing 20 purchase orders…":"Import next 20 POs"}</button>
       </div>
       <div style={{display:"flex",gap:24,flexWrap:"wrap",marginTop:20}}>
         <div><div style={{fontSize:12,color:"#667085"}}>Purchase orders in CRM</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{orderCount.toLocaleString("en-GB")}</div></div>
         {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>Imported this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.imported}</div></div>}
         {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
       </div>
-      {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Sync paused — run again to continue"} · {syncResult.lineCount || 0} line items processed</div>}
+      {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
       <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
