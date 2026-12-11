@@ -11,7 +11,7 @@ const daysBetween=(a,b)=>Math.round((b.getTime()-a.getTime())/86400000)
 const panel={background:"#fff",border:"1px solid #e1e7ee",borderRadius:12,padding:18}
 export default function SolarTimeline(){
  const [deals,setDeals]=useState([]),[dnos,setDnos]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("")
- const [group,setGroup]=useState("month"),[range,setRange]=useState("ytd"),[from,setFrom]=useState(""),[to,setTo]=useState("")
+ const [group,setGroup]=useState("month"),[range,setRange]=useState("all"),[from,setFrom]=useState(""),[to,setTo]=useState("")
  const [visible,setVisible]=useState(Object.fromEntries(SERIES.map(s=>[s.key,true])))
  const load=useCallback(async()=>{setLoading(true);setError("");try{
   const all=[];for(let offset=0;;offset+=1000){const {data,error}=await supabase.from("deals").select("id,product,pipedrive_data,status,pipedrive_stage,sale_date,installation_start_date,installation_completion_date,mcs_handover_pack_sent_date").order("sale_date",{ascending:true}).range(offset,offset+999);if(error)throw error;all.push(...(data||[]));if(!data||data.length<1000)break}
@@ -36,7 +36,7 @@ export default function SolarTimeline(){
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20,flexWrap:"wrap",gap:12}}><div><h1 style={{margin:0,fontSize:25,color:"#263c62"}}>Solar Timeline</h1><p style={{margin:"5px 0 0",fontSize:13,color:"#7b8794"}}>Average days from sold date for jobs with both an export MPAN received date and a handover pack sent date</p></div><button onClick={load} style={{...input,display:"flex",gap:7,alignItems:"center"}}><RefreshCw size={14}/> Refresh</button></div>
   <div style={{...panel,display:"flex",gap:12,alignItems:"end",flexWrap:"wrap",marginBottom:16}}>
    <label style={{display:"grid",gap:6,fontSize:11,color:"#667085"}}>Group by<select value={group} onChange={e=>setGroup(e.target.value)} style={input}><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
-   <label style={{display:"grid",gap:6,fontSize:11,color:"#667085"}}>Date range<select value={range} onChange={e=>setRange(e.target.value)} style={input}><option value="ytd">Year to date</option><option value="last12">Last 12 months</option><option value="all">All time</option><option value="custom">Custom range</option></select></label>
+   <label style={{display:"grid",gap:6,fontSize:11,color:"#667085"}}>Date range<select value={range} onChange={e=>setRange(e.target.value)} style={input}><option value="all">All time</option><option value="ytd">Year to date</option><option value="last12">Last 12 months</option><option value="custom">Custom range</option></select></label>
    {range==="custom"&&<><label style={{display:"grid",gap:6,fontSize:11,color:"#667085"}}>From<input type="date" value={from} onChange={e=>setFrom(e.target.value)} style={input}/></label><label style={{display:"grid",gap:6,fontSize:11,color:"#667085"}}>To<input type="date" value={to} onChange={e=>setTo(e.target.value)} style={input}/></label></>}
   </div>
   {error&&<div role="alert" style={{...panel,color:"#b42318",marginBottom:14}}>{error}</div>}
