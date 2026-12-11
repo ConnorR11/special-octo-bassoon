@@ -17,10 +17,10 @@ export default function XeroBills() {
   const [supplierBills, setSupplierBills] = useState([]);
 
   async function loadOrders() {
-    const { count } = await supabase.from("xero_documents").select("*", { count: "exact", head: true }).eq("document_type","PURCHASEORDER");
+    const { count } = await supabase.from("xero_documents").select("*", { count: "exact", head: true }).eq("document_type","PURCHASEORDER").neq("status","DELETED");
     const { data, error: queryError } = await supabase
       .from("xero_documents")
-      .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,total,has_attachments").eq("document_type","PURCHASEORDER")
+      .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,total,has_attachments").eq("document_type","PURCHASEORDER").neq("status","DELETED")
       .order("document_date", { ascending: false })
       .limit(100);
     if (queryError) throw queryError;
