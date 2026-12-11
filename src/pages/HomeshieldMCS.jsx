@@ -455,10 +455,6 @@ function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChang
   const epvsTone = epvsApproved ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#b42318" : "#9a6700"
   const epvsDot = epvsApproved ? "#12b76a" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#f04438" : "#eaaa08"
   return <div style={{ padding: "16px 0 24px" }}>
-    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, flexWrap:"wrap", padding:"14px 16px", marginBottom:16, border:"1px solid #d0d5dd", borderRadius:9, background:"#fff" }}>
-      <div><div style={{ fontSize:13, fontWeight:700, color:"#344054" }}>MCS Handover Pack Sent</div><div style={{ marginTop:4, fontSize:11, color:"#667085" }}>Record the date the complete handover pack was sent to the customer.</div></div>
-      <div style={{ display:"flex", alignItems:"center", gap:9 }}><input aria-label="MCS handover pack sent date" type="date" value={sentDate || ""} onChange={event=>onSentDateChange?.(event.target.value)} style={{ border:"1px solid #d0d5dd", borderRadius:6, padding:"8px 10px", color:"#344054", fontSize:12 }}/><span style={{ minWidth:58, fontSize:11, color:savingSentDate?"#9a6700":"#667085" }}>{savingSentDate?"Saving…":sentDate?"Saved":"Not sent"}</span></div>
-    </div>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
         <thead><tr>
@@ -572,6 +568,10 @@ function HandoverTab({ statuses, onStatusChange, sentDate = "", onSentDateChange
   const smallButton = { border: 0, borderRadius: 6, background: "#e4e7ec", color: "#667085", width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: .8 }
   const statusStyle = { width: 156, border: "1px solid #d0d5dd", borderRadius: 5, padding: "8px 8px", color: "#475467", background: "#fff", fontSize: 11 }
   return <div style={{ padding: "16px 0 24px" }}>
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, flexWrap:"wrap", padding:"14px 16px", marginBottom:16, border:"1px solid #d0d5dd", borderRadius:9, background:"#fff" }}>
+      <div><div style={{ fontSize:13, fontWeight:700, color:"#344054" }}>MCS Handover Pack Sent</div><div style={{ marginTop:4, fontSize:11, color:"#667085" }}>Record the date the complete handover pack was sent to the customer.</div></div>
+      <div style={{ display:"flex", alignItems:"center", gap:9 }}><input aria-label="MCS handover pack sent date" type="date" value={sentDate || ""} onChange={event=>onSentDateChange?.(event.target.value)} style={{ border:"1px solid #d0d5dd", borderRadius:6, padding:"8px 10px", color:"#344054", fontSize:12 }}/><span style={{ minWidth:58, fontSize:11, color:savingSentDate?"#9a6700":"#667085" }}>{savingSentDate?"Saving…":sentDate?"Saved":"Not sent"}</span></div>
+    </div>
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflowX: "auto", background: "#fff" }}>
       <table style={{ width: "100%", minWidth: 1100, borderCollapse: "collapse" }}>
         <thead><tr>
