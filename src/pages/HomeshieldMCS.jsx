@@ -1285,11 +1285,16 @@ export default function HomeshieldMCS({ onSelectDeal }) {
     ].some(value => String(value || "").toLowerCase().includes(term)))
   }, [projects, search])
 
-  const filtered = useMemo(() => searchedProjects.filter(project =>
-    handoverFilter === "sent"
+  const filtered = useMemo(() => searchedProjects
+    .filter(project => handoverFilter === "sent"
       ? Boolean(project.mcs_handover_pack_sent_date)
       : !project.mcs_handover_pack_sent_date
-  ), [searchedProjects, handoverFilter])
+    )
+    .sort((a, b) => {
+      const dateA = a.mcs_handover_pack_sent_date || ""
+      const dateB = b.mcs_handover_pack_sent_date || ""
+      return dateB.localeCompare(dateA)
+    }), [searchedProjects, handoverFilter])
 
   const handoverCounts = useMemo(() => ({
     notSent: searchedProjects.filter(project => !project.mcs_handover_pack_sent_date).length,
