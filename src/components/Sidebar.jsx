@@ -155,7 +155,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={PoundSterling} label="Revenue" disabled/>
             <NavItem icon={CreditCard} label="Balances" active={isActive("balances")} onClick={() => navigate("balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
             <NavItem icon={CreditCard} label="Payments" disabled/>
-            <NavItem icon={Receipt} label="Invoices" disabled/>\n            <NavItem icon={RefreshCw} label="Xero Bills" active={isActive("xero")} onClick={() => navigate("xero")} disabled={!isAdministrator} locked={!isAdministrator}/>
+            <NavItem icon={Receipt} label="Invoices" disabled/>\n
           </Folder>
 
           <Folder visible={canSeeFolder("headOffice")} title="Head Office" icon={Building2} open={openFolders.headOffice} onClick={() => toggleFolder("headOffice")}>
@@ -185,6 +185,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
           {isAdministrator && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
             <NavItem icon={Phone} label="Softphone" active={false} onClick={() => { setShowPhoneDialer(true); setMobile(false) }}/>
+            <NavItem icon={RefreshCw} label="Xero Bills" active={isActive("xero")} onClick={() => navigate("xero")} disabled={!isAdministrator} locked={!isAdministrator}/>
             <NavItem icon={Lock} label="Permissions" active={isActive("permissions")} onClick={() => navigate("permissions")}/>
 
             <NavItem icon={BarChart3} label="Marketing Dashboard" active={isActive("marketing-dashboard")} onClick={() => navigate("marketing-dashboard")} disabled={!canAccessMarketingDashboard} locked={!canAccessMarketingDashboard}/>
