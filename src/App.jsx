@@ -58,6 +58,7 @@ import DNOApplications from "./pages/DNOApplications"
 import UnitWork from "./pages/UnitWork"
 import NAPITSignOff from "./pages/NAPITSignOff"
 import HomeshieldMCS from "./pages/HomeshieldMCS"
+import SolarTimeline from "./pages/SolarTimeline"
 
 const DEALS_PAGE_SIZE = 50
 const REPORTING_PAGE_SIZE = 1000
@@ -200,7 +201,7 @@ function App() {
   function handleDealUpdated(updatedDeal){const excludedCommissionStages=new Set(["decline","customer cancelled","returned to sales","awaiting funds","on hold","pending cancellation"]);const stage=String(updatedDeal?.pipedrive_stage??"").trim().replace(/\s+/g," ").toLowerCase();const shouldRemoveFromCommissions=excludedCommissionStages.has(stage);setContracts(current=>current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setAllDeals(current=>current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setCommissionDeals(current=>shouldRemoveFromCommissions?current.filter(contract=>contract.id!==updatedDeal.id):current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setSelected(updatedDeal)}
 
   function handlePageChange(newPage) {
-    const requiredPermission={"sales-performance":4,"marketing-dashboard":3,"canvasser-kpi":3,balances:4,mi:4,seo:4,reviews:4,users:4,permissions:4,tasks:4,hotkeys:4,templates:4,"integration-logs":4,pronto:4,global:4,"data-clean":4 ,"solar-backend":4,"unit-analysis":4,"installations-performance":4,"quotes-to-work":4,"iwa-certificates":4,"digital-team":4,"dno-applications":4,"unit-work":4,"napit-sign-off":4,"easy-mcs":4,"homeshield-mcs":4,sms:4}[newPage]
+    const requiredPermission={"sales-performance":4,"marketing-dashboard":3,"canvasser-kpi":3,balances:4,mi:4,seo:4,reviews:4,users:4,permissions:4,tasks:4,hotkeys:4,templates:4,"integration-logs":4,pronto:4,global:4,"data-clean":4 ,"solar-backend":4,"unit-analysis":4,"installations-performance":4,"quotes-to-work":4,"iwa-certificates":4,"digital-team":4,"dno-applications":4,"unit-work":4,"napit-sign-off":4,"easy-mcs":4,"homeshield-mcs":4,"solar-timeline":4,sms:4}[newPage]
     if((requiredPermission&&effectivePermissionLevel<requiredPermission&&!(newPage==="quotes-to-work"&&canAccessQuotesToWork))||(newPage==="epvs-applications"&&!canSeeInstallationsFolder))return
     setSelected(null);setSelectedSourcePage("contracts");setSelectedAppointment(null);setPickupAppointment(null);setPage(newPage)
     if(newPage==="contracts"){setQuery("");setStatus("all");loadContracts(0,"","all")}
@@ -307,7 +308,7 @@ function App() {
     pageContent = <GlobalResults />
   } else if (page === "outstanding-solar-surveys") {
     pageContent = <OutstandingSolarSurveys onSelectDeal={deal => handleDealSelect(deal, page)}/>
-  } else if (page === "solar-pipeline") {
+  } else if (page === "solar-timeline") {\n    pageContent = <SolarTimeline/>\n  } else if (page === "solar-pipeline") {
     pageContent = <SolarPipeline onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "solar-pipeline-kanban") {
     pageContent = <SolarPipelineKanban onSelectDeal={deal => handleDealSelect(deal, page)}/>
