@@ -25,29 +25,70 @@ export default function XeroBills() {
   const [allocationSearching, setAllocationSearching] = useState(false);
 
   async function loadOrders() {
-    const { count } = await supabase.from("xero_documents").select("*", { count: "exact", head: true }).eq("document_type","PURCHASEORDER").neq("status","DELETED");
-    const { data, error: queryError } = await supabase
-      .from("xero_documents")
-      .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,total,has_attachments").eq("document_type","PURCHASEORDER").neq("status","DELETED")
-      .order("document_date", { ascending: false })
-      .limit(100);
-    if (queryError) throw queryError;
-    setOrders(data || []);
-    setOrderCount(count || 0);
-    const poIds = (data || []).map(row => row.id);
-    if (poIds.length) {
-      const { data: lines, error: linesError } = await supabase.from("xero_document_lines").select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount").in("document_id", poIds);
-      if (linesError) throw linesError;
-      setPoLines(lines || []);
-    } else setPoLines([]);
-    const { data: bills, error: billsError } = await supabase.from("xero_documents")
-      .select("id,document_number,reference,status,contact_id,contact_name,document_date,currency_code,total")
-      .eq("document_type", "ACCPAY").order("document_date", { ascending: false }).limit(500);
-    if (billsError) throw billsError;
-    setSupplierBills(bills || []);
-    const { data: dealRows, error: dealsError } = await supabase.from("deals").select("id,contract_number,customer_name,postcode,net_value").order("sale_date", { ascending: false }).limit(5000);
-    if (dealsError) throw dealsError;
-    setDeals(dealRows || []);
+    const pageSize = 1000;
+    const { count, error: countError } = await supabase.from("xero_documents")
+      .select("*", { count: "exact", head: true })
+      .eq("document_type", "PURCHASEORDER")
+      .neq("status", "DELETED");
+    if (countError) throw countError;
+
+    const allOrders = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data, error: queryError } = await supabase
+        .from("xero_documents")
+        .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,total,has_attachments")
+        .eq("document_type", "PURCHASEORDER")
+        .neq("status", "DELETED")
+        .order("document_date", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (queryError) throw queryError;
+      allOrders.push(...(data || []));
+      if (!data || data.length < pageSize) break;
+    }
+    setOrders(allOrders);
+    setOrderCount(count || allOrders.length);
+
+    const allLines = [];
+    const poIds = allOrders.map(row => row.id);
+    for (let i = 0; i < poIds.length; i += 100) {
+      const idBatch = poIds.slice(i, i + 100);
+      for (let from = 0; ; from += pageSize) {
+        const { data: lines, error: linesError } = await supabase
+          .from("xero_document_lines")
+          .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount")
+          .in("document_id", idBatch)
+          .range(from, from + pageSize - 1);
+        if (linesError) throw linesError;
+        allLines.push(...(lines || []));
+        if (!lines || lines.length < pageSize) break;
+      }
+    }
+    setPoLines(allLines);
+
+    const allBills = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data: bills, error: billsError } = await supabase.from("xero_documents")
+        .select("id,document_number,reference,status,contact_id,contact_name,document_date,currency_code,total")
+        .eq("document_type", "ACCPAY")
+        .order("document_date", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (billsError) throw billsError;
+      allBills.push(...(bills || []));
+      if (!bills || bills.length < pageSize) break;
+    }
+    setSupplierBills(allBills);
+
+    const allDeals = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data: dealRows, error: dealsError } = await supabase.from("deals")
+        .select("id,contract_number,customer_name,postcode,net_value")
+        .order("sale_date", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (dealsError) throw dealsError;
+      allDeals.push(...(dealRows || []));
+      if (!dealRows || dealRows.length < pageSize) break;
+    }
+    setDeals(allDeals);
   }
 
   async function loadStatus() {
