@@ -14,11 +14,11 @@ export default function XeroBills() {
   const [syncResult, setSyncResult] = useState(null);
 
   async function loadOrders() {
-    const { count } = await supabase.from("xero_purchase_orders").select("*", { count: "exact", head: true });
+    const { count } = await supabase.from("xero_documents").select("*", { count: "exact", head: true }).eq("document_type","PURCHASEORDER");
     const { data, error: queryError } = await supabase
-      .from("xero_purchase_orders")
-      .select("id,xero_purchase_order_id,purchase_order_number,reference,status,contact_name,order_date,delivery_date,currency_code,total,has_attachments")
-      .order("order_date", { ascending: false })
+      .from("xero_documents")
+      .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,total,has_attachments").eq("document_type","PURCHASEORDER")
+      .order("document_date", { ascending: false })
       .limit(100);
     if (queryError) throw queryError;
     setOrders(data || []);
@@ -88,7 +88,7 @@ export default function XeroBills() {
   const money = (value, currency) => new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "GBP" }).format(Number(value || 0));
 
   return <section style={{maxWidth:1400}}>
-    <DigitalPageHeader title="Xero Bills" subtitle="Connect Xero, import purchase orders and review supplier costs." />
+    <DigitalPageHeader title="Xero Bills" subtitle="Connect Xero and review purchase orders, supplier bills and invoice documents." />
     {notice && <div style={{margin:"16px 0",padding:14,borderRadius:8,background:"#eaf7ef",color:"#17643a"}}>{notice}</div>}
     {error && <div role="alert" style={{margin:"16px 0",padding:14,borderRadius:8,background:"#fff0f0",color:"#a12626"}}>{error}</div>}
     <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
@@ -126,10 +126,10 @@ export default function XeroBills() {
           </tr></thead>
           <tbody>
             {orders.length ? orders.map(po=><tr key={po.id}>
-              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650,whiteSpace:"nowrap"}}>{po.purchase_order_number || "—"}</td>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650,whiteSpace:"nowrap"}}>{po.document_number || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference || "—"}</td>
-              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.order_date || "—"}</td>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.delivery_date || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
