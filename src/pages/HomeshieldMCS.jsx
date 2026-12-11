@@ -1325,11 +1325,11 @@ export default function HomeshieldMCS({ onSelectDeal }) {
     </div>
 
     <div style={{ display: "flex", gap: 6, padding: 4, background: "#f2f4f7", borderRadius: 9, width: "fit-content", marginBottom: 18 }}>
-      <button type="button" onClick={() => { setHandoverFilter("not_sent"); setPage(0) }} style={{ border: 0, borderRadius: 7, padding: "9px 14px", background: handoverFilter === "not_sent" ? "#fff" : "transparent", color: handoverFilter === "not_sent" ? "#175cd3" : "#667085", fontSize: 12, fontWeight: 750, cursor: "pointer", boxShadow: handoverFilter === "not_sent" ? "0 1px 2px #00000012" : "none" }}>
-        MCS Handover Not Sent <span style={{ marginLeft: 5, opacity: .75 }}>({handoverCounts.notSent})</span>
+      <button type="button" onClick={() => { setHandoverFilter("not_sent"); setPage(0) }} style={{ border: 0, borderRadius: 7, padding: "8px 14px", background: handoverFilter === "not_sent" ? "#fff" : "transparent", color: "#263c62", fontSize: 12, fontWeight: 750, cursor: "pointer", boxShadow: handoverFilter === "not_sent" ? "0 1px 2px #00000012" : "none", display: "inline-flex", alignItems: "center", gap: 7 }}>
+        MCS Handover Not Sent <span style={{ minWidth: 24, height: 20, padding: "0 7px", borderRadius: 999, background: "#263c62", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 750, lineHeight: 1 }}>{handoverCounts.notSent}</span>
       </button>
-      <button type="button" onClick={() => { setHandoverFilter("sent"); setPage(0) }} style={{ border: 0, borderRadius: 7, padding: "9px 14px", background: handoverFilter === "sent" ? "#fff" : "transparent", color: handoverFilter === "sent" ? "#175cd3" : "#667085", fontSize: 12, fontWeight: 750, cursor: "pointer", boxShadow: handoverFilter === "sent" ? "0 1px 2px #00000012" : "none" }}>
-        MCS Handover Sent <span style={{ marginLeft: 5, opacity: .75 }}>({handoverCounts.sent})</span>
+      <button type="button" onClick={() => { setHandoverFilter("sent"); setPage(0) }} style={{ border: 0, borderRadius: 7, padding: "8px 14px", background: handoverFilter === "sent" ? "#fff" : "transparent", color: "#263c62", fontSize: 12, fontWeight: 750, cursor: "pointer", boxShadow: handoverFilter === "sent" ? "0 1px 2px #00000012" : "none", display: "inline-flex", alignItems: "center", gap: 7 }}>
+        MCS Handover Sent <span style={{ minWidth: 24, height: 20, padding: "0 7px", borderRadius: 999, background: "#263c62", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 750, lineHeight: 1 }}>{handoverCounts.sent}</span>
       </button>
     </div>
 
