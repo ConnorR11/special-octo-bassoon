@@ -886,7 +886,7 @@ export default function DNOApplications({ onSelectDeal }) {
                     setSolarMissingMcsRows(current=>current.map(row=>row.id===deal.id?{...row,mcs_handover_pack_sent_by:value}:row))
                   }} style={{...inputStyle,padding:"7px 8px",fontSize:11,minWidth:155}}>
                   <option value="">Select sender</option>
-                  {profiles.map(profile=><option key={profile.id} value={profile.id}>{profile.display_name||profile.full_name||profile.id}</option>)}
+                  {profiles.map(profile=><option key={profile.id} value={profile.id}>{profile.full_name||profile.display_name||profile.id}</option>)}
                 </select>
               </td>
               <td style={{padding:"11px 12px"}}><button onClick={()=>onSelectDeal?.(deal)} style={{...buttonStyle,background:"#eff6ff",color:"#175cd3"}}>View deal</button></td>
