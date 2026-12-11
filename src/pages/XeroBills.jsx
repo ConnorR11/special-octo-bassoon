@@ -15,6 +15,12 @@ export default function XeroBills() {
   const [activeTab, setActiveTab] = useState("unlinked");
   const [poLines, setPoLines] = useState([]);
   const [supplierBills, setSupplierBills] = useState([]);
+  const [supplierBillLines, setSupplierBillLines] = useState([]);
+  const [billSyncing, setBillSyncing] = useState(false);
+  const [billSyncResult, setBillSyncResult] = useState(null);
+  const [productView, setProductView] = useState("purchase_orders");
+  const [productSearch, setProductSearch] = useState("");
+  const [supplierFilter, setSupplierFilter] = useState("all");
   const [deals, setDeals] = useState([]);
   const [expandedPo, setExpandedPo] = useState({});
   const [savingLine, setSavingLine] = useState(null);
@@ -68,7 +74,7 @@ export default function XeroBills() {
     const allBills = [];
     for (let from = 0; ; from += pageSize) {
       const { data: bills, error: billsError } = await supabase.from("xero_documents")
-        .select("id,document_number,reference,status,contact_id,contact_name,document_date,currency_code,total")
+        .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
         .eq("document_type", "ACCPAY")
         .order("document_date", { ascending: false })
         .range(from, from + pageSize - 1);
@@ -77,6 +83,23 @@ export default function XeroBills() {
       if (!bills || bills.length < pageSize) break;
     }
     setSupplierBills(allBills);
+
+    const allBillLines = [];
+    const billIds = allBills.map(row => row.id);
+    for (let i = 0; i < billIds.length; i += 100) {
+      const idBatch = billIds.slice(i, i + 100);
+      for (let from = 0; ; from += pageSize) {
+        const { data: lines, error: linesError } = await supabase
+          .from("xero_document_lines")
+          .select("id,document_id,description,item_code,quantity,unit_amount,line_amount,tax_amount")
+          .in("document_id", idBatch)
+          .range(from, from + pageSize - 1);
+        if (linesError) throw linesError;
+        allBillLines.push(...(lines || []));
+        if (!lines || lines.length < pageSize) break;
+      }
+    }
+    setSupplierBillLines(allBillLines);
 
     const allDeals = [];
     for (let from = 0; ; from += pageSize) {
@@ -127,6 +150,27 @@ export default function XeroBills() {
     } catch (e) {
       setError(e?.message || "Unable to start the Xero connection.");
       setConnecting(false);
+    }
+  }
+
+  async function syncSupplierBills() {
+    setBillSyncing(true);
+    setError("");
+    setNotice("");
+    setBillSyncResult(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("xero-sync-supplier-bills", { body: { action: "sync" } });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setBillSyncResult(data);
+      setNotice(data.complete
+        ? "Supplier bills and invoice lines have been imported successfully."
+        : data.message || "Supplier bill batch imported. Click again for the next 20.");
+      await loadOrders();
+    } catch (e) {
+      setError(e?.message || "Unable to import supplier bills.");
+    } finally {
+      setBillSyncing(false);
     }
   }
 
@@ -225,6 +269,46 @@ export default function XeroBills() {
     supplier, jobs: row.jobs.size, statusCounts: row.statusCounts, poValue: row.poValue, matchedPoValue: row.matchedPoValue,
     valuePerMatchedJob: row.jobs.size > 0 ? row.matchedPoValue / row.jobs.size : null
   })).sort((a,b) => b.poValue - a.poValue);
+  const productSourceLines = productView === "purchase_orders" ? poLines : supplierBillLines;
+  const productSourceDocs = productView === "purchase_orders" ? orders : supplierBills;
+  const productDocMap = new Map(productSourceDocs.map(doc => [doc.id, doc]));
+  const productGroups = new Map();
+  const productLineIds = new Set();
+  productSourceLines.forEach(line => {
+    if (!line.id || productLineIds.has(line.id)) return;
+    productLineIds.add(line.id);
+    const doc = productDocMap.get(line.document_id);
+    if (!doc) return;
+    const supplier = String(doc.contact_name || "Unknown supplier").trim() || "Unknown supplier";
+    const itemCode = String(line.item_code || "").trim();
+    const description = String(line.description || "").trim() || "Unspecified product";
+    const productKey = itemCode ? "code:" + itemCode.toLowerCase() : "description:" + description.toLowerCase().replace(/\\s+/g, " ");
+    const key = supplier.toLowerCase() + "|" + productKey;
+    const row = productGroups.get(key) || { supplier, product: description, itemCode, timesOrdered: 0, quantity: 0, totalCost: 0, currency: doc.currency_code || "GBP" };
+    row.timesOrdered += 1;
+    row.quantity += Number(line.quantity || 0);
+    row.totalCost += Number(line.line_amount || 0);
+    if (!row.itemCode && itemCode) row.itemCode = itemCode;
+    if (description.length > row.product.length) row.product = description;
+    productGroups.set(key, row);
+  });
+  const productRows = [...productGroups.values()]
+    .filter(row => (supplierFilter === "all" || row.supplier === supplierFilter) &&
+      (row.product.toLowerCase().includes(productSearch.toLowerCase()) || row.itemCode.toLowerCase().includes(productSearch.toLowerCase())))
+    .sort((a,b) => a.supplier.localeCompare(b.supplier) || b.totalCost - a.totalCost);
+  const productSuppliers = [...new Set([...productGroups.values()].map(row => row.supplier))].sort();
+  const overallProducts = new Map();
+  productRows.forEach(row => {
+    const key = row.itemCode ? "code:" + row.itemCode.toLowerCase() : "description:" + row.product.toLowerCase().replace(/\\s+/g, " ");
+    const total = overallProducts.get(key) || { product: row.product, itemCode: row.itemCode, timesOrdered: 0, quantity: 0, totalCost: 0, suppliers: new Set() };
+    total.timesOrdered += row.timesOrdered;
+    total.quantity += row.quantity;
+    total.totalCost += row.totalCost;
+    total.suppliers.add(row.supplier);
+    overallProducts.set(key, total);
+  });
+  const overallProductRows = [...overallProducts.values()].sort((a,b) => b.totalCost - a.totalCost);
+
   async function searchAllocationDeals(value, poId) {
     setActiveAllocationPo(poId);
     setAllocationSearch(value);
@@ -320,6 +404,53 @@ export default function XeroBills() {
         {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
       </div>
       {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
+      <div style={{marginTop:22,marginBottom:18,paddingTop:18,borderTop:"1px solid #e5e7eb"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
+          <div>
+            <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Product ordering summary</div>
+            <div style={{fontSize:12,color:"#667085",marginTop:4}}>Product totals grouped by supplier. Times ordered counts invoice/PO line entries; total cost uses line net amounts excluding VAT.</div>
+          </div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <button type="button" onClick={syncSupplierBills} disabled={billSyncing||loading} style={{border:0,borderRadius:8,padding:"9px 13px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:billSyncing?0.65:1}}>{billSyncing?"Importing supplier bills…":"Import next 20 supplier bills"}</button>
+            <button type="button" onClick={()=>setProductView("purchase_orders")} style={{border:"1px solid #d0d5dd",borderRadius:7,padding:"8px 11px",background:productView==="purchase_orders"?"#eaf7ef":"#fff",color:"#344054",fontWeight:650}}>Purchase orders ({poLines.length.toLocaleString("en-GB")} lines)</button>
+            <button type="button" onClick={()=>setProductView("supplier_bills")} style={{border:"1px solid #d0d5dd",borderRadius:7,padding:"8px 11px",background:productView==="supplier_bills"?"#eaf7ef":"#fff",color:"#344054",fontWeight:650}}>Supplier invoices ({supplierBillLines.length.toLocaleString("en-GB")} lines)</button>
+          </div>
+        </div>
+        {billSyncResult && <div style={{fontSize:12,color:"#667085",marginBottom:10}}>{billSyncResult.complete?"Supplier bill import complete": "Batch imported"} · {billSyncResult.imported || 0} bills · {billSyncResult.lineCount || 0} lines</div>}
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
+          <input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="Search product or item code…" style={{padding:8,border:"1px solid #d0d5dd",borderRadius:7,minWidth:220}} />
+          <select value={supplierFilter} onChange={e=>setSupplierFilter(e.target.value)} style={{padding:8,border:"1px solid #d0d5dd",borderRadius:7}}>
+            <option value="all">All suppliers</option>
+            {productSuppliers.map(supplier=><option key={supplier} value={supplier}>{supplier}</option>)}
+          </select>
+        </div>
+        <div style={{fontSize:14,fontWeight:700,color:"#172b3a",marginBottom:8}}>By supplier</div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>{["Supplier","Product","Item code","Times ordered","Total quantity","Total cost (ex VAT)"].map(h=><th key={h} style={{padding:"10px 12px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
+            <tbody>{productRows.length ? productRows.map((row,i)=><tr key={row.supplier+"|"+(row.itemCode||row.product)}>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2"}}>{row.product}</td>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2"}}>{row.itemCode || "—"}</td>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.timesOrdered.toLocaleString("en-GB")}</td>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.quantity.toLocaleString("en-GB",{maximumFractionDigits:2})}</td>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right",whiteSpace:"nowrap"}}>{money(row.totalCost,row.currency)}</td>
+            </tr>) : <tr><td colSpan="6" style={{padding:18,textAlign:"center",color:"#667085"}}>{productView==="supplier_bills"?"No supplier invoice lines imported yet. Use Import next 20 supplier bills to start.":"No purchase order lines found."}</td></tr>}</tbody>
+            {productRows.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}><td colSpan="3" style={{padding:"10px 12px"}}>Total</td><td style={{padding:"10px 12px",textAlign:"right"}}>{productRows.reduce((n,r)=>n+r.timesOrdered,0).toLocaleString("en-GB")}</td><td style={{padding:"10px 12px",textAlign:"right"}}>{productRows.reduce((n,r)=>n+r.quantity,0).toLocaleString("en-GB",{maximumFractionDigits:2})}</td><td style={{padding:"10px 12px",textAlign:"right",whiteSpace:"nowrap"}}>{money(productRows.reduce((n,r)=>n+r.totalCost,0),"GBP")}</td></tr></tfoot>}
+          </table>
+        </div>
+        <div style={{fontSize:14,fontWeight:700,color:"#172b3a",margin:"18px 0 8px"}}>Overall product totals across suppliers</div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>{["Product","Item code","Suppliers","Times ordered","Total quantity","Total cost (ex VAT)"].map(h=><th key={h} style={{padding:"10px 12px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
+            <tbody>{overallProductRows.length ? overallProductRows.map(row=><tr key={row.itemCode||row.product}>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2"}}>{row.product}</td><td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2"}}>{row.itemCode||"—"}</td>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2"}}>{row.suppliers.size}</td><td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.timesOrdered.toLocaleString("en-GB")}</td>
+              <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.quantity.toLocaleString("en-GB",{maximumFractionDigits:2})}</td><td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right",whiteSpace:"nowrap"}}>{money(row.totalCost,"GBP")}</td>
+            </tr>) : <tr><td colSpan="6" style={{padding:18,textAlign:"center",color:"#667085"}}>No product totals for this selection.</td></tr>}</tbody>
+          </table>
+        </div>
+      </div>
       <div style={{marginTop:22,marginBottom:18}}>
         <div style={{fontSize:16,fontWeight:700,color:"#172b3a",marginBottom:10}}>Supplier PO summary <span style={{fontSize:12,fontWeight:500,color:"#667085"}}>(excluding VAT · all statuses except deleted)</span></div>
         <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
