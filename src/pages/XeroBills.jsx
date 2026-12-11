@@ -169,7 +169,12 @@ export default function XeroBills() {
   const eligibleOrders = orders.filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()));
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
   const dealTotals = new Map();
+  // Guard against the same Xero line being returned more than once across
+  // paginated/batched loads. A line's primary key is its unique identity.
+  const countedLineIds = new Set();
   poLines.forEach(line => {
+    if (!line.id || countedLineIds.has(line.id)) return;
+    countedLineIds.add(line.id);
     if (!eligiblePoById.has(line.document_id)) return;
     const dealId = line.deal_id;
     if (!dealId) return;
