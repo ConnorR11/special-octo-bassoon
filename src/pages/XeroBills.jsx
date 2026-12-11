@@ -39,7 +39,10 @@ export default function XeroBills() {
       .select("id,document_number,reference,status,contact_id,contact_name,document_date,currency_code,total")
       .eq("document_type", "ACCPAY").order("document_date", { ascending: false }).limit(500);
     if (billsError) throw billsError;
-    setSupplierBills(bills || []);\n    const { data: dealRows, error: dealsError } = await supabase.from("deals").select("id,contract_number,customer_name,net_value").order("sale_date", { ascending: false }).limit(5000);\n    if (dealsError) throw dealsError;\n    setDeals(dealRows || []);
+    setSupplierBills(bills || []);
+    const { data: dealRows, error: dealsError } = await supabase.from("deals").select("id,contract_number,customer_name,net_value").order("sale_date", { ascending: false }).limit(5000);
+    if (dealsError) throw dealsError;
+    setDeals(dealRows || []);
   }
 
   async function loadStatus() {
