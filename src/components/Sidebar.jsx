@@ -68,7 +68,8 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
   const canAccessRoute = (route) => {
     const requiredPermission = {
-      sms: 4,\n      xero: 4,
+      sms: 4,
+      xero: 4,
       "sales-performance": 4,
       "quotes-to-work": 4,
       "marketing-dashboard": 3,
