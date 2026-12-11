@@ -12,6 +12,9 @@ export default function XeroBills() {
   const [orders, setOrders] = useState([]);
   const [orderCount, setOrderCount] = useState(0);
   const [syncResult, setSyncResult] = useState(null);
+  const [activeTab, setActiveTab] = useState("unlinked");
+  const [poLines, setPoLines] = useState([]);
+  const [supplierBills, setSupplierBills] = useState([]);
 
   async function loadOrders() {
     const { count } = await supabase.from("xero_documents").select("*", { count: "exact", head: true }).eq("document_type","PURCHASEORDER");
@@ -23,6 +26,17 @@ export default function XeroBills() {
     if (queryError) throw queryError;
     setOrders(data || []);
     setOrderCount(count || 0);
+    const poIds = (data || []).map(row => row.id);
+    if (poIds.length) {
+      const { data: lines, error: linesError } = await supabase.from("xero_document_lines").select("document_id,deal_id").in("document_id", poIds);
+      if (linesError) throw linesError;
+      setPoLines(lines || []);
+    } else setPoLines([]);
+    const { data: bills, error: billsError } = await supabase.from("xero_documents")
+      .select("id,document_number,reference,status,contact_id,contact_name,document_date,currency_code,total")
+      .eq("document_type", "ACCPAY").order("document_date", { ascending: false }).limit(500);
+    if (billsError) throw billsError;
+    setSupplierBills(bills || []);
   }
 
   async function loadStatus() {
@@ -85,6 +99,20 @@ export default function XeroBills() {
     }
   }
 
+
+  const linkedPoIds = new Set(poLines.filter(line => line.deal_id).map(line => line.document_id));
+  const unlinkedOrders = orders.filter(po => !linkedPoIds.has(po.id));
+  const cents = value => Math.round(Number(value || 0) * 100);
+  const findInvoice = po => supplierBills.find(bill => {
+    if (!po.contact_id || bill.contact_id !== po.contact_id) return false;
+    const ref = String(bill.reference || "").toLowerCase();
+    return (po.document_number && ref.includes(String(po.document_number).toLowerCase())) ||
+      (po.reference && ref.includes(String(po.reference).toLowerCase()));
+  });
+  const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
+  const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
+  const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
+  const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;
   const money = (value, currency) => new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "GBP" }).format(Number(value || 0));
 
   return <section style={{maxWidth:1400}}>
@@ -119,13 +147,20 @@ export default function XeroBills() {
         {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
       </div>
       {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
+        {[
+          ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
+          ["mismatch","POs with Invoices That Don't Match",mismatchedOrders.length],
+          ["matched","POs That Match",matchedOrders.length],
+        ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
+      </div>
       <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
             {["PO number","Supplier","Reference","Order date","Delivery date","Status","Total"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
           </tr></thead>
           <tbody>
-            {orders.length ? orders.map(po=><tr key={po.id}>
+            {visibleOrders.length ? visibleOrders.map(po=><tr key={po.id}>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650,whiteSpace:"nowrap"}}>{po.document_number || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference || "—"}</td>
@@ -133,7 +168,7 @@ export default function XeroBills() {
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.delivery_date || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
-            </tr>) : <tr><td colSpan="7" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading?"Loading purchase orders…":"No purchase orders imported yet."}</td></tr>}
+            </tr>) : <tr><td colSpan="7" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading?"Loading purchase orders…":"{activeTab === "unlinked" ? "No unlinked purchase orders." : activeTab === "mismatch" ? "No invoices with a different total found." : "No matching invoices found."}"}</td></tr>}
           </tbody>
         </table>
       </div>
