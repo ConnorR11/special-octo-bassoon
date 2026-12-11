@@ -118,7 +118,14 @@ export default function XeroBills() {
   const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
-  const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;\n  const dealCostRows = deals.map(deal => {\n    const lines = poLines.filter(line => line.deal_id === deal.id);\n    const poIds = [...new Set(lines.map(line => line.document_id))];\n    const poCost = lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0);\n    const netValue = Number(deal.net_value || 0);\n    return { ...deal, poCount: poIds.length, poCost, poCostPercent: netValue > 0 ? poCost / netValue * 100 : null };\n  }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);\n  async function allocateWholePo(poId, dealId) {
+  const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;
+  const dealCostRows = deals.map(deal => {
+    const lines = poLines.filter(line => line.deal_id === deal.id);
+    const poIds = [...new Set(lines.map(line => line.document_id))];
+    const poCost = lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0);
+    const netValue = Number(deal.net_value || 0);
+    return { ...deal, poCount: poIds.length, poCost, poCostPercent: netValue > 0 ? poCost / netValue * 100 : null };
+  }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);\n  async function allocateWholePo(poId, dealId) {
     const lines = poLines.filter(line => line.document_id === poId);
     if (!lines.length) {
       setError("This purchase order has no imported lines to allocate.");
