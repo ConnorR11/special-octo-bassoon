@@ -191,15 +191,21 @@ export default function XeroBills() {
     if (!eligiblePoById.has(line.document_id)) return;
     const dealId = line.deal_id || inferredDealByPoId.get(line.document_id);
     if (!dealId) return;
-    const total = dealTotals.get(dealId) || { poIds: new Set(), poCost: 0 };
+    const total = dealTotals.get(dealId) || { poIds: new Set(), poCost: 0, poLineCosts: new Map() };
     total.poIds.add(line.document_id);
-    total.poCost += Number(line.line_amount || 0);
+    const lineAmount = Number(line.line_amount || 0);
+    total.poCost += lineAmount;
+    total.poLineCosts.set(line.document_id, (total.poLineCosts.get(line.document_id) || 0) + lineAmount);
     dealTotals.set(dealId, total);
   });
   const dealCostRows = deals.map(deal => {
-    const total = dealTotals.get(deal.id) || { poIds: new Set(), poCost: 0 };
+    const total = dealTotals.get(deal.id) || { poIds: new Set(), poCost: 0, poLineCosts: new Map() };
     const netValue = Number(deal.net_value || 0);
-    return { ...deal, poCount: total.poIds.size, poCost: total.poCost, poCostPercent: netValue > 0 ? total.poCost / netValue * 100 : null };
+    const purchaseOrders = [...total.poIds].map(poId => {
+      const po = eligiblePoById.get(poId);
+      return po ? { ...po, lineCost: total.poLineCosts.get(poId) || 0 } : null;
+    }).filter(Boolean).sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")));
+    return { ...deal, poCount: total.poIds.size, poCost: total.poCost, poLineCosts: total.poLineCosts, purchaseOrders, poCostPercent: netValue > 0 ? total.poCost / netValue * 100 : null };
   }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);
   async function searchAllocationDeals(value, poId) {
     setActiveAllocationPo(poId);
@@ -308,14 +314,37 @@ export default function XeroBills() {
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
             {["Contract","Customer","PO count","Net value","PO cost","PO Cost %"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
           </tr></thead>
-          <tbody>{dealCostRows.length ? dealCostRows.map(deal=><tr key={deal.id}>
-            <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{deal.contract_number || "—"}</td>
-            <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{deal.customer_name || "—"}</td>
-            <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{deal.poCount}</td>
-            <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(deal.net_value,"GBP")}</td>
-            <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(deal.poCost,"GBP")}</td>
-            <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:700}}>{deal.poCostPercent == null ? "—" : deal.poCostPercent.toFixed(1)+"%"}</td>
-          </tr>) : <tr><td colSpan="6" style={{padding:20,textAlign:"center",color:"#667085"}}>No deals have PO lines allocated yet.</td></tr>}</tbody>
+          <tbody>{dealCostRows.length ? dealCostRows.map(deal=><React.Fragment key={deal.id}>
+            <tr>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>
+                <button type="button" onClick={()=>setExpandedPo(prev=>({...prev,["deal:"+deal.id]:!prev["deal:"+deal.id]}))} aria-expanded={!!expandedPo["deal:"+deal.id]} style={{display:"inline-flex",alignItems:"center",gap:7,border:0,padding:0,background:"transparent",color:"#13734f",fontWeight:700,cursor:"pointer"}}>
+                  <span style={{fontSize:11}}>{expandedPo["deal:"+deal.id] ? "▼" : "▶"}</span>{deal.contract_number || "—"}
+                </button>
+              </td>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{deal.customer_name || "—"}</td>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{deal.poCount}</td>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(deal.net_value,"GBP")}</td>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(deal.poCost,"GBP")}</td>
+              <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:700}}>{deal.poCostPercent == null ? "—" : deal.poCostPercent.toFixed(1)+"%"}</td>
+            </tr>
+            {expandedPo["deal:"+deal.id] && <tr><td colSpan="6" style={{padding:"12px 16px 16px",background:"#f8fafc",borderBottom:"1px solid #e5e7eb"}}>
+              <div style={{fontSize:12,fontWeight:700,color:"#475467",marginBottom:8}}>PURCHASE ORDERS FOR {deal.contract_number || deal.customer_name}</div>
+              <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,background:"#fff"}}>
+                <thead><tr style={{textAlign:"left",color:"#475467",background:"#f1f5f9"}}>
+                  {["PO number","Supplier","Reference","Order date","Status","PO amount","Line cost"].map(h=><th key={h} style={{padding:"9px 10px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
+                </tr></thead>
+                <tbody>{deal.purchaseOrders.map(po=><tr key={po.id}>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{po.document_number || "—"}</td>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name || "—"}</td>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference || "—"}</td>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date || "—"}</td>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.lineCost,"GBP")}</td>
+                </tr>)}</tbody>
+              </table>
+            </td></tr>}
+          </React.Fragment>) : <tr><td colSpan="6" style={{padding:20,textAlign:"center",color:"#667085"}}>No deals have PO lines allocated yet.</td></tr>}</tbody>
         </table>
       </div> : <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
