@@ -211,15 +211,19 @@ export default function XeroBills() {
   });
   supplierOrders.forEach(po => {
     const supplier = String(po.contact_name || "Unknown supplier").trim() || "Unknown supplier";
-    const row = supplierTotals.get(supplier) || { jobs: new Set(), poValue: 0, statusCounts: {} };
-    row.poValue += po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
+    const row = supplierTotals.get(supplier) || { jobs: new Set(), poValue: 0, matchedPoValue: 0, statusCounts: {} };
+    const netPoValue = po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
+    row.poValue += netPoValue;
+    const linkedJobs = supplierJobsByPo.get(po.id) || new Set();
+    if (linkedJobs.size > 0) row.matchedPoValue += netPoValue;
     const status = String(po.status || "UNKNOWN").trim().toUpperCase();
     row.statusCounts[status] = (row.statusCounts[status] || 0) + 1;
-    (supplierJobsByPo.get(po.id) || new Set()).forEach(dealId => row.jobs.add(dealId));
+    linkedJobs.forEach(dealId => row.jobs.add(dealId));
     supplierTotals.set(supplier, row);
   });
   const supplierSummary = [...supplierTotals.entries()].map(([supplier, row]) => ({
-    supplier, jobs: row.jobs.size, statusCounts: row.statusCounts, poValue: row.poValue
+    supplier, jobs: row.jobs.size, statusCounts: row.statusCounts, poValue: row.poValue, matchedPoValue: row.matchedPoValue,
+    valuePerMatchedJob: row.jobs.size > 0 ? row.matchedPoValue / row.jobs.size : null
   })).sort((a,b) => b.poValue - a.poValue);
   async function searchAllocationDeals(value, poId) {
     setActiveAllocationPo(poId);
@@ -321,21 +325,21 @@ export default function XeroBills() {
         <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
           <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
             <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
-              {["Supplier",...supplierStatuses.map(status=>status+" POs"),"Jobs","PO value (ex VAT)","Value per job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
+              {["Supplier",...supplierStatuses.map(status=>status+" POs"),"PO value (ex VAT)","Jobs","Value per matched job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
             </tr></thead>
             <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
               <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
               {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{(row.statusCounts[status] || 0).toLocaleString("en-GB")}</td>)}
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
               <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.jobs > 0 ? money(row.poValue / row.jobs,"GBP") : "—"}</td>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.valuePerMatchedJob == null ? "—" : money(row.valuePerMatchedJob,"GBP")}</td>
             </tr>) : <tr><td colSpan={supplierStatuses.length+4} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
             {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
               <td style={{padding:"10px 12px"}}>Total</td>
               {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
-              <td style={{padding:"10px 12px"}}>{new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size.toLocaleString("en-GB")}</td>
               <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
-              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const jobs = new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size; const value = supplierSummary.reduce((sum,row)=>sum+row.poValue,0); return jobs > 0 ? money(value / jobs,"GBP") : "—"; })()}</td>
+              <td style={{padding:"10px 12px"}}>{new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size.toLocaleString("en-GB")}</td>
+              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const jobs = new Set([...supplierJobsByPo.values()].flatMap(set=>[...set])).size; const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return jobs > 0 ? money(matchedValue / jobs,"GBP") : "—"; })()}</td>
             </tr></tfoot>}
           </table>
         </div>
