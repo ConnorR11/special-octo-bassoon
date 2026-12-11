@@ -71,6 +71,9 @@ export default function DNOApplications({ onSelectDeal }) {
   const [approvedMissingRows,setApprovedMissingRows] = useState([])
   const [missingRows,setMissingRows] = useState([])
   const [duplicateMpanRows,setDuplicateMpanRows] = useState([])
+  const [solarMissingMcsRows,setSolarMissingMcsRows] = useState([])
+  const [solarMissingMcsSearch,setSolarMissingMcsSearch] = useState("")
+  const [solarMissingMcsPage,setSolarMissingMcsPage] = useState(0)
   const [saving,setSaving] = useState({})
   const [editingApplication,setEditingApplication] = useState(null)
   const [creatingDeal,setCreatingDeal] = useState(null)
@@ -110,7 +113,7 @@ export default function DNOApplications({ onSelectDeal }) {
     if (!supabase) return
     setLoading(true); setError("")
     try {
-      const [appsResult, solarResult, profilesResult] = await Promise.all([
+      const [appsResult, solarResult, profilesResult, mcsDealsResult] = await Promise.all([
         supabase.from("dno_applications")
           .select("id,deal_id,application_type,dno_provider,import_mpan,export_mpan,submitted_at,submission_method,submitted_by,dno_reference,status,export_mpan_received_at,checked_at,created_at,updated_at")
           .order("updated_at",{ascending:false})
@@ -121,12 +124,23 @@ export default function DNOApplications({ onSelectDeal }) {
           .gte("sale_date","2025-01-01")
           .order("sale_date",{ascending:false})
           .limit(5000),
-        supabase.from("profiles").select("id,full_name,display_name").eq("active",true).order("full_name")
+        supabase.from("profiles").select("id,full_name,display_name").eq("active",true).order("full_name"),
+        supabase.from("deals")
+          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,installation_start_date,installation_completion_date,mcs_handover_pack_sent_date")
+          .ilike("product","%solar%")
+          .not("sale_date","is",null)
+          .order("sale_date",{ascending:false})
+          .limit(10000)
       ])
       if (appsResult.error) throw appsResult.error
       if (solarResult.error) throw solarResult.error
       if (profilesResult.error) throw profilesResult.error
+      if (mcsDealsResult.error) throw mcsDealsResult.error
       setProfiles(profilesResult.data || [])
+      setSolarMissingMcsRows((mcsDealsResult.data || []).filter(deal =>
+        !deal.mcs_handover_pack_sent_date &&
+        !["customer cancelled","decline"].includes(String(deal.pipedrive_stage || "").trim().toLowerCase())
+      ))
       // Superseded applications remain in the database for audit history, but are excluded from operational queries.
       const allAppRows = (appsResult.data || []).filter(row => !EXCLUDED_APPLICATION_STATUSES.includes(String(row.status || "").trim()))
       const solarDeals = solarResult.data || []
@@ -631,7 +645,7 @@ export default function DNOApplications({ onSelectDeal }) {
     </div>
     {error&&<div style={{padding:12,background:"#fff1f0",color:"#b42318",borderRadius:9,fontSize:12,marginBottom:12}}>{error}</div>}
     <div style={{display:"flex",gap:6,borderBottom:"1px solid #e5eaf0",marginBottom:14}}>
-      {[["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["approvedMissing","Approved – Information Missing",approvedMissingRows.length],["duplicates","Duplicate MPANs",duplicateMpanRows.length],["complete","Complete Applications",completeRows.length],["breakdown","Breakdown",null]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:key==="approvedMissing"||key==="duplicates"?"#b42318":key==="complete"?"#166534":"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
+      {[["missing","Deals without applications",missingRows.length],["open","Open Applications",openRows.length],["approvedMissing","Approved – Information Missing",approvedMissingRows.length],["duplicates","Duplicate MPANs",duplicateMpanRows.length],["complete","Complete Applications",completeRows.length],["breakdown","Breakdown",null],["missingMcs","Missing MCS Handover",solarMissingMcsRows.length]].map(([key,label,count])=><button key={key} onClick={()=>setTab(key)} style={{border:0,borderBottom:tab===key?"3px solid #175cd3":"3px solid transparent",background:"transparent",padding:"12px 14px",fontSize:12,fontWeight:700,color:tab===key?"#175cd3":"#667085",cursor:"pointer"}}>{label}{count!==null&&<span style={{marginLeft:7,background:key==="approvedMissing"||key==="duplicates"?"#b42318":key==="complete"?"#166534":"#173f73",color:"#fff",borderRadius:20,padding:"2px 7px",display:"inline-block",minWidth:22,textAlign:"center",fontVariantNumeric:"tabular-nums"}}>{count}</span>}</button>)}
     </div>
     {tab==="duplicates" && <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4"}}>
@@ -828,6 +842,45 @@ export default function DNOApplications({ onSelectDeal }) {
 
     </>
     )}
+    {tab==="missingMcs" && (() => {
+      const term = solarMissingMcsSearch.trim().toLowerCase()
+      const rows = solarMissingMcsRows.filter(deal => [deal.contract_number,deal.customer_name,deal.address,deal.postcode,deal.pipedrive_stage].some(value=>String(value||"").toLowerCase().includes(term)))
+      const pageCount = Math.max(1,Math.ceil(rows.length/PAGE_SIZE))
+      const pageRows = rows.slice(solarMissingMcsPage*PAGE_SIZE,(solarMissingMcsPage+1)*PAGE_SIZE)
+      return <div style={cardStyle}>
+        <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <div>
+            <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Solar deals without an MCS handover pack date</div>
+            <div style={{fontSize:11,color:"#667085",marginTop:4}}>Sold solar deals excluding Customer Cancelled and Decline stages. Only deals with no MCS handover pack sent date are shown.</div>
+          </div>
+          <div style={{fontSize:12,fontWeight:750,color:"#175cd3",background:"#eff6ff",padding:"6px 10px",borderRadius:20}}>{rows.length.toLocaleString("en-GB")} deals</div>
+          <div style={{position:"relative",maxWidth:420,flex:"1 1 280px"}}>
+            <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
+            <input value={solarMissingMcsSearch} onChange={e=>{setSolarMissingMcsSearch(e.target.value);setSolarMissingMcsPage(0)}} placeholder="Search customer, postcode, contract or stage" style={{...inputStyle,paddingLeft:34}}/>
+          </div>
+        </div>
+        {loading?<div style={{padding:20,color:"#667085",fontSize:12}}>Loading solar deals…</div>:pageRows.length===0?<div style={{padding:24,textAlign:"center",color:"#667085",fontSize:12}}>No solar deals without an MCS handover date found.</div>:<div style={{overflowX:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:850}}>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Address","Postcode","Sale date","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <tbody>{pageRows.map(deal=><tr key={deal.id} style={{borderTop:"1px solid #edf0f4"}}>
+              <td style={{padding:"11px 12px"}}><strong>{deal.customer_name||"—"}</strong><div style={{fontSize:10,color:"#98a2b3"}}>{deal.contract_number||"—"}</div></td>
+              <td style={{padding:"11px 12px"}}>{deal.address||"—"}</td>
+              <td style={{padding:"11px 12px",whiteSpace:"nowrap"}}>{deal.postcode||"—"}</td>
+              <td style={{padding:"11px 12px",whiteSpace:"nowrap"}}>{dateLabel(deal.sale_date)}</td>
+              <td style={{padding:"11px 12px"}}>{deal.pipedrive_stage||"—"}</td>
+              <td style={{padding:"11px 12px"}}><button onClick={()=>onSelectDeal?.(deal)} style={{...buttonStyle,background:"#eff6ff",color:"#175cd3"}}>View deal</button></td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+        <div style={{padding:12,display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:11,color:"#667085"}}>
+          <span>Page {solarMissingMcsPage+1} of {pageCount}</span>
+          <div style={{display:"flex",gap:6}}>
+            <button disabled={solarMissingMcsPage===0} onClick={()=>setSolarMissingMcsPage(p=>Math.max(0,p-1))} style={{...buttonStyle,background:"#f8fafc",color:"#344054",opacity:solarMissingMcsPage===0?.45:1}}>Previous</button>
+            <button disabled={solarMissingMcsPage>=pageCount-1} onClick={()=>setSolarMissingMcsPage(p=>Math.min(pageCount-1,p+1))} style={{...buttonStyle,background:"#f8fafc",color:"#344054",opacity:solarMissingMcsPage>=pageCount-1?.45:1}}>Next</button>
+          </div>
+        </div>
+      </div>
+    })()}
     {["missing","open","approvedMissing","complete"].includes(tab) && <div style={cardStyle}>
       <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <div style={{position:"relative",maxWidth:480,flex:"1 1 300px"}}>
