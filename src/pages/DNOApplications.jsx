@@ -74,6 +74,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [solarMissingMcsRows,setSolarMissingMcsRows] = useState([])
   const [solarMissingMcsSearch,setSolarMissingMcsSearch] = useState("")
   const [solarMissingMcsPage,setSolarMissingMcsPage] = useState(0)
+  const [pastInstallationOnly,setPastInstallationOnly] = useState(false)
   const [saving,setSaving] = useState({})
   const [editingApplication,setEditingApplication] = useState(null)
   const [creatingDeal,setCreatingDeal] = useState(null)
@@ -138,7 +139,7 @@ export default function DNOApplications({ onSelectDeal }) {
       if (mcsDealsResult.error) throw mcsDealsResult.error
       setProfiles(profilesResult.data || [])
       setSolarMissingMcsRows((mcsDealsResult.data || []).filter(deal =>
-        !deal.mcs_handover_pack_sent_date &&
+        (!deal.mcs_handover_pack_sent_date || !deal.mcs_handover_pack_sent_by) &&
         !["customer cancelled","decline"].includes(String(deal.pipedrive_stage || "").trim().toLowerCase())
       ))
       // Superseded applications remain in the database for audit history, but are excluded from operational queries.
@@ -844,16 +845,25 @@ export default function DNOApplications({ onSelectDeal }) {
     )}
     {tab==="missingMcs" && (() => {
       const term = solarMissingMcsSearch.trim().toLowerCase()
-      const rows = solarMissingMcsRows.filter(deal => [deal.contract_number,deal.customer_name,deal.address,deal.postcode,deal.pipedrive_stage].some(value=>String(value||"").toLowerCase().includes(term)))
+      const today = new Date().toISOString().slice(0,10)
+      const rows = solarMissingMcsRows.filter(deal => {
+        const matchesSearch = [deal.contract_number,deal.customer_name,deal.address,deal.postcode,deal.pipedrive_stage].some(value=>String(value||"").toLowerCase().includes(term))
+        const hasPastInstallation = Boolean(deal.installation_start_date && String(deal.installation_start_date).slice(0,10) < today)
+        return matchesSearch && (!pastInstallationOnly || hasPastInstallation)
+      })
       const pageCount = Math.max(1,Math.ceil(rows.length/PAGE_SIZE))
       const pageRows = rows.slice(solarMissingMcsPage*PAGE_SIZE,(solarMissingMcsPage+1)*PAGE_SIZE)
       return <div style={cardStyle}>
         <div style={{padding:14,borderBottom:"1px solid #edf0f4",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <div>
             <div style={{fontSize:15,fontWeight:800,color:"#1d2939"}}>Solar deals without an MCS handover pack date</div>
-            <div style={{fontSize:11,color:"#667085",marginTop:4}}>Sold solar deals excluding Customer Cancelled and Decline stages. Only deals with no MCS handover pack sent date are shown.</div>
+            <div style={{fontSize:11,color:"#667085",marginTop:4}}>Sold solar deals excluding Customer Cancelled and Decline stages. Shows deals missing either the handover date or sender.</div>
           </div>
           <div style={{fontSize:12,fontWeight:750,color:"#175cd3",background:"#eff6ff",padding:"6px 10px",borderRadius:20}}>{rows.length.toLocaleString("en-GB")} deals</div>
+          <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:11,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
+            <input type="checkbox" checked={pastInstallationOnly} onChange={e=>{setPastInstallationOnly(e.target.checked);setSolarMissingMcsPage(0)}}/>
+            Only show past installation start dates
+          </label>
           <div style={{position:"relative",maxWidth:420,flex:"1 1 280px"}}>
             <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
             <input value={solarMissingMcsSearch} onChange={e=>{setSolarMissingMcsSearch(e.target.value);setSolarMissingMcsPage(0)}} placeholder="Search customer, postcode, contract or stage" style={{...inputStyle,paddingLeft:34}}/>
