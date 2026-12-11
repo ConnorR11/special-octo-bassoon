@@ -271,7 +271,9 @@ function App() {
   const homeContent=<section><div style={{marginBottom:18}}><h1 style={{margin:0,fontSize:22,color:"#222"}}>{greeting}, {displayName}</h1><p style={{margin:"5px 0 0",fontSize:11,color:"#888"}}>Welcome to the Homeshield Scotland CRM</p></div></section>
 
   let pageContent
-  if (page === "xero") {\n    pageContent = <XeroBills/>\n  } else if (page === "sms") {
+  if (page === "xero") {
+    pageContent = <XeroBills/>
+  } else if (page === "sms") {
     pageContent = <SMSInbox/>
   } else if (page === "contract-file") {
     pageContent = <ContractFile />
