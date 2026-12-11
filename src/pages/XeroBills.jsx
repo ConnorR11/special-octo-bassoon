@@ -21,6 +21,8 @@ export default function XeroBills() {
   const [allocationSearch, setAllocationSearch] = useState("");
   const [activeAllocationPo, setActiveAllocationPo] = useState(null);
   const [selectedAllocationDeal, setSelectedAllocationDeal] = useState(null);
+  const [allocationResults, setAllocationResults] = useState([]);
+  const [allocationSearching, setAllocationSearching] = useState(false);
 
   async function loadOrders() {
     const { count } = await supabase.from("xero_documents").select("*", { count: "exact", head: true }).eq("document_type","PURCHASEORDER").neq("status","DELETED");
@@ -43,7 +45,7 @@ export default function XeroBills() {
       .eq("document_type", "ACCPAY").order("document_date", { ascending: false }).limit(500);
     if (billsError) throw billsError;
     setSupplierBills(bills || []);
-    const { data: dealRows, error: dealsError } = await supabase.from("deals").select("id,contract_number,customer_name,net_value").order("sale_date", { ascending: false }).limit(5000);
+    const { data: dealRows, error: dealsError } = await supabase.from("deals").select("id,contract_number,customer_name,postcode,net_value").order("sale_date", { ascending: false }).limit(5000);
     if (dealsError) throw dealsError;
     setDeals(dealRows || []);
   }
@@ -129,6 +131,33 @@ export default function XeroBills() {
     const netValue = Number(deal.net_value || 0);
     return { ...deal, poCount: poIds.length, poCost, poCostPercent: netValue > 0 ? poCost / netValue * 100 : null };
   }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);
+  async function searchAllocationDeals(value, poId) {
+    setActiveAllocationPo(poId);
+    setAllocationSearch(value);
+    setSelectedAllocationDeal(null);
+    const term = value.trim().replace(/[(),]/g, " ");
+    if (term.length < 2) {
+      setAllocationResults([]);
+      return;
+    }
+    setAllocationSearching(true);
+    try {
+      const pattern = `%${term}%`;
+      const { data, error: searchError } = await supabase.from("deals")
+        .select("id,contract_number,customer_name,postcode")
+        .or(`customer_name.ilike.${pattern},contract_number.ilike.${pattern},postcode.ilike.${pattern}`)
+        .order("sale_date", { ascending: false, nullsFirst: false })
+        .limit(20);
+      if (searchError) throw searchError;
+      setAllocationResults(data || []);
+    } catch (e) {
+      setAllocationResults([]);
+      setError(e?.message || "Unable to search deals.");
+    } finally {
+      setAllocationSearching(false);
+    }
+  }
+
   async function allocateWholePo(poId, dealId) {
     const lines = poLines.filter(line => line.document_id === poId);
     if (!lines.length) {
@@ -240,18 +269,17 @@ export default function XeroBills() {
                       <input
                         aria-label={"Search deal for purchase order " + (po.document_number || "")}
                         type="text"
-                        placeholder="Search contract or customer…"
+                        placeholder="Search name, postcode or contract…"
                         value={activeAllocationPo === po.id ? allocationSearch : ""}
                         disabled={savingLine==="po:"+po.id}
-                        onFocus={()=>{setActiveAllocationPo(po.id);setAllocationSearch("");setSelectedAllocationDeal(null);}}
-                        onChange={e=>{setAllocationSearch(e.target.value);setSelectedAllocationDeal(null);}}
-                        style={{width:220,maxWidth:"100%",padding:7,border:"1px solid #d0d5dd",borderRadius:6}}
+                        onFocus={()=>{setActiveAllocationPo(po.id);setAllocationSearch("");setAllocationResults([]);setSelectedAllocationDeal(null);}}
+                        onChange={e=>searchAllocationDeals(e.target.value,po.id)}
+                        style={{width:260,maxWidth:"100%",padding:7,border:"1px solid #d0d5dd",borderRadius:6}}
                       />
                       <button type="button" disabled={savingLine==="po:"+po.id || !lines.length || activeAllocationPo!==po.id || !selectedAllocationDeal} onClick={()=>allocateWholePo(po.id,selectedAllocationDeal)} style={{border:"1px solid #13a06f",borderRadius:6,padding:"6px 8px",background:"#effaf4",color:"#13734f",cursor:"pointer",fontWeight:650}}>Apply to all</button>
                     </div>
-                    {activeAllocationPo === po.id && allocationSearch.trim() && <div style={{marginTop:6,maxHeight:190,overflowY:"auto",border:"1px solid #e5e7eb",borderRadius:6,background:"#fff"}}>
-                      {deals.filter(deal=>String(deal.contract_number||"").toLowerCase().includes(allocationSearch.trim().toLowerCase()) || String(deal.customer_name||"").toLowerCase().includes(allocationSearch.trim().toLowerCase())).slice(0,30).map(deal=><button key={deal.id} type="button" onClick={()=>{setSelectedAllocationDeal(deal.id);setAllocationSearch((deal.contract_number||"No contract")+" · "+(deal.customer_name||"Unknown customer"));}} style={{display:"block",width:"100%",textAlign:"left",padding:"8px 10px",border:0,borderBottom:"1px solid #eef0f2",background:selectedAllocationDeal===deal.id?"#effaf4":"#fff",cursor:"pointer",fontSize:12}}>{deal.contract_number || "No contract"} · {deal.customer_name || "Unknown customer"}</button>)}
-                      {deals.filter(deal=>String(deal.contract_number||"").toLowerCase().includes(allocationSearch.trim().toLowerCase()) || String(deal.customer_name||"").toLowerCase().includes(allocationSearch.trim().toLowerCase())).length===0 && <div style={{padding:10,color:"#667085",fontSize:12}}>No matching deals found.</div>}
+                    {activeAllocationPo === po.id && allocationSearch.trim().length >= 2 && <div style={{marginTop:6,maxHeight:190,overflowY:"auto",border:"1px solid #e5e7eb",borderRadius:6,background:"#fff"}}>
+                      {allocationSearching ? <div style={{padding:10,color:"#667085",fontSize:12}}>Searching deals…</div> : allocationResults.length ? allocationResults.map(deal=><button key={deal.id} type="button" onClick={()=>{setSelectedAllocationDeal(deal.id);setAllocationSearch((deal.contract_number||"No contract")+" · "+(deal.customer_name||"Unknown customer")+" · "+(deal.postcode||""));setAllocationResults([]);}} style={{display:"block",width:"100%",textAlign:"left",padding:"8px 10px",border:0,borderBottom:"1px solid #eef0f2",background:"#fff",cursor:"pointer",fontSize:12}}>{deal.contract_number || "No contract"} · {deal.customer_name || "Unknown customer"} · {deal.postcode || "No postcode"}</button>) : <div style={{padding:10,color:"#667085",fontSize:12}}>No matching deals found.</div>}
                     </div>}
                     <button type="button" onClick={()=>setExpandedPo(prev=>({...prev,[po.id]:!prev[po.id]}))} style={{marginTop:7,border:"1px solid #d0d5dd",borderRadius:6,padding:"6px 9px",background:"#fff",cursor:"pointer"}}>{expandedPo[po.id]?"Hide individual lines":`Individual lines (${lines.filter(line=>line.deal_id).length}/${lines.length})`}</button>
                   </td>
