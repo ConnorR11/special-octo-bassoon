@@ -165,31 +165,13 @@ export default function XeroBills() {
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
   const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;
-  // Many Xero POs already contain the Homeshield contract number in their
-  // reference (for example: "Customer - Postcode - S12472"), but their lines
-  // have never been manually allocated. Use that exact contract reference as
-  // a display-time fallback; keep explicit line allocations as the priority.
+  // Deal-to-PO reporting uses only the explicit deal_id stored on PO lines.
   const eligibleOrders = orders.filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()));
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
-  const dealsByContract = new Map();
-  deals.forEach(deal => {
-    const contract = String(deal.contract_number || "").trim().toUpperCase();
-    if (!contract) return;
-    const existing = dealsByContract.get(contract) || [];
-    existing.push(deal);
-    dealsByContract.set(contract, existing);
-  });
-  const inferredDealByPoId = new Map();
-  eligibleOrders.forEach(po => {
-    const match = String(po.reference || "").match(/(?:^|[^A-Z0-9])(S\d{3,})(?=$|[^A-Z0-9])/i);
-    if (!match) return;
-    const candidates = dealsByContract.get(match[1].toUpperCase()) || [];
-    if (candidates.length === 1) inferredDealByPoId.set(po.id, candidates[0].id);
-  });
   const dealTotals = new Map();
   poLines.forEach(line => {
     if (!eligiblePoById.has(line.document_id)) return;
-    const dealId = line.deal_id || inferredDealByPoId.get(line.document_id);
+    const dealId = line.deal_id;
     if (!dealId) return;
     const total = dealTotals.get(dealId) || { poIds: new Set(), poCost: 0, poLineCosts: new Map() };
     total.poIds.add(line.document_id);
