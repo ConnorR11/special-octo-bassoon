@@ -60,7 +60,7 @@ export default function XeroBills() {
         <span style={{fontSize:12,fontWeight:700,padding:"6px 10px",borderRadius:20,background:connection?.connected?"#e8f7ee":"#f2f4f7",color:connection?.connected?"#167344":"#667085"}}>{loading?"Checking":connection?.connected?"Connected":"Not connected"}</span>
       </div>
       <div style={{marginTop:20,display:"flex",gap:10,flexWrap:"wrap"}}>
-        <button type="button" onClick={connectXero} disabled={loading||connecting} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:loading||connecting?.65:1}}>{connecting?"Opening Xero…":connection?.connected?"Reconnect Xero":"Connect to Xero"}</button>
+        <button type="button" onClick={connectXero} disabled={loading||connecting} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:loading || connecting ? 0.65 : 1}}>{connecting?"Opening Xero…":connection?.connected?"Reconnect Xero":"Connect to Xero"}</button>
         <button type="button" onClick={loadStatus} disabled={loading} style={{border:"1px solid #d0d5dd",borderRadius:8,padding:"11px 16px",background:"#fff",color:"#344054",fontWeight:600,cursor:"pointer"}}>Refresh status</button>
       </div>
       <div style={{marginTop:20,paddingTop:18,borderTop:"1px solid #eaecf0",fontSize:13,lineHeight:1.7,color:"#667085"}}>
