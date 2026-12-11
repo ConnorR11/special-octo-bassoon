@@ -115,7 +115,30 @@ export default function XeroBills() {
   const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
-  const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;\n  const dealCostRows = deals.map(deal => {\n    const lines = poLines.filter(line => line.deal_id === deal.id);\n    const poIds = [...new Set(lines.map(line => line.document_id))];\n    const poCost = lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0);\n    const netValue = Number(deal.net_value || 0);\n    return { ...deal, poCount: poIds.length, poCost, poCostPercent: netValue > 0 ? poCost / netValue * 100 : null };\n  }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);\n  async function allocateLine(lineId, dealId) {\n    setSavingLine(lineId); setError("");\n    try {\n      const { error: updateError } = await supabase.from("xero_document_lines").update({ deal_id: dealId || null }).eq("id", lineId);\n      if (updateError) throw updateError;\n      await loadOrders();\n      setNotice("PO line allocation saved.");\n    } catch (e) { setError(e?.message || "Unable to allocate this PO line."); }\n    finally { setSavingLine(null); }\n  }
+  const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;\n  const dealCostRows = deals.map(deal => {\n    const lines = poLines.filter(line => line.deal_id === deal.id);\n    const poIds = [...new Set(lines.map(line => line.document_id))];\n    const poCost = lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0);\n    const netValue = Number(deal.net_value || 0);\n    return { ...deal, poCount: poIds.length, poCost, poCostPercent: netValue > 0 ? poCost / netValue * 100 : null };\n  }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);\n  async function allocateWholePo(poId, dealId) {
+    const lines = poLines.filter(line => line.document_id === poId);
+    if (!lines.length) {
+      setError("This purchase order has no imported lines to allocate.");
+      return;
+    }
+    setSavingLine("po:" + poId);
+    setError("");
+    try {
+      const { error: updateError } = await supabase
+        .from("xero_document_lines")
+        .update({ deal_id: dealId || null })
+        .eq("document_id", poId);
+      if (updateError) throw updateError;
+      await loadOrders();
+      setNotice("All " + lines.length + " lines on this purchase order have been allocated to the selected deal.");
+    } catch (e) {
+      setError(e?.message || "Unable to allocate this purchase order.");
+    } finally {
+      setSavingLine(null);
+    }
+  }
+
+  async function allocateLine(lineId, dealId) {\n    setSavingLine(lineId); setError("");\n    try {\n      const { error: updateError } = await supabase.from("xero_document_lines").update({ deal_id: dealId || null }).eq("id", lineId);\n      if (updateError) throw updateError;\n      await loadOrders();\n      setNotice("PO line allocation saved.");\n    } catch (e) { setError(e?.message || "Unable to allocate this PO line."); }\n    finally { setSavingLine(null); }\n  }
   const money = (value, currency) => new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "GBP" }).format(Number(value || 0));
 
   return <section style={{maxWidth:1400}}>
@@ -188,7 +211,16 @@ export default function XeroBills() {
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.delivery_date || "—"}</td>
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}><button type="button" onClick={()=>setExpandedPo(prev=>({...prev,[po.id]:!prev[po.id]}))} style={{border:"1px solid #d0d5dd",borderRadius:6,padding:"6px 9px",background:"#fff",cursor:"pointer"}}>{expandedPo[po.id]?"Hide lines":`Allocate lines (${lines.filter(line=>line.deal_id).length}/${lines.length})`}</button></td>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",minWidth:290}}>
+                    <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+                      <select aria-label={"Allocate whole PO " + (po.document_number || "") + " to deal"} id={"po-deal-" + po.id} defaultValue="" disabled={savingLine==="po:"+po.id} style={{maxWidth:190,padding:6,border:"1px solid #d0d5dd",borderRadius:6}}>
+                        <option value="">Select deal for whole PO</option>
+                        {deals.map(deal=><option key={deal.id} value={deal.id}>{deal.contract_number || "No contract"} · {deal.customer_name || "Unknown customer"}</option>)}
+                      </select>
+                      <button type="button" disabled={savingLine==="po:"+po.id || !lines.length} onClick={()=>{const select=document.getElementById("po-deal-"+po.id); if(select?.value) allocateWholePo(po.id,select.value);}} style={{border:"1px solid #13a06f",borderRadius:6,padding:"6px 8px",background:"#effaf4",color:"#13734f",cursor:"pointer",fontWeight:650}}>Apply to all</button>
+                    </div>
+                    <button type="button" onClick={()=>setExpandedPo(prev=>({...prev,[po.id]:!prev[po.id]}))} style={{marginTop:7,border:"1px solid #d0d5dd",borderRadius:6,padding:"6px 9px",background:"#fff",cursor:"pointer"}}>{expandedPo[po.id]?"Hide individual lines":`Individual lines (${lines.filter(line=>line.deal_id).length}/${lines.length})`}</button>
+                  </td>
                 </tr>
                 {expandedPo[po.id] && <tr><td colSpan="8" style={{padding:14,background:"#f8fafc"}}>
                   {lines.length ? <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
