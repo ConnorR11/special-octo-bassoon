@@ -126,7 +126,7 @@ export default function DNOApplications({ onSelectDeal }) {
           .limit(5000),
         supabase.from("profiles").select("id,full_name,display_name").eq("active",true).order("full_name"),
         supabase.from("deals")
-          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,installation_start_date,installation_completion_date,mcs_handover_pack_sent_date")
+          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,installation_start_date,installation_completion_date,mcs_handover_pack_sent_date,mcs_handover_pack_sent_by")
           .ilike("product","%solar%")
           .not("sale_date","is",null)
           .order("sale_date",{ascending:false})
@@ -860,14 +860,35 @@ export default function DNOApplications({ onSelectDeal }) {
           </div>
         </div>
         {loading?<div style={{padding:20,color:"#667085",fontSize:12}}>Loading solar deals…</div>:pageRows.length===0?<div style={{padding:24,textAlign:"center",color:"#667085",fontSize:12}}>No solar deals without an MCS handover date found.</div>:<div style={{overflowX:"auto"}}>
-          <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:850}}>
-            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Address","Postcode","Sale date","Deal stage",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:1180}}>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Address","Postcode","Sale date","Deal stage","MCS handover sent date","Sent by",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>{pageRows.map(deal=><tr key={deal.id} style={{borderTop:"1px solid #edf0f4"}}>
               <td style={{padding:"11px 12px"}}><strong>{deal.customer_name||"—"}</strong><div style={{fontSize:10,color:"#98a2b3"}}>{deal.contract_number||"—"}</div></td>
               <td style={{padding:"11px 12px"}}>{deal.address||"—"}</td>
               <td style={{padding:"11px 12px",whiteSpace:"nowrap"}}>{deal.postcode||"—"}</td>
               <td style={{padding:"11px 12px",whiteSpace:"nowrap"}}>{dateLabel(deal.sale_date)}</td>
               <td style={{padding:"11px 12px"}}>{deal.pipedrive_stage||"—"}</td>
+              <td style={{padding:"11px 12px",minWidth:150}}>
+                <input type="date" aria-label={`MCS handover sent date for ${deal.contract_number||deal.customer_name}`} value={deal.mcs_handover_pack_sent_date||""}
+                  onChange={async e=>{
+                    const value=e.target.value||null
+                    const {error}=await supabase.from("deals").update({mcs_handover_pack_sent_date:value}).eq("id",deal.id)
+                    if(error){setError(`Could not save MCS handover date for ${deal.contract_number||"deal"}: ${error.message}`);return}
+                    setSolarMissingMcsRows(current=>current.map(row=>row.id===deal.id?{...row,mcs_handover_pack_sent_date:value}:row))
+                  }} style={{...inputStyle,padding:"7px 8px",fontSize:11,minWidth:138}}/>
+              </td>
+              <td style={{padding:"11px 12px",minWidth:170}}>
+                <select aria-label={`Person who sent MCS handover for ${deal.contract_number||deal.customer_name}`} value={deal.mcs_handover_pack_sent_by||""}
+                  onChange={async e=>{
+                    const value=e.target.value||null
+                    const {error}=await supabase.from("deals").update({mcs_handover_pack_sent_by:value}).eq("id",deal.id)
+                    if(error){setError(`Could not save MCS handover sender for ${deal.contract_number||"deal"}: ${error.message}`);return}
+                    setSolarMissingMcsRows(current=>current.map(row=>row.id===deal.id?{...row,mcs_handover_pack_sent_by:value}:row))
+                  }} style={{...inputStyle,padding:"7px 8px",fontSize:11,minWidth:155}}>
+                  <option value="">Select sender</option>
+                  {profiles.map(profile=><option key={profile.id} value={profile.id}>{profile.display_name||profile.full_name||profile.id}</option>)}
+                </select>
+              </td>
               <td style={{padding:"11px 12px"}}><button onClick={()=>onSelectDeal?.(deal)} style={{...buttonStyle,background:"#eff6ff",color:"#175cd3"}}>View deal</button></td>
             </tr>)}</tbody>
           </table>
