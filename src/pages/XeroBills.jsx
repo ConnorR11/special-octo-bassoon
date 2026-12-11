@@ -124,9 +124,11 @@ export default function XeroBills() {
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
   const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;
-  const billedPoIds = new Set(orders.filter(po => String(po.status || "").toUpperCase() === "BILLED").map(po => po.id));
+  const countedPoIds = new Set(orders
+    .filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()))
+    .map(po => po.id));
   const dealCostRows = deals.map(deal => {
-    const lines = poLines.filter(line => line.deal_id === deal.id && billedPoIds.has(line.document_id));
+    const lines = poLines.filter(line => line.deal_id === deal.id && countedPoIds.has(line.document_id));
     const poIds = [...new Set(lines.map(line => line.document_id))];
     const poCost = lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0);
     const netValue = Number(deal.net_value || 0);
