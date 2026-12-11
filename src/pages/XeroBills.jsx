@@ -36,7 +36,7 @@ export default function XeroBills() {
     for (let from = 0; ; from += pageSize) {
       const { data, error: queryError } = await supabase
         .from("xero_documents")
-        .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,total,has_attachments")
+        .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,sub_total,total_tax,total,has_attachments")
         .eq("document_type", "PURCHASEORDER")
         .neq("status", "DELETED")
         .order("document_date", { ascending: false })
@@ -268,6 +268,7 @@ export default function XeroBills() {
     finally { setSavingLine(null); }
   }
   const money = (value, currency) => new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "GBP" }).format(Number(value || 0));
+  const poNetAmount = po => po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
 
   return <section style={{maxWidth:1400}}>
     <DigitalPageHeader title="Xero Bills" subtitle="Connect Xero and review purchase orders, supplier bills and invoice documents." />
@@ -339,7 +340,7 @@ export default function XeroBills() {
                   <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference || "—"}</td>
                   <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date || "—"}</td>
                   <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
-                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
+                  <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(poNetAmount(po),po.currency_code)}</td>
                   <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.lineCost,"GBP")}</td>
                 </tr>)}</tbody>
               </table>
@@ -362,7 +363,7 @@ export default function XeroBills() {
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date || "—"}</td>
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.delivery_date || "—"}</td>
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(po.total,po.currency_code)}</td>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(poNetAmount(po),po.currency_code)}</td>
                   <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",minWidth:290}}>
                     <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
                       <input
