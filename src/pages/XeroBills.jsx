@@ -165,15 +165,41 @@ export default function XeroBills() {
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
   const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;
-  const countedPoIds = new Set(orders
-    .filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()))
-    .map(po => po.id));
+  // Many Xero POs already contain the Homeshield contract number in their
+  // reference (for example: "Customer - Postcode - S12472"), but their lines
+  // have never been manually allocated. Use that exact contract reference as
+  // a display-time fallback; keep explicit line allocations as the priority.
+  const eligibleOrders = orders.filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()));
+  const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
+  const dealsByContract = new Map();
+  deals.forEach(deal => {
+    const contract = String(deal.contract_number || "").trim().toUpperCase();
+    if (!contract) return;
+    const existing = dealsByContract.get(contract) || [];
+    existing.push(deal);
+    dealsByContract.set(contract, existing);
+  });
+  const inferredDealByPoId = new Map();
+  eligibleOrders.forEach(po => {
+    const match = String(po.reference || "").match(/(?:^|[^A-Z0-9])(S\\d{3,})(?=$|[^A-Z0-9])/i);
+    if (!match) return;
+    const candidates = dealsByContract.get(match[1].toUpperCase()) || [];
+    if (candidates.length === 1) inferredDealByPoId.set(po.id, candidates[0].id);
+  });
+  const dealTotals = new Map();
+  poLines.forEach(line => {
+    if (!eligiblePoById.has(line.document_id)) return;
+    const dealId = line.deal_id || inferredDealByPoId.get(line.document_id);
+    if (!dealId) return;
+    const total = dealTotals.get(dealId) || { poIds: new Set(), poCost: 0 };
+    total.poIds.add(line.document_id);
+    total.poCost += Number(line.line_amount || 0);
+    dealTotals.set(dealId, total);
+  });
   const dealCostRows = deals.map(deal => {
-    const lines = poLines.filter(line => line.deal_id === deal.id && countedPoIds.has(line.document_id));
-    const poIds = [...new Set(lines.map(line => line.document_id))];
-    const poCost = lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0);
+    const total = dealTotals.get(deal.id) || { poIds: new Set(), poCost: 0 };
     const netValue = Number(deal.net_value || 0);
-    return { ...deal, poCount: poIds.length, poCost, poCostPercent: netValue > 0 ? poCost / netValue * 100 : null };
+    return { ...deal, poCount: total.poIds.size, poCost: total.poCost, poCostPercent: netValue > 0 ? total.poCost / netValue * 100 : null };
   }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);
   async function searchAllocationDeals(value, poId) {
     setActiveAllocationPo(poId);
