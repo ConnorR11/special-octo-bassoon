@@ -1249,7 +1249,22 @@ export default function HomeshieldMCS({ onSelectDeal }) {
         all.push(...(data || []))
         if (!data || data.length < 1000) break
       }
-      setProjects(all.filter(deal => isSolar(deal) && Boolean(deal.sale_date) && !isCancelled(deal)))
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id,full_name,display_name")
+      if (profilesError) console.warn("Unable to load MCS handover sender names:", profilesError)
+      const profileNames = new Map((profiles || []).map(profile => [
+        profile.id,
+        profile.full_name || profile.display_name || "Unknown user"
+      ]))
+      setProjects(all
+        .filter(deal => isSolar(deal) && Boolean(deal.sale_date) && !isCancelled(deal))
+        .map(deal => ({
+          ...deal,
+          mcs_handover_pack_sent_by_name: deal.mcs_handover_pack_sent_by
+            ? profileNames.get(deal.mcs_handover_pack_sent_by) || "Unknown user"
+            : ""
+        })))
     } catch (err) {
       console.error("Unable to load Homeshield MCS projects:", err)
       setError(err?.message || "Unable to load projects.")
@@ -1335,18 +1350,19 @@ export default function HomeshieldMCS({ onSelectDeal }) {
 
     {error && <div style={{ padding: 13, borderRadius: 8, background: "#fff1f0", color: "#b42318", marginBottom: 16, fontSize: 13 }}>{error}</div>}
     <div style={{ border: "1px solid #d0d5dd", borderRadius: 9, overflow: "hidden", background: "#fff" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(115px, .8fr) 76px", gap: 12, padding: "11px 14px", background: "#fafafa", borderBottom: "1px solid #d0d5dd", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1 }}>
-        <span>REFERENCE</span><span>CUSTOMER</span><span>ADDRESS</span><span>STATE</span><span>COMPLETION</span><span>CREATED</span><span>TECH</span>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(125px, .85fr) minmax(110px, .8fr) 76px", gap: 12, padding: "11px 14px", background: "#fafafa", borderBottom: "1px solid #d0d5dd", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1 }}>
+        <span>REFERENCE</span><span>CUSTOMER</span><span>ADDRESS</span><span>STATE</span><span>COMPLETION</span><span>MCS HANDOVER DATE</span><span>SENT BY</span><span>TECH</span>
       </div>
       {loading ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>Loading solar projects...</div>
       : visible.length === 0 ? <div style={{ padding: 38, textAlign: "center", color: "#667085", fontSize: 13 }}>No solar projects found.</div>
-      : visible.map(project => <button key={project.id} type="button" onClick={() => openProject(project)} style={{ width: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(115px, .8fr) 76px", gap: 12, alignItems: "center", padding: "12px 14px", border: 0, borderBottom: "1px solid #e4e7ec", background: "#fff", color: "#344054", fontSize: 13, cursor: "pointer" }}>
+      : visible.map(project => <button key={project.id} type="button" onClick={() => openProject(project)} style={{ width: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "minmax(105px, .8fr) minmax(160px, 1.5fr) minmax(190px, 2fr) minmax(100px, .65fr) minmax(105px, .7fr) minmax(125px, .85fr) minmax(110px, .8fr) 76px", gap: 12, alignItems: "center", padding: "12px 14px", border: 0, borderBottom: "1px solid #e4e7ec", background: "#fff", color: "#344054", fontSize: 13, cursor: "pointer" }}>
         <strong style={{ fontWeight: 600 }}>{project.contract_number || project.pipedrive_deal_id || "—"}</strong>
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
         <span>In Progress</span>
         {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
-        <span>{dateLabel(project.created_at || project.sale_date)}</span>
+        <span>{dateLabel(project.mcs_handover_pack_sent_date)}</span>
+        <span>{project.mcs_handover_pack_sent_by_name || "—"}</span>
         <TechnologyCell deal={project}/>
       </button>)}
     </div>
