@@ -308,7 +308,9 @@ function App() {
     pageContent = <GlobalResults />
   } else if (page === "outstanding-solar-surveys") {
     pageContent = <OutstandingSolarSurveys onSelectDeal={deal => handleDealSelect(deal, page)}/>
-  } else if (page === "solar-timeline") {\n    pageContent = <SolarTimeline/>\n  } else if (page === "solar-pipeline") {
+  } else if (page === "solar-timeline") {
+    pageContent = <SolarTimeline/>
+  } else if (page === "solar-pipeline") {
     pageContent = <SolarPipeline onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "solar-pipeline-kanban") {
     pageContent = <SolarPipelineKanban onSelectDeal={deal => handleDealSelect(deal, page)}/>
