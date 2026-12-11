@@ -68,7 +68,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
   const canAccessRoute = (route) => {
     const requiredPermission = {
-      sms: 4,
+      sms: 4,\n      xero: 4,
       "sales-performance": 4,
       "quotes-to-work": 4,
       "marketing-dashboard": 3,
@@ -154,7 +154,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={PoundSterling} label="Revenue" disabled/>
             <NavItem icon={CreditCard} label="Balances" active={isActive("balances")} onClick={() => navigate("balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
             <NavItem icon={CreditCard} label="Payments" disabled/>
-            <NavItem icon={Receipt} label="Invoices" disabled/>
+            <NavItem icon={Receipt} label="Invoices" disabled/>\n            <NavItem icon={RefreshCw} label="Xero Bills" active={isActive("xero")} onClick={() => navigate("xero")} disabled={!isAdministrator} locked={!isAdministrator}/>
           </Folder>
 
           <Folder visible={canSeeFolder("headOffice")} title="Head Office" icon={Building2} open={openFolders.headOffice} onClick={() => toggleFolder("headOffice")}>
