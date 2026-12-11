@@ -193,6 +193,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={Presentation} label="Templates" active={isActive("templates")} onClick={() => navigate("templates")}/>
             <NavItem icon={FileText} label="ECOF Template" active={isActive("ecof-template")} onClick={() => navigate("ecof-template")}/>
             <NavItem icon={Sun} label="Homeshield MCS" active={isActive("homeshield-mcs")} onClick={() => navigate("homeshield-mcs")}/>
+            <NavItem icon={CalendarDays} label="Solar Timeline" active={isActive("solar-timeline")} onClick={() => navigate("solar-timeline")}/>
             <NavItem icon={Sun} label="Solar Pipeline" active={isActive("solar-pipeline")} onClick={() => navigate("solar-pipeline")}/>
             <NavItem icon={ClipboardCheck} label="Solar Pipeline Kanban" active={isActive("solar-pipeline-kanban")} onClick={() => navigate("solar-pipeline-kanban")}/>
             <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
