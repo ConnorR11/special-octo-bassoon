@@ -165,7 +165,7 @@ export default function XeroBills() {
       setBillSyncResult(data);
       setNotice(data.complete
         ? "Supplier bills and invoice lines have been imported successfully."
-        : data.message || "Supplier bill batch imported. Click again for the next 20.");
+        : data.message || "Supplier bill batch imported. Click again for the next 100.");
       await loadOrders();
     } catch (e) {
       setError(e?.message || "Unable to import supplier bills.");
@@ -186,7 +186,7 @@ export default function XeroBills() {
       setSyncResult(data);
       setNotice(data.complete
         ? "All purchase orders have been imported successfully."
-        : data.message || "Batch imported. Click again for the next 20 purchase orders.");
+        : data.message || "Batch imported. Click again for the next 100 purchase orders.");
       await loadOrders();
     } catch (e) {
       setError(e?.message || "Unable to import purchase orders.");
@@ -396,7 +396,7 @@ export default function XeroBills() {
           <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Purchase orders</div>
           <div style={{fontSize:13,color:"#667085",marginTop:5}}>Import purchase orders in batches of 20, including every line item. Each click imports the next batch until all pages have been processed.</div>
         </div>
-        <button type="button" onClick={syncPurchaseOrders} disabled={syncing||loading} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:syncing?0.65:1}}>{syncing?"Importing 20 purchase orders…":"Import next 20 POs"}</button>
+        <button type="button" onClick={syncPurchaseOrders} disabled={syncing||loading} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:syncing?0.65:1}}>{syncing?"Importing 20 purchase orders…":"Import next 100 POs"}</button>
       </div>
       <div style={{display:"flex",gap:24,flexWrap:"wrap",marginTop:20}}>
         <div><div style={{fontSize:12,color:"#667085"}}>Purchase orders in CRM</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{orderCount.toLocaleString("en-GB")}</div></div>
@@ -444,7 +444,7 @@ export default function XeroBills() {
             <div style={{fontSize:12,color:"#667085",marginTop:4}}>Product totals grouped by supplier. Times ordered counts invoice/PO line entries; total cost uses line net amounts excluding VAT.</div>
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-            <button type="button" onClick={syncSupplierBills} disabled={billSyncing||loading} style={{border:0,borderRadius:8,padding:"9px 13px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:billSyncing?0.65:1}}>{billSyncing?"Importing supplier bills…":"Import next 20 supplier bills"}</button>
+            <button type="button" onClick={syncSupplierBills} disabled={billSyncing||loading} style={{border:0,borderRadius:8,padding:"9px 13px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:billSyncing?0.65:1}}>{billSyncing?"Importing supplier bills…":"Import next 100 supplier bills"}</button>
             <button type="button" onClick={()=>setProductView("purchase_orders")} style={{border:"1px solid #d0d5dd",borderRadius:7,padding:"8px 11px",background:productView==="purchase_orders"?"#eaf7ef":"#fff",color:"#344054",fontWeight:650}}>Purchase orders ({poLines.length.toLocaleString("en-GB")} lines)</button>
             <button type="button" onClick={()=>setProductView("supplier_bills")} style={{border:"1px solid #d0d5dd",borderRadius:7,padding:"8px 11px",background:productView==="supplier_bills"?"#eaf7ef":"#fff",color:"#344054",fontWeight:650}}>Supplier invoices ({supplierBillLines.length.toLocaleString("en-GB")} lines)</button>
           </div>
@@ -468,7 +468,7 @@ export default function XeroBills() {
               <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.timesOrdered.toLocaleString("en-GB")}</td>
               <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.quantity.toLocaleString("en-GB",{maximumFractionDigits:2})}</td>
               <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right",whiteSpace:"nowrap"}}>{money(row.totalCost,row.currency)}</td>
-            </tr>) : <tr><td colSpan="6" style={{padding:18,textAlign:"center",color:"#667085"}}>{productView==="supplier_bills"?"No supplier invoice lines imported yet. Use Import next 20 supplier bills to start.":"No purchase order lines found."}</td></tr>}</tbody>
+            </tr>) : <tr><td colSpan="6" style={{padding:18,textAlign:"center",color:"#667085"}}>{productView==="supplier_bills"?"No supplier invoice lines imported yet. Use Import next 100 supplier bills to start.":"No purchase order lines found."}</td></tr>}</tbody>
             {productRows.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}><td colSpan="3" style={{padding:"10px 12px"}}>Total</td><td style={{padding:"10px 12px",textAlign:"right"}}>{productRows.reduce((n,r)=>n+r.timesOrdered,0).toLocaleString("en-GB")}</td><td style={{padding:"10px 12px",textAlign:"right"}}>{productRows.reduce((n,r)=>n+r.quantity,0).toLocaleString("en-GB",{maximumFractionDigits:2})}</td><td style={{padding:"10px 12px",textAlign:"right",whiteSpace:"nowrap"}}>{money(productRows.reduce((n,r)=>n+r.totalCost,0),"GBP")}</td></tr></tfoot>}
           </table>
         </div>
