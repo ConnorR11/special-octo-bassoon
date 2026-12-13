@@ -187,7 +187,6 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
           {isAdministrator && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
             <NavItem icon={Phone} label="Softphone" active={false} onClick={() => { setShowPhoneDialer(true); setMobile(false) }}/>
-            <NavItem icon={RefreshCw} label="Xero Bills" active={isActive("xero")} onClick={() => navigate("xero")} disabled={!isAdministrator} locked={!isAdministrator}/>
             <NavItem icon={BarChart3} label="Xero Management Reports" active={isActive("xero-management-reports")} onClick={() => navigate("xero-management-reports")}/>
             <NavItem icon={RefreshCw} label="Xero Sync Status" active={isActive("xero-sync-status")} onClick={() => navigate("xero-sync-status")}/>
             <NavItem icon={Receipt} label="Unallocated Lines" active={isActive("unallocated-lines")} onClick={() => navigate("unallocated-lines")}/>
