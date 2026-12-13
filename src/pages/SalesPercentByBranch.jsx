@@ -25,7 +25,8 @@ export default function SalesPercentByBranch() {
     setError("")
     try {
       let dealQuery = supabase.from("deals")
-        .select("id,contract_number,customer_name,net_value,sale_date,salesperson,branch")
+        .select("id,contract_number,customer_name,net_value,sale_date,commission_paid_date,salesperson,branch")
+        .not("commission_paid_date", "is", null)
         .gte("sale_date", fromDate).lte("sale_date", toDate)
       if (!canSeeAllDeals) {
         if (!visibleSalespersonIds?.length) {
@@ -133,7 +134,7 @@ export default function SalesPercentByBranch() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 22, color: "#263645" }}>Sales % by Branch</h1>
-          <p style={{ margin: "5px 0 0", fontSize: 11, color: "#8b969e" }}>Xero admin and comms costs as a percentage of net sales, split by branch.</p>
+          <p style={{ margin: "5px 0 0", fontSize: 11, color: "#8b969e" }}>Xero admin and comms costs as a percentage of net sales for deals with commission paid out, split by branch.</p>
         </div>
         <div style={{ display: "flex", alignItems: "end", gap: 9, flexWrap: "wrap" }}>
           <label style={{ display: "grid", gap: 4, color: "#64748b", fontSize: 10, fontWeight: 700 }}>From
@@ -160,7 +161,7 @@ export default function SalesPercentByBranch() {
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 11 }}>
             <thead><tr style={{ background: "#f8fafc", color: "#71808c", textAlign: "left" }}>{["Branch", "Deals", "Net sales", "Admin", "Comms", "Admin + Comms", "Sales %"].map(h => <th key={h} style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan="7" style={{ padding: 30, textAlign: "center", color: "#8b969e" }}>Loading branch figures…</td></tr> : !branchRows.length ? <tr><td colSpan="7" style={{ padding: 30, textAlign: "center", color: "#8b969e" }}>No sales found for this date range.</td></tr> : branchRows.map(row => <tr key={row.branch}>
+              {loading ? <tr><td colSpan="7" style={{ padding: 30, textAlign: "center", color: "#8b969e" }}>Loading branch figures…</td></tr> : !branchRows.length ? <tr><td colSpan="7" style={{ padding: 30, textAlign: "center", color: "#8b969e" }}>No deals with commission paid out found for this sale-date range.</td></tr> : branchRows.map(row => <tr key={row.branch}>
                 <td style={{ ...cellStyle, fontWeight: 700 }}>{row.branch}</td><td style={cellStyle}>{row.deals}</td><td style={cellStyle}>{money(row.salesValue)}</td><td style={cellStyle}>{money(row.admin)}</td><td style={cellStyle}>{money(row.comms)}</td><td style={{ ...cellStyle, fontWeight: 700 }}>{money(row.totalCost)}</td><td style={{ ...cellStyle, fontWeight: 800, color: row.salesPercent == null ? "#8b969e" : "#1676b8" }}>{row.salesPercent == null ? "—" : `${row.salesPercent.toFixed(2)}%`}</td>
               </tr>)}
               {!loading && branchRows.length > 0 && <tr style={{ background: "#f8fafc", fontWeight: 800 }}><td style={cellStyle}>TOTAL</td><td style={cellStyle}>{totals.deals}</td><td style={cellStyle}>{money(totals.salesValue)}</td><td style={cellStyle}>{money(totals.admin)}</td><td style={cellStyle}>{money(totals.comms)}</td><td style={cellStyle}>{money(totals.admin + totals.comms)}</td><td style={cellStyle}>{totalPercent.toFixed(2)}%</td></tr>}
@@ -184,7 +185,7 @@ export default function SalesPercentByBranch() {
           </table>
         </div>
       </div>
-      <p style={{ margin: "10px 2px 0", color: "#8b969e", fontSize: 10 }}>Sales % = (Xero Admin nominal 4100 + Comms nominal 6100) ÷ net sales. Only Xero lines linked to a deal can be attributed to a branch.</p>
+      <p style={{ margin: "10px 2px 0", color: "#8b969e", fontSize: 10 }}>Sales % = (Xero Admin nominal 4100 + Comms nominal 6100) ÷ net sales of deals with a commission paid-out date. The date range filters deal sale date. Only Xero lines linked to a deal can be attributed to a branch.</p>
     </section>
   )
 }
