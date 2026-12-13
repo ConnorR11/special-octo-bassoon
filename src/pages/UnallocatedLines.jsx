@@ -113,7 +113,8 @@ export default function UnallocatedLines() {
     const config = {
       invoices: { functionName: "xero-sync-sales-invoices", label: "invoices" },
       bills: { functionName: "xero-sync-supplier-bills", label: "supplier bills" },
-      credit_notes: { functionName: "xero-sync-sales-credit-notes", label: "credit notes" }
+      credit_notes: { functionName: "xero-sync-sales-credit-notes", label: "credit notes" },
+      purchase_orders: { functionName: "xero-sync-purchase-orders", label: "purchase orders" }
     }[importType];
     setImporting(true);
     setError("");
@@ -157,6 +158,7 @@ export default function UnallocatedLines() {
           <option value="invoices">Sales invoices</option>
           <option value="bills">Supplier bills</option>
           <option value="credit_notes">Credit notes</option>
+          <option value="purchase_orders">Purchase orders</option>
         </select>
         <button type="button" onClick={importNext250} disabled={importing || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importing || loading ? "not-allowed" : "pointer", opacity: importing || loading ? 0.65 : 1 }}>{importing ? "Importing up to 250…" : "Import next 250"}</button>
         <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={importingBills || importingInvoices} style={{ padding: "8px 12px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", cursor: "pointer" }}>Refresh</button>
