@@ -68,13 +68,14 @@ export default function XeroManagementReports({onSelectDeal}) {
     return [...groups.values()].sort((a,b)=>a.type.localeCompare(b.type)||b.amount-a.amount);
   },[periodLines,docMap,nominalCodes]);
   const dealRows=useMemo(()=>{
-    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,adminFeeInvoice:0,adminFeeBill:0,orderedCosts:0,invoiceCount:0,billCount:0,allocatedLineCount:0}]));
-    lines.forEach(l=>{const d=docMap.get(l.document_id);if(!d||!l.deal_id||!map.has(l.deal_id))return;const row=map.get(l.deal_id);const amount=Number(l.line_amount||0);const adminFee=isAdminFeeLine(l);row.allocatedLineCount++;
+    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,adminFeeInvoice:0,adminFeeBill:0,orderedCosts:0,invoiceCount:0,billCount:0,allocatedInvoiceBillLineCount:0}]));
+    lines.forEach(l=>{const d=docMap.get(l.document_id);if(!d||!l.deal_id||!map.has(l.deal_id))return;const row=map.get(l.deal_id);const amount=Number(l.line_amount||0);const adminFee=isAdminFeeLine(l);
+      if(d.document_type==="ACCREC" || d.document_type==="ACCPAY") row.allocatedInvoiceBillLineCount++;
       if(d.document_type==="ACCREC"){if(adminFee)row.adminFeeInvoice+=amount;else row.revenue+=amount;row.invoiceCount++;}
       if(d.document_type==="ACCPAY"){if(adminFee)row.adminFeeBill+=amount;else row.billedCosts+=amount;row.billCount++;}
       if(d.document_type==="PURCHASEORDER"&&!excluded.includes(String(d.status||"").toUpperCase()))row.orderedCosts+=amount;
     });
-    return [...map.values()].filter(d=>d.allocatedLineCount>0).map(d=>({...d,profit:d.revenue-d.billedCosts,margin:d.revenue?((d.revenue-d.billedCosts)/d.revenue)*100:null})).sort((a,b)=>b.profit-a.profit);
+    return [...map.values()].filter(d=>d.allocatedInvoiceBillLineCount>0).map(d=>({...d,profit:d.revenue-d.billedCosts,margin:d.revenue?((d.revenue-d.billedCosts)/d.revenue)*100:null})).sort((a,b)=>b.profit-a.profit);
   },[deals,lines,docMap]);
   const filteredDeals=dealRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
   const chosenDeal=dealRows.find(d=>d.id===selectedDeal)||filteredDeals[0];
