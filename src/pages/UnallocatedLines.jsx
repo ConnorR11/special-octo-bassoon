@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabase } from "../lib/supabase";
 import DigitalPageHeader from "../components/DigitalPageHeader";
 
@@ -163,15 +164,51 @@ export default function UnallocatedLines() {
 function ContractDealSearch({ deals, selectedDealId, disabled, onSelect }) {
   const [query, setQuery] = React.useState("");
   const [open, setOpen] = React.useState(false);
+  const [popupStyle, setPopupStyle] = React.useState({});
+  const inputRef = React.useRef(null);
   const selected = deals.find(deal => deal.id === selectedDealId);
   const label = deal => [deal.contract_number || "No contract", deal.customer_name || "Unknown customer", deal.postcode || ""].filter(Boolean).join(" · ");
   const results = query.trim() ? deals.filter(deal => [deal.customer_name, deal.postcode, deal.contract_number].some(value => String(value || "").toLowerCase().includes(query.trim().toLowerCase()))).slice(0, 30) : [];
-  return <div style={{ position: "relative", width: "100%" }}>
-    <input value={query} disabled={disabled} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} placeholder={selected ? label(selected) : "Search name, postcode or contract number"} style={{ width: "100%", padding: "8px 9px", border: "1px solid #d0d5dd", borderRadius: 6, boxSizing: "border-box", fontSize: 12 }} />
-    {selectedDealId && <button type="button" disabled={disabled} onClick={() => { onSelect(""); setQuery(""); setOpen(false); }} style={{ marginTop: 4, border: 0, background: "transparent", color: "#b42318", fontSize: 11, cursor: "pointer", padding: 0 }}>Remove allocation</button>}
-    {open && query.trim() && <div style={{ position: "absolute", zIndex: 30, top: "100%", left: 0, right: 0, maxHeight: 230, overflowY: "auto", background: "#fff", border: "1px solid #d0d5dd", borderRadius: 7, boxShadow: "0 8px 20px rgba(16,24,40,.14)" }}>
+
+  React.useEffect(() => {
+    if (!open || !query.trim() || !inputRef.current) return;
+    const updatePosition = () => {
+      const rect = inputRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const maxHeight = Math.min(230, window.innerHeight - 24);
+      const roomBelow = window.innerHeight - rect.bottom;
+      const placeAbove = roomBelow < Math.min(230, 180) && rect.top > roomBelow;
+      setPopupStyle({
+        position: "fixed",
+        zIndex: 99999,
+        left: Math.max(8, rect.left),
+        width: rect.width,
+        maxHeight,
+        ...(placeAbove
+          ? { bottom: window.innerHeight - rect.top + 5 }
+          : { top: rect.bottom + 5 })
+      });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, query]);
+
+  const popup = open && query.trim() ? createPortal(
+    <div style={{ ...popupStyle, overflowY: "auto", background: "#fff", border: "1px solid #d0d5dd", borderRadius: 7, boxShadow: "0 8px 20px rgba(16,24,40,.18)" }}>
       {results.length ? results.map(deal => <button key={deal.id} type="button" onClick={() => { onSelect(deal.id); setQuery(""); setOpen(false); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", border: 0, borderBottom: "1px solid #f0f1f3", background: "#fff", cursor: "pointer", fontSize: 12 }}><strong>{deal.contract_number || "No contract"}</strong><div>{deal.customer_name || "Unknown customer"} · {deal.postcode || "No postcode"}</div></button>) : <div style={{ padding: 10, fontSize: 12, color: "#667085" }}>No matching contracts found.</div>}
       <button type="button" onClick={() => { setOpen(false); setQuery(""); }} style={{ width: "100%", padding: 7, border: 0, background: "#f8fafc", fontSize: 11, cursor: "pointer" }}>Close</button>
-    </div>}
+    </div>,
+    document.body
+  ) : null;
+
+  return <div style={{ position: "relative", width: "100%" }}>
+    <input ref={inputRef} value={query} disabled={disabled} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} placeholder={selected ? label(selected) : "Search name, postcode or contract number"} style={{ width: "100%", padding: "8px 9px", border: "1px solid #d0d5dd", borderRadius: 6, boxSizing: "border-box", fontSize: 12 }} />
+    {selectedDealId && <button type="button" disabled={disabled} onClick={() => { onSelect(""); setQuery(""); setOpen(false); }} style={{ marginTop: 4, border: 0, background: "transparent", color: "#b42318", fontSize: 11, cursor: "pointer", padding: 0 }}>Remove allocation</button>}
+    {popup}
   </div>;
 }
