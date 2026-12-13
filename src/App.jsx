@@ -17,7 +17,8 @@ import MarketingAudiences from "./pages/MarketingAudiences"
 import Website from "./pages/Website"
 import Leads from "./pages/Leads"
 import Contracts from "./pages/Contracts"
-import Balances from "./pages/Balances"
+import JobBalances from "./pages/Balances"
+import Balances from "./pages/XeroBalances"
 import RTSList from "./pages/RTSList"
 import SalesCommission from "./pages/SalesCommission"
 import CustomerDetail from "./pages/CustomerDetail"
@@ -139,7 +140,7 @@ function App() {
 
   useEffect(() => {
     if (!session || !profileLoaded) return
-    const restrictedPages = { xero: 4, "xero-management-reports": 4, "sales-performance": 2, "marketing-dashboard": 3, "canvasser-kpi": 3, balances: 4, mi: 4, seo: 4, reviews: 4, users: 4, permissions: 4, tasks: 4, "daily-reports": 4, hotkeys: 4, templates: 4, "ecof-template": 4, "integration-logs": 4, pronto: 4, global: 4, "outstanding-solar-surveys": 0, "solar-pipeline": 4, "solar-pipeline-kanban": 4, "quotes-to-work": 4, "digital-team": 4, sms: 4, "dno-applications": 4, "napit-sign-off": 4, "easy-mcs": 4, "homeshield-mcs": 4 }
+    const restrictedPages = { xero: 4, "xero-management-reports": 4, "sales-performance": 2, "marketing-dashboard": 3, "canvasser-kpi": 3, balances: 4, "job-balances": 4, mi: 4, seo: 4, reviews: 4, users: 4, permissions: 4, tasks: 4, "daily-reports": 4, hotkeys: 4, templates: 4, "ecof-template": 4, "integration-logs": 4, pronto: 4, global: 4, "outstanding-solar-surveys": 0, "solar-pipeline": 4, "solar-pipeline-kanban": 4, "quotes-to-work": 4, "digital-team": 4, sms: 4, "dno-applications": 4, "napit-sign-off": 4, "easy-mcs": 4, "homeshield-mcs": 4 }
     const requiredPermission = restrictedPages[page]
     const lacksPagePermission = page === "quotes-to-work"
       ? !canAccessQuotesToWork
@@ -204,7 +205,7 @@ function App() {
   function handleDealUpdated(updatedDeal){const excludedCommissionStages=new Set(["decline","customer cancelled","returned to sales","awaiting funds","on hold","pending cancellation"]);const stage=String(updatedDeal?.pipedrive_stage??"").trim().replace(/\s+/g," ").toLowerCase();const shouldRemoveFromCommissions=excludedCommissionStages.has(stage);setContracts(current=>current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setAllDeals(current=>current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setCommissionDeals(current=>shouldRemoveFromCommissions?current.filter(contract=>contract.id!==updatedDeal.id):current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setSelected(updatedDeal)}
 
   function handlePageChange(newPage) {
-    const requiredPermission={"sales-performance":4,"marketing-dashboard":3,"canvasser-kpi":3,balances:4,mi:4,seo:4,reviews:4,users:4,permissions:4,tasks:4,hotkeys:4,templates:4,"integration-logs":4,pronto:4,global:4,"data-clean":4 ,"solar-backend":4,"unit-analysis":4,"installations-performance":4,"quotes-to-work":4,"iwa-certificates":4,"digital-team":4,"dno-applications":4,"unit-work":4,"napit-sign-off":4,"easy-mcs":4,"homeshield-mcs":4,"solar-timeline":4,sms:4}[newPage]
+    const requiredPermission={"job-balances":4,"sales-performance":4,"marketing-dashboard":3,"canvasser-kpi":3,balances:4,mi:4,seo:4,reviews:4,users:4,permissions:4,tasks:4,hotkeys:4,templates:4,"integration-logs":4,pronto:4,global:4,"data-clean":4 ,"solar-backend":4,"unit-analysis":4,"installations-performance":4,"quotes-to-work":4,"iwa-certificates":4,"digital-team":4,"dno-applications":4,"unit-work":4,"napit-sign-off":4,"easy-mcs":4,"homeshield-mcs":4,"solar-timeline":4,sms:4}[newPage]
     if((requiredPermission&&effectivePermissionLevel<requiredPermission&&!(newPage==="quotes-to-work"&&canAccessQuotesToWork))||(newPage==="epvs-applications"&&!canSeeInstallationsFolder))return
     setSelected(null);setSelectedSourcePage("contracts");setSelectedAppointment(null);setPickupAppointment(null);setPage(newPage)
     if(newPage==="contracts"){setQuery("");setStatus("all");loadContracts(0,"","all")}
@@ -342,7 +343,9 @@ function App() {
   } else if (page === "unallocated-lines") {
     pageContent = <UnallocatedLines/>
   } else if (page === "balances") {
-    pageContent = <Balances onSelect={deal => { setSelected(deal); setSelectedSourcePage("balances"); setPage("balances"); window.history.pushState({}, "", `/balances/${deal.id}`) }}/>
+    pageContent = <Balances onSelectDeal={deal => handleDealSelect(deal, page)}/>
+  } else if (page === "job-balances") {
+    pageContent = <JobBalances onSelect={deal => { setSelected(deal); setSelectedSourcePage("job-balances"); setPage("job-balances"); window.history.pushState({}, "", `/job-balances/${deal.id}`) }}/>
   } else if (page === "epvs") {
     pageContent = <EPVSCalculator/>
   } else if (page === "fit-sheet") {
