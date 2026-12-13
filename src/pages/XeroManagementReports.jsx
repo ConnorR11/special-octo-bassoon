@@ -72,7 +72,7 @@ export default function XeroManagementReports({onSelectDeal}) {
   },[periodLines,docMap,nominalCodes]);
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const dealRows=useMemo(()=>{
-    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,invoiceCount:0,billCount:0,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
+    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,invoiceCount:0,billCount:0,hasPaidRevenueInvoice:false,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
     lines.forEach(l=>{
       const d=docMap.get(l.document_id);
@@ -83,7 +83,12 @@ export default function XeroManagementReports({onSelectDeal}) {
       const category=categoryByCode[String(l.account_code||"")];
       row.allocatedInvoiceBillLineCount++;
       if(d.document_type==="ACCREC"){
-        if(category==="Revenue")row.revenue+=amount;
+        const invoiceFullyPaid=String(d.status||"").toUpperCase()==="PAID" ||
+          (Number(d.amount_paid||0)>0 && Number(d.amount_due||0)<=0);
+        if(category==="Revenue"){
+          row.revenue+=amount;
+          if(invoiceFullyPaid)row.hasPaidRevenueInvoice=true;
+        }
         row.invoiceCount++;
       }
       if(d.document_type==="ACCPAY"){
@@ -94,7 +99,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         row.billCount++;
       }
     });
-    return [...map.values()].filter(d=>d.allocatedInvoiceBillLineCount>0).map(d=>({...d,profit:d.revenue-d.billedCosts,margin:d.revenue?((d.revenue-d.billedCosts)/d.revenue)*100:null})).sort((a,b)=>b.profit-a.profit);
+    return [...map.values()].filter(d=>d.hasPaidRevenueInvoice).map(d=>({...d,profit:d.revenue-d.billedCosts,margin:d.revenue?((d.revenue-d.billedCosts)/d.revenue)*100:null})).sort((a,b)=>b.profit-a.profit);
   },[deals,lines,docMap,nominalRows]);
   const filteredDeals=dealRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
   const chosenDeal=dealRows.find(d=>d.id===selectedDeal)||filteredDeals[0];
