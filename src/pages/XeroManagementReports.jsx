@@ -110,6 +110,7 @@ export default function XeroManagementReports({onSelectDeal}) {
   const [missingType,setMissingType]=useState("invoices");
   const invoiceMissingCategories=["Revenue","Admin Fees"];
   const billMissingCategories=jobCostCategories;
+  const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
   const missingRows=useMemo(()=>{
     const rows=deals.map(deal=>{
       const attachedInvoices=new Set();
@@ -139,7 +140,7 @@ export default function XeroManagementReports({onSelectDeal}) {
     };
   },[deals,lines,docMap,nominalRows]);
   const filteredMissingDeals=(missingRows[missingType]||[]).filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
-  const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
+
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
   const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
   const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
