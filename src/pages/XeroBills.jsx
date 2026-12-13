@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import DigitalPageHeader from "../components/DigitalPageHeader";
 
-export default function XeroBills() {
+export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -78,6 +78,11 @@ export default function XeroBills() {
       }
     }
     setPoLines(allLines);
+
+    if (embeddedPurchaseOrdersOnly) {
+      setSupplierBills([]); setSupplierBillLines([]); setSalesInvoices([]); setSalesInvoiceLines([]); setDeals([]); setNominalCodes({}); setNominalCategories({});
+      return;
+    }
 
     const allBills = [];
     for (let from = 0; ; from += pageSize) {
@@ -440,10 +445,10 @@ export default function XeroBills() {
   const poNetAmount = po => po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
 
   return <section style={{maxWidth:1400}}>
-    <DigitalPageHeader title="Xero Bills" subtitle="Manage money in, money out, purchase orders and supplier product costs from Xero." />
+    {!embeddedPurchaseOrdersOnly && <DigitalPageHeader title="Xero Bills" subtitle="Manage money in, money out, purchase orders and supplier product costs from Xero." />}
     {notice && <div style={{margin:"16px 0",padding:14,borderRadius:8,background:"#eaf7ef",color:"#17643a"}}>{notice}</div>}
     {error && <div role="alert" style={{margin:"16px 0",padding:14,borderRadius:8,background:"#fff0f0",color:"#a12626"}}>{error}</div>}
-    <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
+    {!embeddedPurchaseOrdersOnly && <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}>
         <div>
           <div style={{fontSize:17,fontWeight:700,color:"#172b3a"}}>Xero organisation</div>
@@ -455,16 +460,16 @@ export default function XeroBills() {
         <button type="button" onClick={connectXero} disabled={loading||connecting} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:loading || connecting ? 0.65 : 1}}>{connecting?"Opening Xero…":connection?.connected?"Reconnect Xero":"Connect to Xero"}</button>
         <button type="button" onClick={loadStatus} disabled={loading} style={{border:"1px solid #d0d5dd",borderRadius:8,padding:"11px 16px",background:"#fff",color:"#344054",fontWeight:600,cursor:"pointer"}}>Refresh status</button>
       </div>
-    </div>
+    </div>}
 
     {connection?.connected && <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",borderBottom:"1px solid #e5e7eb"}}>
+      {!embeddedPurchaseOrdersOnly && <div style={{display:"flex",gap:8,flexWrap:"wrap",borderBottom:"1px solid #e5e7eb"}}>
         {[
           ["purchase_orders","Purchase Orders",orders.length],
           ["deals","Deals with POs",dealCostRows.length],
           ["products","Product Ordering",productRows.length],
         ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
-      </div>
+      </div>}
       {activeTab === "invoices" && <div style={{marginTop:18}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:14}}>
           <div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Sales invoices · Money in</div><div style={{fontSize:13,color:"#667085",marginTop:4}}>Invoices issued to customers and money owed to Homeshield.</div></div>
