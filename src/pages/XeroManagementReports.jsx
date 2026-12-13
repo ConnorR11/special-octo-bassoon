@@ -92,6 +92,7 @@ export default function XeroManagementReports({onSelectDeal}) {
     const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,directCosts:0,billedCosts:0,invoiceCount:0,billCount:0,hasRevenueInPeriod:false,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
     let fixedCostPool=0;
+    let marketingCostPool=0;
     lines.forEach(line=>{
       const doc=docMap.get(line.document_id);
       if(!doc||!["ACCREC","ACCPAY"].includes(doc.document_type)||!inPeriod(doc)||isAdminFeeLine(line))return;
@@ -99,6 +100,10 @@ export default function XeroManagementReports({onSelectDeal}) {
       const category=categoryByCode[String(line.account_code||"")];
       if(doc.document_type==="ACCPAY"&&category==="Fixed"){
         fixedCostPool+=amount;
+        return;
+      }
+      if(doc.document_type==="ACCPAY"&&category==="Marketing"){
+        marketingCostPool+=amount;
         return;
       }
       if(!line.deal_id||!map.has(line.deal_id))return;
@@ -120,12 +125,12 @@ export default function XeroManagementReports({onSelectDeal}) {
     });
     const qualifyingDeals=[...map.values()].filter(deal=>deal.hasRevenueInPeriod);
     const fixedAllocation=qualifyingDeals.length?fixedCostPool/qualifyingDeals.length:0;
+    const marketingAllocation=qualifyingDeals.length?marketingCostPool/qualifyingDeals.length:0;
     return qualifyingDeals.map(deal=>{
-      const categoryCosts={...deal.categoryCosts,Fixed:fixedAllocation};
-      const billedCosts=deal.directCosts+fixedAllocation;
-      const profitBeforeFixed=deal.revenue-deal.directCosts;
+      const categoryCosts={...deal.categoryCosts,Fixed:fixedAllocation,Marketing:marketingAllocation};
+      const billedCosts=deal.directCosts+fixedAllocation+marketingAllocation;
       const profit=deal.revenue-billedCosts;
-      return {...deal,categoryCosts,fixedCostPool,fixedAllocation,billedCosts,profitBeforeFixed,profit,margin:deal.revenue?(profit/deal.revenue)*100:null};
+      return {...deal,categoryCosts,fixedCostPool,marketingCostPool,fixedAllocation,marketingAllocation,billedCosts,profit,margin:deal.revenue?(profit/deal.revenue)*100:null};
     }).sort((a,b)=>b.profit-a.profit);
   },[deals,lines,docMap,nominalRows,from,to]);
   const filteredDeals=dealRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
@@ -333,7 +338,7 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
                 {card("Profit",chosenDeal.profit)}
               </div>
-              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed are pooled, including unallocated Fixed lines, then divided equally across every deal with Revenue in the period. Profit before Fixed = Revenue less direct costs. Profit after Fixed = Profit before Fixed less the equal Fixed allocation. Admin fee lines and purchase orders are excluded.</p>
+              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines, then each pool is divided equally across every deal with Revenue in the period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
             </div>
           )}
         </>
