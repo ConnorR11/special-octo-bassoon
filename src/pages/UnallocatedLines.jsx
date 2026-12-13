@@ -173,10 +173,14 @@ export default function UnallocatedLines() {
     setSavingLine(lineId);
     setError("");
     try {
-      const { error: updateError } = await supabase.from("xero_document_lines")
-        .update({ deal_id: dealId || null }).eq("id", lineId);
+      const { data: updatedLine, error: updateError } = await supabase.from("xero_document_lines")
+        .update({ deal_id: dealId || null })
+        .eq("id", lineId)
+        .select("id,deal_id")
+        .maybeSingle();
       if (updateError) throw updateError;
-      setLines(current => current.map(line => line.id === lineId ? { ...line, deal_id: dealId || null } : line));
+      if (!updatedLine) throw new Error("Supabase did not update this line. This is usually caused by a row-level security policy or missing update permission.");
+      setLines(current => current.filter(line => line.id !== lineId));
     } catch (e) {
       setError(e?.message || "Unable to save line allocation.");
     } finally {
