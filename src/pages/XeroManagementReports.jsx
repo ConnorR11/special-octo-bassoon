@@ -175,6 +175,8 @@ export default function XeroManagementReports({onSelectDeal}) {
       if(!line.deal_id)return;
       const doc=docMap.get(line.document_id);
       if(!doc||doc.document_type!=="ACCREC")return;
+      const category=categoryByCode[String(line.account_code||"")];
+      if(category!=="Revenue")return;
       const current=totals.get(line.deal_id)||{value:0,documents:new Map()};
       current.value+=Number(line.line_amount||0);
       current.documents.set(doc.id,doc.document_number||doc.reference||doc.id);
@@ -189,7 +191,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       return {...deal,hasInvoice,invoiceValue,dealValue,variance,invoiceNumbers:hasInvoice?[...invoice.documents.values()].join(", "):""};
     }).filter(deal=>!deal.hasInvoice||Math.abs(deal.variance)>0.01)
       .sort((a,b)=>Number(!a.hasInvoice)-Number(!b.hasInvoice)||Math.abs(b.variance)-Math.abs(a.variance));
-  },[deals,lines,docMap]);
+  },[deals,lines,docMap,nominalRows]);
   const filteredInvoiceReconciliation=invoiceReconciliationRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product,d.invoiceNumbers].join(" ").toLowerCase().includes(search.toLowerCase()));
   const allocationMatches=allocationSearch.trim()?deals.filter(deal=>[deal.contract_number,deal.customer_name,deal.postcode].some(value=>String(value||"").toLowerCase().includes(allocationSearch.trim().toLowerCase()))).slice(0,20):[];
   const allocationDeal=deals.find(deal=>deal.id===allocationDealId);
@@ -367,7 +369,7 @@ export default function XeroManagementReports({onSelectDeal}) {
               deal.invoiceNumbers||"—"
             ])
           )}
-          <p className="xr-muted xr-note">Compares each deal's net_value with the total net value of its allocated, valid Xero sales invoice lines (ACCREC). All allocated sales invoice lines are included, including admin fees. Multiple invoices are added together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
+          <p className="xr-muted xr-note">Compares each deal's net_value with only its allocated ACCREC invoice lines categorised as Revenue. Admin Fees and all other categories are excluded. Multiple Revenue invoices and lines are added together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
         </div>
       </>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
