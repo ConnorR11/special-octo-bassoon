@@ -571,7 +571,7 @@ export default function XeroBills() {
             </tr>) : <tr><td colSpan="6" style={{padding:18,textAlign:"center",color:"#667085"}}>No product totals for this selection.</td></tr>}</tbody>
           </table>
         </div>
-      </div>
+      </div>}
       {activeTab === "products" ? null : activeTab === "deals" ? <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
