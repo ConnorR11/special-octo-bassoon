@@ -35,6 +35,7 @@ export default function XeroManagementReports({onSelectDeal}) {
 
   const [profitLossRows,setProfitLossRows]=useState([]);
   const [fullDataLoaded,setFullDataLoaded]=useState(false);
+  const [lastFullRefresh,setLastFullRefresh]=useState(-1);
 
   useEffect(()=>{let live=true; (async()=>{
     setLoading(true);setError("");
@@ -46,7 +47,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         const {data,error}=await supabase.from("xero_profit_loss_yearly").select("financial_year,section_key,category,amount,line_count").order("financial_year").order("section_key").order("category");
         if(error) throw error;
         if(live){setProfitLossRows(data||[]);}
-      } else if(!fullDataLoaded || refresh>0){
+      } else if(!fullDataLoaded || lastFullRefresh!==refresh){
         const allDocs=[]; const size=1000;
         for(let offset=0;;offset+=size){
           const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
@@ -58,7 +59,7 @@ export default function XeroManagementReports({onSelectDeal}) {
           if(error) throw error; allLines.push(...(data||[]));
         }
         const allDeals=[];for(let offset=0;;offset+=size){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date").order("sale_date",{ascending:false}).range(offset,offset+size-1);if(error)throw error;allDeals.push(...(data||[]));if(!data||data.length<size)break;}
-        if(live){setDocs(allDocs);setLines(allLines);setDeals(allDeals);setFullDataLoaded(true);}
+        if(live){setDocs(allDocs);setLines(allLines);setDeals(allDeals);setFullDataLoaded(true);setLastFullRefresh(refresh);}
       }
     }catch(e){if(live)setError(e?.message||"Unable to load Xero reporting data.");}
     finally{if(live)setLoading(false);}
