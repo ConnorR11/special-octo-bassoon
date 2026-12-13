@@ -572,7 +572,7 @@ export default function XeroBills() {
           </table>
         </div>
       </div>}
-      {activeTab === "products" ? null : activeTab === "deals" ? <div style={{overflowX:"auto",marginTop:20}}>
+      {activeTab === "deals" && <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
             {["Contract","Customer","PO count","Net value","PO cost","PO Cost %"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
@@ -609,7 +609,8 @@ export default function XeroBills() {
             </td></tr>}
           </React.Fragment>) : <tr><td colSpan="6" style={{padding:20,textAlign:"center",color:"#667085"}}>No deals have PO lines allocated yet.</td></tr>}</tbody>
         </table>
-      </div> : activeTab === "purchase_orders" && ["unlinked","mismatch","matched"].includes(activePoTab) ? <div style={{overflowX:"auto",marginTop:20}}>
+      </div>}
+      {activeTab === "purchase_orders" && ["unlinked","mismatch","matched"].includes(activePoTab) && <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
             {["PO number","Supplier","Reference","Order date","Delivery date","Status","Total","Deal allocation"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
