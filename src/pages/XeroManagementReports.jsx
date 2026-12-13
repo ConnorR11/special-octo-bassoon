@@ -106,8 +106,26 @@ export default function XeroManagementReports({onSelectDeal}) {
   const supplierRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const name=docMap.get(l.document_id)?.contact_name||"Unknown supplier";const r=m.get(name)||{name,spend:0,lines:0};r.spend+=Number(l.line_amount||0);r.lines++;m.set(name,r)});return [...m.values()].sort((a,b)=>b.spend-a.spend)},[periodLines,docMap]);
   const productRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const k=(l.item_code||l.description||"Unspecified").toLowerCase();const r=m.get(k)||{product:l.description||l.item_code||"Unspecified",supplier:docMap.get(l.document_id)?.contact_name||"Unknown",quantity:0,cost:0,count:0};r.quantity+=Number(l.quantity||0);r.cost+=Number(l.line_amount||0);r.count++;m.set(k,r)});return [...m.values()].sort((a,b)=>b.cost-a.cost)},[periodLines,docMap]);
   const departmentRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>["ACCREC","ACCPAY"].includes(docMap.get(l.document_id)?.document_type)).forEach(l=>{const category=Array.isArray(l.tracking_categories)?l.tracking_categories.map(x=>x.option||x.name||"").filter(Boolean).join(" / "):"Uncategorised";const k=category||"Uncategorised";const r=m.get(k)||{name:k,revenue:0,cost:0};if(docMap.get(l.document_id)?.document_type==="ACCREC")r.revenue+=Number(l.line_amount||0);else r.cost+=Number(l.line_amount||0);m.set(k,r)});return [...m.values()].map(r=>({...r,profit:r.revenue-r.cost})).sort((a,b)=>b.profit-a.profit)},[periodLines,docMap]);
+  const invoicesMissingRows=useMemo(()=>{
+    const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
+    const rows=deals.map(deal=>{
+      const attached=new Set();
+      lines.forEach(line=>{
+        if(line.deal_id!==deal.id)return;
+        const doc=docMap.get(line.document_id);
+        if(!doc||isAdminFeeLine(line))return;
+        const category=categoryByCode[String(line.account_code||"")];
+        if(doc.document_type==="ACCREC"&&category==="Revenue")attached.add("Revenue");
+        if(doc.document_type==="ACCPAY"&&jobCostCategories.includes(category))attached.add(category);
+      });
+      const missing=categories.filter(category=>!attached.has(category));
+      return {...deal,missing};
+    }).filter(deal=>deal.missing.length>0);
+    return rows.sort((a,b)=>a.missing.length-b.missing.length||String(a.contract_number||"").localeCompare(String(b.contract_number||"")));
+  },[deals,lines,docMap,nominalRows]);
+  const filteredMissingDeals=invoicesMissingRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
-  const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
+  const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
   const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
   const categories=["Revenue","Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const filteredNominalRows=nominalRows.filter(row=>(String(row.code)+" "+String(row.name)).toLowerCase().includes(nominalSearch.toLowerCase()));
@@ -168,6 +186,24 @@ export default function XeroManagementReports({onSelectDeal}) {
           )}
         </>
       )}
+      {section==="invoices-missing"&&<>
+        <div className="xr-search-row">
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" className="xr-search"/>
+          <span className="xr-muted">{filteredMissingDeals.length} deals missing at least one category invoice</span>
+        </div>
+        <div className="xr-panel xr-table-panel">
+          {table(
+            ["Job","Customer","Postcode","Missing invoice categories"],
+            filteredMissingDeals.map(deal=>[
+              <button className="xr-link-button" onClick={()=>onSelectDeal&&onSelectDeal(deal)}>{deal.contract_number||deal.customer_name||"Open job"}</button>,
+              deal.customer_name||"—",
+              deal.postcode||"—",
+              deal.missing.join(", ")
+            ])
+          )}
+          <p className="xr-muted xr-note">A category is treated as covered when an invoice or supplier bill line is allocated to the deal and its Xero nominal code is assigned to that category. Revenue requires a sales invoice line categorised as Revenue; the ten cost categories require supplier bill lines. Admin fee lines and purchase orders are excluded. This view includes all deals and is not restricted by the report date range.</p>
+        </div>
+      </>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
       {section==="departments"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Tracking category performance</h3>{table(["Tracking category","Revenue","Costs","Contribution"],departmentRows.map(r=>[r.name,money(r.revenue),money(r.cost),money(r.profit)]))}<p className="xr-muted xr-note">Department reporting uses Xero tracking categories on invoice and bill lines. Lines without tracking categories appear as Uncategorised.</p></div>}
       {section==="suppliers"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier spend</h3>{table(["Supplier","Bill lines","Spend ex VAT"],supplierRows.map(r=>[r.name,r.lines,money(r.spend)]))}</div>}
