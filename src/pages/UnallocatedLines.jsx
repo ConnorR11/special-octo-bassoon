@@ -7,11 +7,11 @@ const money = (value, currency) => new Intl.NumberFormat("en-GB", { style: "curr
 const excludedStatuses = ["DELETED", "VOIDED", "DRAFT"];
 
 export default function UnallocatedLines() {
-  const [documents, setDocuments] = useState([]);
   const [lines, setLines] = useState([]);
   const [deals, setDeals] = useState([]);
   const [nominalCodes, setNominalCodes] = useState({});
-  const [nominalCategories, setNominalCategories] = useState({});
+  const [categoryCodes, setCategoryCodes] = useState({});
+  const [categoryTabs, setCategoryTabs] = useState([]);
   const [activeCategory, setActiveCategory] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingLine, setSavingLine] = useState("");
@@ -21,93 +21,114 @@ export default function UnallocatedLines() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
+  const [totalRows, setTotalRows] = useState(0);
 
   useEffect(() => {
     let live = true;
-    async function load() {
+    async function loadSetup() {
       setLoading(true);
       setError("");
       try {
-        const pageSize = 1000;
-        const allDocs = [];
-        for (let offset = 0; ; offset += pageSize) {
-          const { data, error: queryError } = await supabase.from("xero_documents")
-            .select("id,document_type,document_number,reference,status,contact_name,document_date,currency_code")
-            .in("document_type", ["ACCREC", "ACCRECCREDIT", "ACCPAY"])
-            .order("document_date", { ascending: false })
-            .range(offset, offset + pageSize - 1);
-          if (queryError) throw queryError;
-          allDocs.push(...(data || []));
-          if (!data || data.length < pageSize) break;
-        }
-        const activeDocs = allDocs.filter(doc => !excludedStatuses.includes(String(doc.status || "").toUpperCase()));
-        const allLines = [];
-        const ids = activeDocs.map(doc => doc.id);
-        for (let i = 0; i < ids.length; i += 100) {
-          const { data, error: lineError } = await supabase.from("xero_document_lines")
-            .select("id,document_id,deal_id,allocation_type,advance_salesperson,advance_branch,description,item_code,quantity,unit_amount,line_amount,account_code")
-            .in("document_id", ids.slice(i, i + 100));
-          if (lineError) throw lineError;
-          allLines.push(...(data || []));
-        }
-        const allDeals = [];
-        for (let offset = 0; ; offset += pageSize) {
-          const { data, error: dealError } = await supabase.from("deals")
-            .select("id,contract_number,customer_name,postcode,salesperson,branch")
-            .order("sale_date", { ascending: false })
-            .range(offset, offset + pageSize - 1);
-          if (dealError) throw dealError;
-          allDeals.push(...(data || []));
-          if (!data || data.length < pageSize) break;
-        }
         const { data: nominalRows, error: nominalError } = await supabase.from("xero_nominal_codes").select("code,name,category");
         if (nominalError) throw nominalError;
+        const codes = {};
+        const names = {};
+        (nominalRows || []).forEach(row => {
+          const category = String(row.category || "").trim();
+          if (category && category !== "Uncategorised" && category !== "Fixed") {
+            (codes[category] ||= []).push(String(row.code));
+          }
+          names[String(row.code)] = row.name;
+        });
+        const tabs = [];
+        for (const [category, accountCodes] of Object.entries(codes).sort((a,b) => a[0].localeCompare(b[0]))) {
+          let count = 0;
+          for (let i=0;i<accountCodes.length;i+=100) {
+            const { count: part, error: countError } = await supabase.from("xero_document_lines")
+              .select("id", { count: "exact", head: true })
+              .in("account_code", accountCodes.slice(i,i+100))
+              .is("deal_id", null).is("allocation_type", null);
+            if (countError) throw countError;
+            count += part || 0;
+          }
+          tabs.push({ name: category, count, codes: accountCodes });
+        }
+        const { data: dealRows, error: dealError } = await supabase.from("deals")
+          .select("id,contract_number,customer_name,postcode,salesperson,branch")
+          .order("sale_date", { ascending: false }).range(0,999);
+        if (dealError) throw dealError;
         if (!live) return;
-        setDocuments(activeDocs);
-        setLines(allLines);
-        setDeals(allDeals);
-        setNominalCodes(Object.fromEntries((nominalRows || []).map(row => [String(row.code), row.name])));
-        setNominalCategories(Object.fromEntries((nominalRows || []).map(row => [String(row.code), String(row.category || "").trim()])));
-      } catch (e) {
-        if (live) setError(e?.message || "Unable to load unallocated lines.");
+        setNominalCodes(names);
+        setCategoryCodes(codes);
+        setCategoryTabs(tabs);
+        setDeals(dealRows || []);
+        setActiveCategory(current => current && tabs.some(t => t.name === current) ? current : (tabs[0]?.name || ""));
+      } catch(e) {
+        if(live) setError(e?.message || "Unable to load unallocated line categories.");
       } finally {
-        if (live) setLoading(false);
+        if(live) setLoading(false);
       }
     }
-    load();
-    return () => { live = false; };
+    loadSetup();
+    return () => { live=false; };
   }, [refresh]);
 
-  const docMap = useMemo(() => new Map(documents.map(doc => [doc.id, doc])), [documents]);
-  const unallocatedLines = useMemo(() => lines
-    .filter(line => !line.deal_id && !line.allocation_type && docMap.has(line.document_id))
-    .map(line => {
-      const doc = docMap.get(line.document_id);
-      const code = String(line.account_code || "");
-      const category = nominalCategories[code] || "Uncategorised";
-      return { ...line, doc, category, nominalName: nominalCodes[code] || (code ? code : "No nominal code") };
-    })
-    .sort((a, b) => String(b.doc.document_date || "").localeCompare(String(a.doc.document_date || ""))),
-  [lines, docMap, nominalCategories, nominalCodes]);
-
-  const categorisedLines = useMemo(() => unallocatedLines.filter(line => line.category !== "Uncategorised" && line.category !== "Fixed"), [unallocatedLines]);
-
-  const categoryTabs = useMemo(() => {
-    const counts = new Map();
-    categorisedLines.forEach(line => counts.set(line.category, (counts.get(line.category) || 0) + 1));
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([name, count]) => ({ name, count }));
-  }, [categorisedLines]);
-
   useEffect(() => {
-    if (!categoryTabs.length) { setActiveCategory(""); return; }
-    if (!categoryTabs.some(tab => tab.name === activeCategory)) setActiveCategory(categoryTabs[0].name);
-  }, [categoryTabs, activeCategory]);
+    let live = true;
+    async function loadPage() {
+      if (!activeCategory || !categoryCodes[activeCategory]) { setLines([]); setTotalRows(0); return; }
+      setLoading(true);
+      setError("");
+      try {
+        const codes = categoryCodes[activeCategory];
+        let count = 0;
+        for(let i=0;i<codes.length;i+=100) {
+          const {count: part,error: countError}=await supabase.from("xero_document_lines")
+            .select("id",{count:"exact",head:true}).in("account_code",codes.slice(i,i+100))
+            .is("deal_id",null).is("allocation_type",null);
+          if(countError) throw countError;
+          count += part || 0;
+        }
+        const {data: lineRows,error: lineError}=await supabase.from("xero_document_lines")
+          .select("id,document_id,deal_id,allocation_type,description,item_code,quantity,unit_amount,line_amount,account_code")
+          .in("account_code",codes).is("deal_id",null).is("allocation_type",null)
+          .order("line_amount",{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
+        if(lineError) throw lineError;
+        const docIds=[...new Set((lineRows||[]).map(line=>line.document_id))];
+        const docs=[];
+        for(let i=0;i<docIds.length;i+=100) {
+          const {data,error:docError}=await supabase.from("xero_documents")
+            .select("id,document_type,document_number,reference,status,contact_name,document_date,currency_code")
+            .in("id",docIds.slice(i,i+100));
+          if(docError) throw docError;
+          docs.push(...(data||[]));
+        }
+        const docMap=new Map(docs.filter(doc=>!["DELETED","VOIDED","DRAFT"].includes(String(doc.status||"").toUpperCase())).map(doc=>[doc.id,doc]));
+        const rows=(lineRows||[]).filter(line=>docMap.has(line.document_id)).map(line=>{
+          const doc=docMap.get(line.document_id), code=String(line.account_code||"");
+          return {...line,doc,category:activeCategory,nominalName:nominalCodes[code]||code||"No nominal code"};
+        });
+        if(!live) return;
+        setLines(rows);
+        setTotalRows(count);
+      } catch(e) {
+        if(live) setError(e?.message || "Unable to load this page of unallocated lines.");
+      } finally {
+        if(live) setLoading(false);
+      }
+    }
+    loadPage();
+    return ()=>{live=false;};
+  },[activeCategory,categoryCodes,nominalCodes,page,refresh]);
 
-  const visibleLines = categorisedLines.filter(line => line.category === activeCategory &&
-    [line.doc.document_number, line.doc.contact_name, line.description, line.item_code, line.account_code, line.nominalName]
-      .join(" ").toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => Number(b.line_amount || 0) - Number(a.line_amount || 0));
+  useEffect(() => { setPage(0); }, [activeCategory,search]);
+
+  const visibleLines = lines.filter(line =>
+    [line.doc.document_number,line.doc.contact_name,line.description,line.item_code,line.account_code,line.nominalName]
+      .join(" ").toLowerCase().includes(search.toLowerCase())
+  );
 
   async function importNext250() {
     const config = {
@@ -167,7 +188,7 @@ export default function UnallocatedLines() {
     <DigitalPageHeader title="Unallocated Lines" subtitle="All unallocated sales invoice, credit note and supplier bill lines, grouped by their nominal code category." />
     {error && <div style={{ margin: "12px 0", padding: 10, borderRadius: 7, background: "#fef3f2", color: "#b42318" }}>{error}</div>}
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "16px 0" }}>
-      <div style={{ color: "#667085", fontSize: 13 }}>{categorisedLines.length.toLocaleString("en-GB")} categorised unallocated lines</div>
+      <div style={{ color: "#667085", fontSize: 13 }}>{totalRows.toLocaleString("en-GB")} unallocated lines in this tab</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search document, supplier or description" style={{ minWidth: 270, padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7 }} />
         <select value={importType} onChange={e => setImportType(e.target.value)} disabled={importing || loading} style={{ padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", color: "#344054" }}>
@@ -193,7 +214,7 @@ export default function UnallocatedLines() {
           {["Type", "Document", "Customer / Supplier", "Date", "Description", "Nominal code", "Amount (ex VAT)", "Allocate to contract"].map(label => <th key={label} style={{ padding: "11px 10px", whiteSpace: "nowrap", borderBottom: "1px solid #e5e7eb" }}>{label}</th>)}
         </tr></thead>
         <tbody>
-          {loading ? <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>Loading unallocated lines…</td></tr>
+          {loading ? <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>Loading page…</td></tr>
             : visibleLines.length ? visibleLines.map(line => <tr key={line.id}>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{line.doc.document_type === "ACCREC" ? "Sales invoice" : line.doc.document_type === "ACCRECCREDIT" ? "Credit note" : "Supplier bill"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", fontWeight: 650, whiteSpace: "nowrap" }}>{line.doc.document_number || line.doc.reference || "—"}</td>
@@ -212,7 +233,13 @@ export default function UnallocatedLines() {
         </tbody>
       </table>
     </div>
-
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 12, flexWrap: "wrap", color: "#667085", fontSize: 13 }}>
+      <span>Showing {totalRows ? page*pageSize+1 : 0}–{Math.min((page+1)*pageSize,totalRows)} of {totalRows.toLocaleString("en-GB")}</span>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" disabled={page===0 || loading} onClick={()=>setPage(p=>Math.max(0,p-1))} style={{ padding:"8px 13px",border:"1px solid #d0d5dd",borderRadius:7,background:"#fff" }}>Previous</button>
+        <button type="button" disabled={(page+1)*pageSize>=totalRows || loading} onClick={()=>setPage(p=>p+1)} style={{ padding:"8px 13px",border:"1px solid #d0d5dd",borderRadius:7,background:"#fff" }}>Next</button>
+      </div>
+    </div>
   </section>;
 }
 
