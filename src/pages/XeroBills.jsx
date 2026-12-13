@@ -12,7 +12,11 @@ export default function XeroBills() {
   const [orders, setOrders] = useState([]);
   const [orderCount, setOrderCount] = useState(0);
   const [syncResult, setSyncResult] = useState(null);
-  const [activeTab, setActiveTab] = useState("unlinked");
+  const [activeTab, setActiveTab] = useState("purchase_orders");
+  const [salesInvoices, setSalesInvoices] = useState([]);
+  const [salesInvoiceLines, setSalesInvoiceLines] = useState([]);
+  const [invoiceSyncing, setInvoiceSyncing] = useState(false);
+  const [invoiceSyncResult, setInvoiceSyncResult] = useState(null);
   const [poLines, setPoLines] = useState([]);
   const [supplierBills, setSupplierBills] = useState([]);
   const [supplierBillLines, setSupplierBillLines] = useState([]);
@@ -101,6 +105,37 @@ export default function XeroBills() {
     }
     setSupplierBillLines(allBillLines);
 
+    const allInvoices = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data: invoices, error: invoicesError } = await supabase.from("xero_documents")
+        .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
+        .eq("document_type", "ACCREC")
+        .neq("status", "DELETED")
+        .order("document_date", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (invoicesError) throw invoicesError;
+      allInvoices.push(...(invoices || []));
+      if (!invoices || invoices.length < pageSize) break;
+    }
+    setSalesInvoices(allInvoices);
+
+    const allInvoiceLines = [];
+    const invoiceIds = allInvoices.map(row => row.id);
+    for (let i = 0; i < invoiceIds.length; i += 100) {
+      const idBatch = invoiceIds.slice(i, i + 100);
+      for (let from = 0; ; from += pageSize) {
+        const { data: lines, error: linesError } = await supabase
+          .from("xero_document_lines")
+          .select("id,document_id,description,item_code,quantity,unit_amount,line_amount,tax_amount")
+          .in("document_id", idBatch)
+          .range(from, from + pageSize - 1);
+        if (linesError) throw linesError;
+        allInvoiceLines.push(...(lines || []));
+        if (!lines || lines.length < pageSize) break;
+      }
+    }
+    setSalesInvoiceLines(allInvoiceLines);
+
     const allDeals = [];
     for (let from = 0; ; from += pageSize) {
       const { data: dealRows, error: dealsError } = await supabase.from("deals")
@@ -171,6 +206,25 @@ export default function XeroBills() {
       setError(e?.message || "Unable to import supplier bills.");
     } finally {
       setBillSyncing(false);
+    }
+  }
+
+  async function syncSalesInvoices() {
+    setInvoiceSyncing(true);
+    setError("");
+    setNotice("");
+    setInvoiceSyncResult(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("xero-sync-sales-invoices", { body: { action: "sync" } });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setInvoiceSyncResult(data);
+      setNotice(data.complete ? "Sales invoices have been imported successfully." : data.message || "Invoice batch imported. Click again for the next 100.");
+      await loadOrders();
+    } catch (e) {
+      setError(e?.message || "Unable to import sales invoices.");
+    } finally {
+      setInvoiceSyncing(false);
     }
   }
 
@@ -373,7 +427,7 @@ export default function XeroBills() {
   const poNetAmount = po => po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
 
   return <section style={{maxWidth:1400}}>
-    <DigitalPageHeader title="Xero Bills" subtitle="Connect Xero and review purchase orders, supplier bills and invoice documents." />
+    <DigitalPageHeader title="Xero Bills" subtitle="Manage money in, money out, purchase orders and supplier product costs from Xero." />
     {notice && <div style={{margin:"16px 0",padding:14,borderRadius:8,background:"#eaf7ef",color:"#17643a"}}>{notice}</div>}
     {error && <div role="alert" style={{margin:"16px 0",padding:14,borderRadius:8,background:"#fff0f0",color:"#a12626"}}>{error}</div>}
     <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
@@ -391,53 +445,78 @@ export default function XeroBills() {
     </div>
 
     {connection?.connected && <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
-      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}>
-        <div>
-          <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Purchase orders</div>
-          <div style={{fontSize:13,color:"#667085",marginTop:5}}>Import purchase orders in batches of 20, including every line item. Each click imports the next batch until all pages have been processed.</div>
-        </div>
-        <button type="button" onClick={syncPurchaseOrders} disabled={syncing||loading} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:syncing?0.65:1}}>{syncing?"Importing 100 purchase orders…":"Import next 100 POs"}</button>
-      </div>
-      <div style={{display:"flex",gap:24,flexWrap:"wrap",marginTop:20}}>
-        <div><div style={{fontSize:12,color:"#667085"}}>Purchase orders in CRM</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{orderCount.toLocaleString("en-GB")}</div></div>
-        {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>Imported this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.imported}</div></div>}
-        {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
-      </div>
-      {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
-      <div style={{marginTop:22,marginBottom:18}}>
-        <div style={{fontSize:16,fontWeight:700,color:"#172b3a",marginBottom:10}}>Supplier PO summary <span style={{fontSize:12,fontWeight:500,color:"#667085"}}>(excluding VAT · all statuses except deleted)</span></div>
-        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
-          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
-            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
-              {["Supplier",...supplierStatuses.map(status=>status+" POs"),"PO value (ex VAT)","Jobs","Value per matched job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
-            </tr></thead>
-            <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
-              {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{(row.statusCounts[status] || 0).toLocaleString("en-GB")}</td>)}
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.valuePerMatchedJob == null ? "—" : money(row.valuePerMatchedJob,"GBP")}</td>
-            </tr>) : <tr><td colSpan={supplierStatuses.length+4} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
-            {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
-              <td style={{padding:"10px 12px"}}>Total</td>
-              {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
-              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
-              <td style={{padding:"10px 12px"}}>{supplierSummary.reduce((sum,row)=>sum+row.jobs,0).toLocaleString("en-GB")}</td>
-              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const supplierJobCount = supplierSummary.reduce((sum,row)=>sum+row.jobs,0); const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return supplierJobCount > 0 ? money(matchedValue / supplierJobCount,"GBP") : "—"; })()}</td>
-            </tr></tfoot>}
-          </table>
-        </div>
-      </div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
+    {connection?.connected && <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",borderBottom:"1px solid #e5e7eb"}}>
         {[
-          ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
-          ["mismatch","POs with Invoices That Don't Match",mismatchedOrders.length],
-          ["matched","POs That Match",matchedOrders.length],
-          ["deals","Deals with POs Attached",dealCostRows.length],
+          ["purchase_orders","Purchase Orders",orders.length],
+          ["invoices","Invoices (Money In)",salesInvoices.length],
+          ["bills","Bills (Money Out)",supplierBills.length],
+          ["deals","Deals with POs",dealCostRows.length],
           ["products","Product Ordering",productRows.length],
         ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
       </div>
-      {activeTab === "products" && <div style={{marginTop:20}}>
+      {activeTab === "invoices" && <div style={{marginTop:18}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:14}}>
+          <div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Sales invoices · Money in</div><div style={{fontSize:13,color:"#667085",marginTop:4}}>Invoices issued to customers and money owed to Homeshield.</div></div>
+          <button type="button" onClick={syncSalesInvoices} disabled={invoiceSyncing||loading} style={{border:0,borderRadius:8,padding:"10px 14px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:invoiceSyncing?0.65:1}}>{invoiceSyncing?"Importing 100 invoices…":"Import next 100 invoices"}</button>
+        </div>
+        {invoiceSyncResult && <div style={{fontSize:12,color:"#667085",marginBottom:10}}>{invoiceSyncResult.complete?"Invoice import complete":"Batch imported"} · {invoiceSyncResult.imported||0} invoices · {invoiceSyncResult.lineCount||0} lines</div>}
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>{["Invoice number","Customer","Reference","Date","Due date","Status","Amount (ex VAT)","Total"].map(h=><th key={h} style={{padding:"10px 12px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
+            <tbody>{salesInvoices.length?salesInvoices.map(inv=><tr key={inv.id}><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{inv.document_number||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{inv.contact_name||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{inv.reference||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{inv.document_date||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{inv.due_date||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{inv.status||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(inv.sub_total,inv.currency_code)}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(inv.total,inv.currency_code)}</td></tr>):<tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>No sales invoices imported yet. Use Import next 100 invoices to start.</td></tr>}</tbody>
+          </table>
+        </div>
+      </div>}
+      {activeTab === "bills" && <div style={{marginTop:18}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:14}}>
+          <div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Supplier bills · Money out</div><div style={{fontSize:13,color:"#667085",marginTop:4}}>Bills received from suppliers and money Homeshield owes.</div></div>
+          <button type="button" onClick={syncSupplierBills} disabled={billSyncing||loading} style={{border:0,borderRadius:8,padding:"10px 14px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:billSyncing?0.65:1}}>{billSyncing?"Importing 100 bills…":"Import next 100 bills"}</button>
+        </div>
+        {billSyncResult && <div style={{fontSize:12,color:"#667085",marginBottom:10}}>{billSyncResult.complete?"Bill import complete":"Batch imported"} · {billSyncResult.imported||0} bills · {billSyncResult.lineCount||0} lines</div>}
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>{["Bill number","Supplier","Reference","Date","Due date","Status","Amount (ex VAT)","Total"].map(h=><th key={h} style={{padding:"10px 12px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
+            <tbody>{supplierBills.length?supplierBills.map(bill=><tr key={bill.id}><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{bill.document_number||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{bill.contact_name||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{bill.reference||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{bill.document_date||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{bill.due_date||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{bill.status||"—"}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(bill.sub_total,bill.currency_code)}</td><td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(bill.total,bill.currency_code)}</td></tr>):<tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>No supplier bills imported yet. Use Import next 100 bills to start.</td></tr>}</tbody>
+          </table>
+        </div>
+      </div>}
+      {activeTab === "purchase_orders" && <>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",marginTop:18}}>
+          <div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Purchase orders</div><div style={{fontSize:13,color:"#667085",marginTop:5}}>All purchase orders except deleted, including Draft, Authorised and Billed.</div></div>
+          <button type="button" onClick={syncPurchaseOrders} disabled={syncing||loading} style={{border:0,borderRadius:8,padding:"11px 16px",background:"#13a06f",color:"#fff",fontWeight:700,cursor:"pointer",opacity:syncing?0.65:1}}>{syncing?"Importing 100 purchase orders…":"Import next 100 POs"}</button>
+        </div>
+        <div style={{display:"flex",gap:24,flexWrap:"wrap",marginTop:20}}>
+          <div><div style={{fontSize:12,color:"#667085"}}>Purchase orders in CRM</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{orderCount.toLocaleString("en-GB")}</div></div>
+          {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>Imported this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.imported}</div></div>}
+          {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
+        </div>
+        {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
+        <div style={{marginTop:22,marginBottom:18}}>
+          <div style={{fontSize:16,fontWeight:700,color:"#172b3a",marginBottom:10}}>Supplier PO summary <span style={{fontSize:12,fontWeight:500,color:"#667085"}}>(excluding VAT · all statuses except deleted)</span></div>
+          <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+            <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+              <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
+                {["Supplier",...supplierStatuses.map(status=>status+" POs"),"PO value (ex VAT)","Jobs","Value per matched job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
+              </tr></thead>
+              <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
+                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
+                {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{(row.statusCounts[status] || 0).toLocaleString("en-GB")}</td>)}
+                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
+                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
+                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.valuePerMatchedJob == null ? "—" : money(row.valuePerMatchedJob,"GBP")}</td>
+              </tr>) : <tr><td colSpan={supplierStatuses.length+4} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
+              {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
+                <td style={{padding:"10px 12px"}}>Total</td>
+                {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
+                <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
+                <td style={{padding:"10px 12px"}}>{supplierSummary.reduce((sum,row)=>sum+row.jobs,0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const supplierJobCount = supplierSummary.reduce((sum,row)=>sum+row.jobs,0); const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return supplierJobCount > 0 ? money(matchedValue / supplierJobCount,"GBP") : "—"; })()}</td>
+              </tr></tfoot>}
+            </table>
+          </div>
+        </div>
+        {activeTab === "products" && <div style={{marginTop:20}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
           <div>
             <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Product ordering summary</div>
@@ -522,7 +601,7 @@ export default function XeroBills() {
             </td></tr>}
           </React.Fragment>) : <tr><td colSpan="6" style={{padding:20,textAlign:"center",color:"#667085"}}>No deals have PO lines allocated yet.</td></tr>}</tbody>
         </table>
-      </div> : <div style={{overflowX:"auto",marginTop:20}}>
+      </div> : activeTab === "purchase_orders" && ["unlinked","mismatch","matched"].includes(activeTab) ? <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
             {["PO number","Supplier","Reference","Order date","Delivery date","Status","Total","Deal allocation"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
@@ -577,7 +656,7 @@ export default function XeroBills() {
           </tbody>
         </table>
       </div>}
-      {orderCount>orders.length && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>Showing the latest {orders.length} of {orderCount} purchase orders.</div>}
+      {activeTab === "purchase_orders" && orderCount>orders.length && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>Showing the latest {orders.length} of {orderCount} purchase orders.</div>}
     </div>}
   </section>;
 }
