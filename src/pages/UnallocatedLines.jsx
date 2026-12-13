@@ -92,9 +92,11 @@ export default function UnallocatedLines() {
           count += part || 0;
         }
         const {data: lineRows,error: lineError}=await supabase.from("xero_document_lines")
-          .select("id,document_id,deal_id,allocation_type,description,item_code,quantity,unit_amount,line_amount,account_code")
+          .select("id,document_id,deal_id,allocation_type,description,item_code,quantity,unit_amount,line_amount,account_code,xero_documents!inner(document_date)")
           .in("account_code",codes).is("deal_id",null).is("allocation_type",null)
-          .order("line_amount",{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
+          .order("document_date",{ascending:false,referencedTable:"xero_documents"})
+          .order("id",{ascending:false})
+          .range(page*pageSize,(page+1)*pageSize-1);
         if(lineError) throw lineError;
         const docIds=[...new Set((lineRows||[]).map(line=>line.document_id))];
         const docs=[];
