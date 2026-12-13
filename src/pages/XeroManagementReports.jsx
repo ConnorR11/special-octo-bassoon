@@ -62,14 +62,16 @@ export default function XeroManagementReports({onSelectDeal}) {
   const cashCollected=salesDocs.reduce((s,d)=>s+Math.max(0,Number(d.amount_paid||0)),0);
   const cashPaid=billDocs.reduce((s,d)=>s+Math.max(0,Number(d.amount_paid||0)),0);
   const profitRows=useMemo(()=>{
+    const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"Uncategorised")]));
     const groups=new Map();
     periodLines.filter(l=>["ACCREC","ACCPAY"].includes(docMap.get(l.document_id)?.document_type)).forEach(l=>{
-      const d=docMap.get(l.document_id), type=d.document_type, code=l.account_code||"No nominal code";
-      const key=type+"|"+code;const r=groups.get(key)||{type,code,amount:0,lines:0};
+      const d=docMap.get(l.document_id), type=d.document_type;
+      const category=isAdminFeeLine(l)?"Admin Fees":(categoryByCode[String(l.account_code||"")]||"Uncategorised");
+      const key=type+"|"+category;const r=groups.get(key)||{type,category,amount:0,lines:0};
       r.amount+=Number(l.line_amount||0);r.lines++;groups.set(key,r);
     });
-    return [...groups.values()].sort((a,b)=>a.type.localeCompare(b.type)||b.amount-a.amount);
-  },[periodLines,docMap,nominalCodes]);
+    return [...groups.values()].sort((a,b)=>a.type.localeCompare(b.type)||a.category.localeCompare(b.category));
+  },[periodLines,docMap,nominalRows]);
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const categories=["Revenue",...jobCostCategories];
   const dealRows=useMemo(()=>{
@@ -185,7 +187,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         <div className="xr-panel"><h3 className="font-semibold mb-2">Profit & loss summary</h3>{table(["Measure","Amount"],[["Revenue",money(revenue)],["Cost of sales / supplier bills",money(costs)],["Gross profit",money(gross)],["Gross margin",fmtPct(revenue?gross/revenue*100:NaN)]])}</div>
         <p className="xr-muted">This first version calculates revenue and supplier costs from imported invoice and bill lines. Overheads and operating profit require the complete Xero nominal ledger / trial balance import.</p>
       </>}
-      {section==="profit-loss"&&<><div className="xr-kpis xr-kpis-three">{card("Revenue",revenue)}{card("Supplier costs",costs)}{card("Gross profit",gross)}</div><div className="xr-panel"><h3 className="font-semibold mb-2">Nominal code breakdown</h3>{table(["Document type","Nominal code","Lines","Net amount"],profitRows.map(r=>[r.type==="ACCREC"?"Sales invoices":"Supplier bills",(nominalCodes[String(r.code)] ? `${nominalCodes[String(r.code)]} (${r.code})` : r.code),r.lines,money(r.amount)]))}</div><p className="xr-muted">Operating profit and net profit will be added once the Xero chart of accounts and full nominal ledger balances are imported. This is not yet a complete statutory Profit & Loss.</p></>}
+      {section==="profit-loss"&&<><div className="xr-kpis xr-kpis-three">{card("Revenue",revenue)}{card("Supplier costs",costs)}{card("Gross profit",gross)}</div><div className="xr-panel"><h3 className="font-semibold mb-2">Category breakdown</h3>{table(["Document type","Category","Lines","Net amount"],profitRows.map(r=>[r.type==="ACCREC"?"Sales invoices":"Supplier bills",r.category,r.lines,money(r.amount)]))}</div><p className="xr-muted">Values are grouped by the management categories assigned in Chart of Accounts, rather than individual nominal codes. Lines without an assigned category are grouped under Uncategorised. Operating profit and net profit are not yet complete because this report currently uses imported invoice and supplier bill lines only.</p></>}
       {section==="cashflow"&&<><div className="xr-kpis xr-kpis-three">{card("Cash received (recorded paid)",cashCollected)}{card("Cash paid (recorded paid)",cashPaid)}{card("Net cash movement",cashCollected-cashPaid)}</div><div className="xr-panel"><h3 className="font-semibold">Cashflow data coverage</h3><p className="xr-muted xr-note">Based on the amount_paid field on imported Xero invoices and bills. The current import does not contain individual payment transactions or payment dates for partial payments, so this is a recorded-paid summary, not a fully date-accurate cashflow statement. We should import Xero Payments and Bank Transactions to complete this view.</p></div>{table(["Type","Documents","Amount recorded paid"],[["Customer invoices",salesDocs.length,money(cashCollected)],["Supplier bills",billDocs.length,money(cashPaid)]])}</>}
       {section==="jobs"&&(
         <>
