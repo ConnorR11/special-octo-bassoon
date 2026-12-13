@@ -27,6 +27,7 @@ export default function XeroBills() {
   const [productSearch, setProductSearch] = useState("");
   const [supplierFilter, setSupplierFilter] = useState("all");
   const [deals, setDeals] = useState([]);
+  const [nominalCodes, setNominalCodes] = useState({});
   const [expandedPo, setExpandedPo] = useState({});
   const [expandedFinancialDoc, setExpandedFinancialDoc] = useState({});
   const [savingLine, setSavingLine] = useState(null);
@@ -97,7 +98,7 @@ export default function XeroBills() {
       for (let from = 0; ; from += pageSize) {
         const { data: lines, error: linesError } = await supabase
           .from("xero_document_lines")
-          .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,tax_amount")
+          .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,tax_amount,account_code")
           .in("document_id", idBatch)
           .range(from, from + pageSize - 1);
         if (linesError) throw linesError;
@@ -149,6 +150,9 @@ export default function XeroBills() {
       if (!dealRows || dealRows.length < pageSize) break;
     }
     setDeals(allDeals);
+    const { data: nominalRows, error: nominalError } = await supabase.from("xero_nominal_codes").select("code,name");
+    if (nominalError) throw nominalError;
+    setNominalCodes(Object.fromEntries((nominalRows || []).map(row => [String(row.code), row.name])));
   }
 
   async function loadStatus() {
@@ -325,6 +329,11 @@ export default function XeroBills() {
     supplier, jobs: row.jobs.size, statusCounts: row.statusCounts, poValue: row.poValue, matchedPoValue: row.matchedPoValue,
     valuePerMatchedJob: row.jobs.size > 0 ? row.matchedPoValue / row.jobs.size : null
   })).sort((a,b) => b.poValue - a.poValue);
+  const unallocatedFinancialLines = [
+    ...salesInvoiceLines.map(line => ({...line, sourceType:"Sales invoice", doc:salesInvoices.find(doc=>doc.id===line.document_id)})),
+    ...supplierBillLines.map(line => ({...line, sourceType:"Supplier bill", doc:supplierBills.find(doc=>doc.id===line.document_id)}))
+  ].filter(line => line.doc && !line.deal_id)
+    .sort((a,b)=>String(b.doc.document_date||"").localeCompare(String(a.doc.document_date||"")));
   const productSourceLines = productView === "purchase_orders" ? poLines : supplierBillLines;
   const productSourceDocs = productView === "purchase_orders" ? orders : supplierBills;
   const productDocMap = new Map(productSourceDocs.map(doc => [doc.id, doc]));
@@ -454,6 +463,7 @@ export default function XeroBills() {
           ["bills","Bills (Money Out)",supplierBills.length],
           ["deals","Deals with POs",dealCostRows.length],
           ["products","Product Ordering",productRows.length],
+          ["unallocated","Unallocated Lines",unallocatedFinancialLines.length],
         ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
       </div>
       {activeTab === "invoices" && <div style={{marginTop:18}}>
@@ -570,6 +580,29 @@ export default function XeroBills() {
               <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2"}}>{row.suppliers.size}</td><td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.timesOrdered.toLocaleString("en-GB")}</td>
               <td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right"}}>{row.quantity.toLocaleString("en-GB",{maximumFractionDigits:2})}</td><td style={{padding:"9px 12px",borderBottom:"1px solid #eef0f2",textAlign:"right",whiteSpace:"nowrap"}}>{money(row.totalCost,"GBP")}</td>
             </tr>) : <tr><td colSpan="6" style={{padding:18,textAlign:"center",color:"#667085"}}>No product totals for this selection.</td></tr>}</tbody>
+          </table>
+        </div>
+      </div>}
+      {activeTab === "unallocated" && <div style={{marginTop:18}}>
+        <div style={{marginBottom:14}}>
+          <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Unallocated invoice and bill lines</div>
+          <div style={{fontSize:13,color:"#667085",marginTop:4}}>Sales invoice and supplier bill lines that have not been assigned to a CRM contract. Purchase order lines are excluded.</div>
+        </div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
+              {["Type","Document","Customer / Supplier","Date","Description","Nominal code","Amount (ex VAT)","Allocate to contract"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
+            </tr></thead>
+            <tbody>{unallocatedFinancialLines.length ? unallocatedFinancialLines.map(line=><tr key={line.id}>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{line.sourceType}</td>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",fontWeight:650,whiteSpace:"nowrap"}}>{line.doc.document_number||"—"}</td>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2"}}>{line.doc.contact_name||"—"}</td>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{line.doc.document_date||"—"}</td>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",minWidth:180}}>{line.description||line.item_code||"—"}</td>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",minWidth:180}}>{line.account_code ? (nominalCodes[String(line.account_code)] ? nominalCodes[String(line.account_code)]+" ("+line.account_code+")" : String(line.account_code)) : "—"}</td>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(line.line_amount,line.doc.currency_code)}</td>
+              <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",minWidth:280}}><ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine===line.id} onSelect={dealId=>allocateLine(line.id,dealId)} /></td>
+            </tr>) : <tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>All sales invoice and supplier bill lines are allocated.</td></tr>}</tbody>
           </table>
         </div>
       </div>}
