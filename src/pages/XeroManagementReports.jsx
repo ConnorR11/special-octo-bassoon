@@ -127,6 +127,7 @@ export default function XeroManagementReports({onSelectDeal}) {
   const missingRows=useMemo(()=>{
     const rows=deals.map(deal=>{
       const attachedInvoices=new Set();
+      const unpaidInvoices=new Set();
       const attachedBills=new Set();
       lines.forEach(line=>{
         if(line.deal_id!==deal.id)return;
@@ -134,21 +135,32 @@ export default function XeroManagementReports({onSelectDeal}) {
         if(!doc)return;
         const category=categoryByCode[String(line.account_code||"")];
         if(doc.document_type==="ACCREC"){
-          if(isAdminFeeLine(line))attachedInvoices.add("Admin Fees");
-          else if(category==="Revenue")attachedInvoices.add("Revenue");
+          const invoiceCategory=(isAdminFeeLine(line)||category==="Admin Fees")?"Admin Fees":category==="Revenue"?"Revenue":null;
+          if(invoiceCategory){
+            attachedInvoices.add(invoiceCategory);
+            const unpaid=String(doc.status||"").toUpperCase()!=="PAID"&&Number(doc.amount_due||0)>0.01;
+            if(unpaid)unpaidInvoices.add(invoiceCategory);
+          }
         }
         if(doc.document_type==="ACCPAY"&&!isAdminFeeLine(line)&&jobCostCategories.includes(category)){
           attachedBills.add(category);
         }
       });
+      const missingInvoices=invoiceMissingCategories.filter(category=>!attachedInvoices.has(category));
+      const invoiceIssues=[
+        ...missingInvoices.map(category=>({category,status:"Missing"})),
+        ...[...unpaidInvoices].filter(category=>!missingInvoices.includes(category)).map(category=>({category,status:"Unpaid"}))
+      ];
       return {
         ...deal,
-        missingInvoices:invoiceMissingCategories.filter(category=>!attachedInvoices.has(category)),
+        missingInvoices,
+        unpaidInvoices:[...unpaidInvoices],
+        invoiceIssues,
         missingBills:billMissingCategories.filter(category=>!attachedBills.has(category))
       };
     });
     return {
-      invoices:rows.filter(deal=>deal.missingInvoices.length>0).sort((a,b)=>a.missingInvoices.length-b.missingInvoices.length||String(a.contract_number||"").localeCompare(String(b.contract_number||""))),
+      invoices:rows.filter(deal=>deal.invoiceIssues.length>0).sort((a,b)=>b.invoiceIssues.length-a.invoiceIssues.length||String(a.contract_number||"").localeCompare(String(b.contract_number||""))),
       bills:rows.filter(deal=>deal.missingBills.length>0).sort((a,b)=>a.missingBills.length-b.missingBills.length||String(a.contract_number||"").localeCompare(String(b.contract_number||"")))
     };
   },[deals,lines,docMap,nominalRows]);
@@ -273,7 +285,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         </div>
         <div className="xr-search-row">
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" className="xr-search"/>
-          <span className="xr-muted">{filteredMissingDeals.length} deals missing {missingType==="invoices"?"an invoice":"a supplier bill"} category</span>
+          <span className="xr-muted">{filteredMissingDeals.length} deals with {missingType==="invoices"?"missing or unpaid invoices":"missing supplier bill categories"}</span>
         </div>
         <div className="xr-panel xr-table-panel">
           {table(
@@ -282,10 +294,10 @@ export default function XeroManagementReports({onSelectDeal}) {
               <button className="xr-link-button" onClick={()=>onSelectDeal&&onSelectDeal(deal)}>{deal.contract_number||deal.customer_name||"Open job"}</button>,
               deal.customer_name||"—",
               deal.postcode||"—",
-              (missingType==="invoices"?deal.missingInvoices:deal.missingBills).join(", ")
+              missingType==="invoices"?deal.invoiceIssues.map(issue=>issue.status==="Unpaid"?`${issue.category} (Unpaid)`:issue.category).join(", "):deal.missingBills.join(", ")
             ])
           )}
-          <p className="xr-muted xr-note">Invoices checks Revenue and Admin Fees against allocated sales invoice lines. Admin fees are identified by nominal code 4100 or an Admin Fee line description. Bills checks the ten Job Profitability cost categories against allocated supplier bill lines. This includes all deals regardless of the report date range; purchase orders do not count as bills.</p>
+          <p className="xr-muted xr-note">Invoices shows categories with no allocated sales invoice as Missing, and categories with an outstanding balance on an allocated sales invoice as Unpaid. An invoice is treated as unpaid when its Xero status is not PAID and amount due is greater than 1p. Revenue and Admin Fees are checked separately. Bills checks the ten Job Profitability cost categories against allocated supplier bill lines. This includes all deals regardless of the report date range; purchase orders do not count as bills.</p>
         </div>
       </>}
       {section==="invoice-check"&&<>
