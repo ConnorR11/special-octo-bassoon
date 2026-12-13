@@ -91,22 +91,21 @@ export default function UnallocatedLines() {
     .sort((a, b) => String(b.doc.document_date || "").localeCompare(String(a.doc.document_date || ""))),
   [lines, docMap, nominalCategories, nominalCodes]);
 
+  const categorisedLines = useMemo(() => unallocatedLines.filter(line => line.category !== "Uncategorised"), [unallocatedLines]);
+
   const categoryTabs = useMemo(() => {
     const counts = new Map();
-    unallocatedLines.forEach(line => counts.set(line.category, (counts.get(line.category) || 0) + 1));
-    return [...counts.entries()].sort((a, b) => {
-      if (a[0] === "Uncategorised") return 1;
-      if (b[0] === "Uncategorised") return -1;
-      return a[0].localeCompare(b[0]);
-    }).map(([name, count]) => ({ name, count }));
-  }, [unallocatedLines]);
+    categorisedLines.forEach(line => counts.set(line.category, (counts.get(line.category) || 0) + 1));
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [categorisedLines]);
 
   useEffect(() => {
     if (!categoryTabs.length) { setActiveCategory(""); return; }
     if (!categoryTabs.some(tab => tab.name === activeCategory)) setActiveCategory(categoryTabs[0].name);
   }, [categoryTabs, activeCategory]);
 
-  const visibleLines = unallocatedLines.filter(line => line.category === activeCategory &&
+  const visibleLines = categorisedLines.filter(line => line.category === activeCategory &&
     [line.doc.document_number, line.doc.contact_name, line.description, line.item_code, line.account_code, line.nominalName]
       .join(" ").toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => Number(b.line_amount || 0) - Number(a.line_amount || 0));
@@ -162,7 +161,7 @@ export default function UnallocatedLines() {
     <DigitalPageHeader title="Unallocated Lines" subtitle="All unallocated sales invoice and supplier bill lines, grouped by their nominal code category." />
     {error && <div style={{ margin: "12px 0", padding: 10, borderRadius: 7, background: "#fef3f2", color: "#b42318" }}>{error}</div>}
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "16px 0" }}>
-      <div style={{ color: "#667085", fontSize: 13 }}>{unallocatedLines.length.toLocaleString("en-GB")} unallocated lines across all categories</div>
+      <div style={{ color: "#667085", fontSize: 13 }}>{categorisedLines.length.toLocaleString("en-GB")} categorised unallocated lines</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search document, supplier or description" style={{ minWidth: 270, padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7 }} />
         <button type="button" onClick={importNext100Invoices} disabled={importingInvoices || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importingInvoices || loading ? "not-allowed" : "pointer", opacity: importingInvoices || loading ? 0.65 : 1 }}>{importingInvoices ? "Importing 100 invoices…" : "Import next 100 invoices"}</button>
