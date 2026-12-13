@@ -202,10 +202,10 @@ export default function UnallocatedLines() {
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 180 }}>{line.description || line.item_code || "—"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 180 }}>{line.nominalName}{line.account_code ? ` (${line.account_code})` : ""}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{money(line.doc.document_type === "ACCRECCREDIT" ? -Math.abs(Number(line.line_amount || 0)) : line.line_amount, line.doc.currency_code)}</td>
-              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 280 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 220 }}>
+                <div style={{ display: "grid", gap: 7 }}>
+                  {line.doc.document_type === "ACCPAY" && <button type="button" disabled={savingLine === line.id} onClick={() => allocateAdvance(line)} style={{ width: "100%", padding: "9px 10px", border: "1px solid #93c5fd", borderRadius: 6, background: "#eff6ff", color: "#1d4ed8", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{savingLine === line.id ? "Saving…" : "Allocate to advance"}</button>}
                   <ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} />
-                  {activeCategory.toLowerCase() === "sales" && line.doc.document_type === "ACCPAY" && <button type="button" disabled={savingLine === line.id} onClick={() => allocateAdvance(line)} style={{ flexShrink: 0, padding: "8px 10px", border: "1px solid #bfdbfe", borderRadius: 6, background: "#eff6ff", color: "#1d4ed8", fontWeight: 650, cursor: "pointer", whiteSpace: "nowrap" }}>Allocate to advance</button>}
                 </div>
               </td>
             </tr>) : <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>{loading ? "Loading…" : "No unallocated lines in this category."}</td></tr>}
