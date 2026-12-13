@@ -91,25 +91,24 @@ export default function UnallocatedLines() {
           if(countError) throw countError;
           count += part || 0;
         }
-        const {data: lineRows,error: lineError}=await supabase.from("xero_document_lines")
-          .select("id,document_id,deal_id,allocation_type,description,item_code,quantity,unit_amount,line_amount,account_code,xero_documents!inner(document_date)")
-          .in("account_code",codes).is("deal_id",null).is("allocation_type",null)
-          .order("document_date",{ascending:false,referencedTable:"xero_documents"})
-          .order("id",{ascending:false})
-          .range(page*pageSize,(page+1)*pageSize-1);
+        const {data: lineRows,error: lineError}=await supabase.rpc("get_unallocated_xero_lines_page",{
+          p_account_codes: codes,
+          p_offset: page*pageSize,
+          p_limit: pageSize
+        });
         if(lineError) throw lineError;
-        const docIds=[...new Set((lineRows||[]).map(line=>line.document_id))];
-        const docs=[];
-        for(let i=0;i<docIds.length;i+=100) {
-          const {data,error:docError}=await supabase.from("xero_documents")
-            .select("id,document_type,document_number,reference,status,contact_name,document_date,currency_code")
-            .in("id",docIds.slice(i,i+100));
-          if(docError) throw docError;
-          docs.push(...(data||[]));
-        }
-        const docMap=new Map(docs.filter(doc=>!["DELETED","VOIDED","DRAFT"].includes(String(doc.status||"").toUpperCase())).map(doc=>[doc.id,doc]));
-        const rows=(lineRows||[]).filter(line=>docMap.has(line.document_id)).map(line=>{
-          const doc=docMap.get(line.document_id), code=String(line.account_code||"");
+        const rows=(lineRows||[]).map(line=>{
+          const doc={
+            id:line.document_id,
+            document_type:line.document_type,
+            document_number:line.document_number,
+            reference:line.reference,
+            status:line.status,
+            contact_name:line.contact_name,
+            document_date:line.document_date,
+            currency_code:line.currency_code
+          };
+          const code=String(line.account_code||"");
           return {...line,doc,category:activeCategory,nominalName:nominalCodes[code]||code||"No nominal code"};
         });
         if(!live) return;
