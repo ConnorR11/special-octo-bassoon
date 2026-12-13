@@ -27,7 +27,7 @@ export default function XeroBalances({ onSelectDeal }) {
         const allDocs = [];
         for (let offset = 0; ; offset += PAGE_SIZE) {
           const { data, error: queryError } = await supabase.from("xero_documents")
-            .select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,total,amount_paid,amount_due,currency_code")
+            .select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,total,amount_paid,amount_due,currency_code,raw_data")
             .eq("document_type", "ACCREC")
             .order("due_date", { ascending: true, nullsFirst: false })
             .range(offset, offset + PAGE_SIZE - 1);
@@ -35,7 +35,21 @@ export default function XeroBalances({ onSelectDeal }) {
           allDocs.push(...(data || []));
           if (!data || data.length < PAGE_SIZE) break;
         }
-        const activeDocs = allDocs.filter(doc => !excluded.includes(String(doc.status || "").toUpperCase()) && Number(doc.amount_due || 0) > 0.01);
+        const normalizedDocs = allDocs.map(doc => {
+          const raw = doc.raw_data || {};
+          return {
+            ...doc,
+            total: doc.total ?? raw.Total ?? 0,
+            amount_paid: doc.amount_paid ?? raw.AmountPaid ?? 0,
+            amount_due: doc.amount_due ?? raw.AmountDue ?? 0,
+            document_date: doc.document_date || raw.DateString || "",
+            due_date: doc.due_date || raw.DueDateString || "",
+            document_number: doc.document_number || raw.InvoiceNumber || "",
+            reference: doc.reference || raw.Reference || "",
+            contact_name: doc.contact_name || raw.Contact?.Name || "",
+          };
+        });
+        const activeDocs = normalizedDocs.filter(doc => !excluded.includes(String(doc.status || "").toUpperCase()) && Number(doc.amount_due || 0) > 0.01);
         const docIds = activeDocs.map(doc => doc.id);
         const allLines = [];
         for (let i = 0; i < docIds.length; i += 100) {
