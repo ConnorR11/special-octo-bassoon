@@ -72,13 +72,27 @@ export default function XeroManagementReports({onSelectDeal}) {
   },[periodLines,docMap,nominalCodes]);
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const dealRows=useMemo(()=>{
-    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,adminFeeInvoice:0,adminFeeBill:0,orderedCosts:0,invoiceCount:0,billCount:0,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
+    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,invoiceCount:0,billCount:0,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
-    lines.forEach(l=>{const d=docMap.get(l.document_id);if(!d||!l.deal_id||!map.has(l.deal_id))return;const row=map.get(l.deal_id);const amount=Number(l.line_amount||0);const adminFee=isAdminFeeLine(l);const category=categoryByCode[String(l.account_code||"")];
-      if(d.document_type==="ACCREC" || d.document_type==="ACCPAY") row.allocatedInvoiceBillLineCount++;
-      if(d.document_type==="ACCREC"){if(adminFee)row.adminFeeInvoice+=amount;else if(category==="Revenue")row.revenue+=amount;row.invoiceCount++;}
-      if(d.document_type==="ACCPAY"){if(adminFee)row.adminFeeBill+=amount;else if(jobCostCategories.includes(category)){row.categoryCosts[category]+=amount;row.billedCosts+=amount;}row.billCount++;}
-      if(d.document_type==="PURCHASEORDER"&&!excluded.includes(String(d.status||"").toUpperCase()))row.orderedCosts+=amount;
+    lines.forEach(l=>{
+      const d=docMap.get(l.document_id);
+      if(!d||!l.deal_id||!map.has(l.deal_id))return;
+      if(!["ACCREC","ACCPAY"].includes(d.document_type)||isAdminFeeLine(l))return;
+      const row=map.get(l.deal_id);
+      const amount=Number(l.line_amount||0);
+      const category=categoryByCode[String(l.account_code||"")];
+      row.allocatedInvoiceBillLineCount++;
+      if(d.document_type==="ACCREC"){
+        if(category==="Revenue")row.revenue+=amount;
+        row.invoiceCount++;
+      }
+      if(d.document_type==="ACCPAY"){
+        if(jobCostCategories.includes(category)){
+          row.categoryCosts[category]+=amount;
+          row.billedCosts+=amount;
+        }
+        row.billCount++;
+      }
     });
     return [...map.values()].filter(d=>d.allocatedInvoiceBillLineCount>0).map(d=>({...d,profit:d.revenue-d.billedCosts,margin:d.revenue?((d.revenue-d.billedCosts)/d.revenue)*100:null})).sort((a,b)=>b.profit-a.profit);
   },[deals,lines,docMap,nominalRows]);
@@ -120,16 +134,13 @@ export default function XeroManagementReports({onSelectDeal}) {
           </div>
           <div className="xr-panel xr-table-panel">
             {table(
-              ["Job","Revenue",...jobCostCategories,"Profit","Margin","PO value","Admin fee invoice","Admin fee bill"],
+              ["Job","Revenue",...jobCostCategories,"Profit","Margin"],
               filteredDeals.map(d=>[
                 <button className="xr-link-button" onClick={()=>setSelectedDeal(d.id)}>{d.contract_number||d.customer_name||"View job"}</button>,
                 money(d.revenue),
                 ...jobCostCategories.map(category=>money(d.categoryCosts?.[category]||0)),
                 money(d.profit),
-                fmtPct(d.margin),
-                money(d.orderedCosts),
-                money(d.adminFeeInvoice),
-                money(d.adminFeeBill)
+                fmtPct(d.margin)
               ])
             )}
           </div>
@@ -146,9 +157,8 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {card("Revenue",chosenDeal.revenue)}
                 {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
                 {card("Profit",chosenDeal.profit)}
-                {card("Purchase orders",chosenDeal.orderedCosts,"Committed value — not included in profit")}
               </div>
-              <p className="text-xs text-gray-500">Revenue is taken from allocated sales invoice lines categorised as Revenue. Cost columns are allocated supplier bill lines grouped by their nominal code category. Profit = Revenue less the ten cost categories. Purchase orders and admin fee lines remain separate. Unallocated lines are excluded.</p>
+              <p className="text-xs text-gray-500">Revenue is taken from allocated sales invoice lines categorised as Revenue. Cost columns are allocated supplier bill lines grouped by their nominal code category. Profit = Revenue less the ten cost categories. Admin fee lines and purchase orders are excluded. Unallocated lines are excluded.</p>
             </div>
           )}
         </>
