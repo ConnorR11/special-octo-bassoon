@@ -1,0 +1,124 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import DigitalPageHeader from "../components/DigitalPageHeader";
+
+const number = value => new Intl.NumberFormat("en-GB").format(Number(value || 0));
+const dateTime = value => value ? new Date(value).toLocaleString("en-GB") : "—";
+
+const types = [
+  { key: "ACCREC", label: "Sales invoices", fn: "xero-sync-sales-invoices", event: "sales_invoice_sync" },
+  { key: "ACCPAY", label: "Supplier bills", fn: "xero-sync-supplier-bills", event: "supplier_bill_sync" },
+];
+
+export default function XeroSyncStatus() {
+  const [counts, setCounts] = useState({});
+  const [logs, setLogs] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [running, setRunning] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async (quiet = false) => {
+    if (!supabase) return;
+    if (quiet) setRefreshing(true); else setLoading(true);
+    setError("");
+    try {
+      const nextCounts = {};
+      for (const type of types) {
+        const { count, error: countError } = await supabase.from("xero_documents")
+          .select("id", { count: "exact", head: true }).eq("document_type", type.key);
+        if (countError) throw countError;
+        const { data, error: logError } = await supabase.from("integration_event_logs")
+          .select("id,status,received_at,processed_at,error_message,result")
+          .eq("provider", "xero").eq("event_name", type.event)
+          .order("received_at", { ascending: false }).limit(1).maybeSingle();
+        if (logError) throw logError;
+        nextCounts[type.key] = count || 0;
+        setLogs(current => ({ ...current, [type.key]: data || null }));
+      }
+      setCounts(nextCounts);
+    } catch (e) {
+      setError(e?.message || "Unable to load Xero sync status.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const runImport = async type => {
+    if (running) return;
+    setRunning(type.key);
+    setError("");
+    setNotice("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
+      const { data, error: invokeError } = await supabase.functions.invoke(type.fn, {
+        body: { action: "sync" },
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setNotice(data?.complete ? type.label + " import completed." : type.label + " batch imported. Run again to continue.");
+      await load(true);
+    } catch (e) {
+      setError(e?.message || "Xero import failed.");
+      await load(true);
+    } finally {
+      setRunning("");
+    }
+  };
+
+  const totalImported = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
+
+  return (
+    <div style={{ paddingBottom: 32 }}>
+      <DigitalPageHeader title="Xero Sync Status" subtitle="Import progress for sales invoices and supplier bills" />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "18px 0" }}>
+        <div style={{ color: "#64748b", fontSize: 13 }}>Live totals from Xero documents stored in the CRM.</div>
+        <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
+      </div>
+      {error && <div style={{ background: "#fef2f2", color: "#991b1b", border: "1px solid #fecaca", padding: 12, borderRadius: 8, marginBottom: 14 }}>{error}</div>}
+      {notice && <div style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", padding: 12, borderRadius: 8, marginBottom: 14 }}>{notice}</div>}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 18 }}>
+        <div className="card" style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Sales invoices + supplier bills</div></div>
+        {types.map(type => <div className="card" key={type.key} style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>{type.label} imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(counts[type.key])}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents currently stored</div></div>)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 14 }}>
+        {types.map(type => {
+          const log = logs[type.key];
+          const result = log?.result || {};
+          const remaining = Number.isFinite(Number(result.remainingEstimate)) ? Number(result.remainingEstimate) : null;
+          const pageCount = Number(result.pageCount || 0);
+          const nextPage = Number(result.nextPage || 0);
+          const progress = pageCount > 0 && nextPage > 0 ? Math.max(0, Math.min(100, ((nextPage - 1) / pageCount) * 100)) : null;
+          return <section className="card" key={type.key} style={{ padding: 18 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 17 }}>{type.label}</h3>
+              <span style={{ fontSize: 12, borderRadius: 20, padding: "4px 9px", background: log?.status === "success" ? "#dcfce7" : log?.status === "failed" ? "#fee2e2" : "#f1f5f9", color: log?.status === "success" ? "#166534" : log?.status === "failed" ? "#991b1b" : "#475569" }}>{log?.status || "No sync yet"}</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, margin: "18px 0" }}>
+              <div><div style={{ color: "#64748b", fontSize: 12 }}>Imported in CRM</div><strong style={{ fontSize: 24 }}>{loading ? "…" : number(counts[type.key])}</strong></div>
+              <div><div style={{ color: "#64748b", fontSize: 12 }}>Remaining in current run</div><strong style={{ fontSize: 24 }}>{remaining === null ? "—" : number(remaining)}</strong></div>
+            </div>
+            {progress !== null && <div style={{ marginBottom: 14 }}><div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#64748b", marginBottom: 5 }}><span>Page progress</span><span>{Math.round(progress)}%</span></div><div style={{ height: 8, background: "#e2e8f0", borderRadius: 20, overflow: "hidden" }}><div style={{ height: "100%", width: progress + "%", background: "#2563eb", borderRadius: 20 }} /></div></div>}
+            <div style={{ color: "#64748b", fontSize: 12, lineHeight: 1.8, marginBottom: 14 }}>
+              <div>Last run: {dateTime(log?.received_at)}</div>
+              <div>Last completed: {dateTime(log?.processed_at)}</div>
+              {pageCount > 0 && <div>Xero pages: {nextPage ? Math.max(0, nextPage - 1) : pageCount} / {number(pageCount)}</div>}
+              {result.message && <div>{result.message}</div>}
+              {log?.error_message && <div style={{ color: "#b91c1c" }}>{log.error_message}</div>}
+            </div>
+            <button className="btn btn-primary" onClick={() => runImport(type)} disabled={!!running || loading} style={{ width: "100%" }}>{running === type.key ? "Importing…" : "Import next batch"}</button>
+          </section>;
+        })}
+      </div>
+      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>The imported totals count documents already saved in the CRM. Remaining is shown only when Xero supplies a page count for the current import run; it is not a guessed lifetime backlog.</p>
+    </div>
+  );
+}
