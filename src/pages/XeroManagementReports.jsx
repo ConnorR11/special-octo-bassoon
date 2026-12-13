@@ -33,27 +33,36 @@ export default function XeroManagementReports({onSelectDeal}) {
   const [autoAllocationResult,setAutoAllocationResult]=useState(null);
   const [refresh,setRefresh]=useState(0);
 
+  const [profitLossRows,setProfitLossRows]=useState([]);
+  const [fullDataLoaded,setFullDataLoaded]=useState(false);
+
   useEffect(()=>{let live=true; (async()=>{
     setLoading(true);setError("");
     try {
       const {data:nominalRows,error:nominalError}=await supabase.from("xero_nominal_codes").select("code,name,category");
       if(nominalError) throw nominalError;
       if(live){setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));setNominalRows(nominalRows||[]);}
-      const allDocs=[]; const size=1000;
-      for(let offset=0;;offset+=size){
-        const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
-        if(error) throw error; allDocs.push(...(data||[])); if(!data||data.length<size)break;
+      if(section==="profit-loss"){
+        const {data,error}=await supabase.from("xero_profit_loss_yearly").select("financial_year,section_key,category,amount,line_count").order("financial_year").order("section_key").order("category");
+        if(error) throw error;
+        if(live){setProfitLossRows(data||[]);}
+      } else if(!fullDataLoaded || refresh>0){
+        const allDocs=[]; const size=1000;
+        for(let offset=0;;offset+=size){
+          const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
+          if(error) throw error; allDocs.push(...(data||[])); if(!data||data.length<size)break;
+        }
+        const allLines=[]; const ids=allDocs.map(x=>x.id);
+        for(let i=0;i<ids.length;i+=100){
+          const {data,error}=await supabase.from("xero_document_lines").select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,account_code,tax_amount,tracking_categories").in("document_id",ids.slice(i,i+100));
+          if(error) throw error; allLines.push(...(data||[]));
+        }
+        const allDeals=[];for(let offset=0;;offset+=size){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date").order("sale_date",{ascending:false}).range(offset,offset+size-1);if(error)throw error;allDeals.push(...(data||[]));if(!data||data.length<size)break;}
+        if(live){setDocs(allDocs);setLines(allLines);setDeals(allDeals);setFullDataLoaded(true);}
       }
-      const allLines=[]; const ids=allDocs.map(x=>x.id);
-      for(let i=0;i<ids.length;i+=100){
-        const {data,error}=await supabase.from("xero_document_lines").select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,account_code,tax_amount,tracking_categories").in("document_id",ids.slice(i,i+100));
-        if(error) throw error; allLines.push(...(data||[]));
-      }
-      const allDeals=[];for(let offset=0;;offset+=size){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date").order("sale_date",{ascending:false}).range(offset,offset+size-1);if(error)throw error;allDeals.push(...(data||[]));if(!data||data.length<size)break;}
-      if(live){setDocs(allDocs);setLines(allLines);setDeals(allDeals);}
     }catch(e){if(live)setError(e?.message||"Unable to load Xero reporting data.");}
     finally{if(live)setLoading(false);}
-  })();return()=>{live=false}},[refresh]);
+  })();return()=>{live=false}},[refresh,section]);
 
   const validDocs=useMemo(()=>docs.filter(d=>!excluded.includes(String(d.status||"").trim().toUpperCase())),[docs]);
   const docMap=useMemo(()=>new Map(validDocs.map(d=>[d.id,d])),[validDocs]);
@@ -68,26 +77,19 @@ export default function XeroManagementReports({onSelectDeal}) {
   const cashPaid=billDocs.reduce((s,d)=>s+Math.max(0,Number(d.amount_paid||0)),0);
   const profitLoss=useMemo(()=>{
     const years=[2024,2025,2026];
-    const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"Uncategorised")]));
     const totals={turnover:new Map(),costOfSales:new Map(),adminCosts:new Map(),otherIncome:new Map()};
     const sums={}; years.forEach(year=>sums[year]={turnover:0,costOfSales:0,adminCosts:0,otherIncome:0});
-     lines.filter(line=>["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT"].includes(docMap.get(line.document_id)?.document_type)).forEach(line=>{
-       const doc=docMap.get(line.document_id);
-       const year=Number(String(doc.document_date||"").slice(0,4));
-       if(!years.includes(year)) return;
-       const type=doc.document_type;
-       const isSales=type==="ACCREC"||type==="ACCRECCREDIT";
-       const isCredit=type==="ACCRECCREDIT"||type==="ACCPAYCREDIT";
-       const category=categoryByCode[String(line.account_code||"")]||"Uncategorised";
-       // Credit notes reverse the original invoice/bill value, regardless of the stored line sign.
-       const amount=Number(line.line_amount||0)*(isCredit?-1:1);
-       const sectionKey=isSales?(category==="Revenue"||category==="Admin Fees"?"turnover":"otherIncome"):(["Survey","Product","Plastics","Fitter","Paperwork"].includes(category)?"costOfSales":"adminCosts");
-       const group=totals[sectionKey].get(category)||{category,byYear:{2024:0,2025:0,2026:0}};
-       group.byYear[year]+=amount; totals[sectionKey].set(category,group); sums[year][sectionKey]+=amount;
-     });
+    profitLossRows.forEach(row=>{
+      const year=Number(row.financial_year);
+      if(!years.includes(year)||!totals[row.section_key])return;
+      const amount=Number(row.amount||0);
+      const group=totals[row.section_key].get(row.category)||{category:row.category,byYear:{2024:0,2025:0,2026:0}};
+      group.byYear[year]+=amount; totals[row.section_key].set(row.category,group);
+      sums[year][row.section_key]+=amount;
+    });
     years.forEach(year=>{sums[year].grossProfit=sums[year].turnover-sums[year].costOfSales;sums[year].operatingProfit=sums[year].grossProfit-sums[year].adminCosts;});
     return {years,totals,sums};
-  },[lines,docMap,nominalRows]);
+  },[profitLossRows]);
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const categories=["Revenue",...jobCostCategories];
   const dealRows=useMemo(()=>{
