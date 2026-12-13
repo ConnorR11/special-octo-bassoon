@@ -441,7 +441,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         </div>
         <div className="xr-panel xr-table-panel">
           {table(
-            ["Job","Customer","Postcode","CRM deal value","Attached invoice value","Variance","Status","Invoice number(s)"],
+            ["Job","Customer","Postcode","CRM deal value","Attached invoice value","Variance","Status","Invoice / credit note number(s)"],
             filteredInvoiceReconciliation.map(deal=>[
               <button className="xr-link-button" onClick={()=>onSelectDeal&&onSelectDeal(deal)}>{deal.contract_number||deal.customer_name||"Open job"}</button>,
               deal.customer_name||"—",
@@ -453,7 +453,7 @@ export default function XeroManagementReports({onSelectDeal}) {
               deal.invoiceNumbers||"—"
             ])
           )}
-          <p className="xr-muted xr-note">Compares each deal's net_value with only its allocated ACCREC invoice lines categorised as Revenue. Admin Fees and all other categories are excluded. Multiple Revenue invoices and lines are added together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
+          <p className="xr-muted xr-note">Compares each deal's net_value with allocated ACCREC Revenue lines, less sales credit note Revenue lines matched to the deal by exact contract reference (or existing line allocation). Admin Fees and all other categories are excluded. Multiple invoices and credit notes are netted together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
         </div>
       </>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
