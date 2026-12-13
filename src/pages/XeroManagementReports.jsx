@@ -12,7 +12,7 @@ const excluded = ["DELETED","VOIDED","DRAFT"];
 const isAdminFeeLine = line => String(line.account_code || "").trim().toUpperCase() === "4100" || /^admin\s*fee(s)?$/i.test(String(line.description || "").trim());
 
 export default function XeroManagementReports({onSelectDeal}) {
-  const [section,setSection]=useState("overview");
+  const [section,setSection]=useState("profit-loss");
   const [from,setFrom]=useState(defaultFrom);
   const [to,setTo]=useState(defaultTo);
   const [docs,setDocs]=useState([]);
@@ -287,7 +287,7 @@ export default function XeroManagementReports({onSelectDeal}) {
     finally{setAllocationSaving("");}
   };
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
-  const tabs=[["overview","Overview"],["allocate-lines","Allocate Lines"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["invoice-check","Invoice Value Check"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
+  const tabs=[["profit-loss","Profit & Loss"],["allocate-lines","Allocate Lines"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["invoice-check","Invoice Value Check"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
   const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
   const filteredNominalRows=nominalRows.filter(row=>(String(row.code)+" "+String(row.name)).toLowerCase().includes(nominalSearch.toLowerCase()));
   const table=(headers,rows)=> <div className="xr-table-wrap"><table className="xr-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>):<tr><td className="xr-empty" colSpan={headers.length}>No records in this period.</td></tr>}</tbody></table></div>;
