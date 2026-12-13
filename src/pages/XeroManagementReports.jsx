@@ -141,8 +141,30 @@ export default function XeroManagementReports({onSelectDeal}) {
   },[deals,lines,docMap,nominalRows]);
   const filteredMissingDeals=(missingRows[missingType]||[]).filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
 
+  const invoiceReconciliationRows=useMemo(()=>{
+    const totals=new Map();
+    lines.forEach(line=>{
+      if(!line.deal_id)return;
+      const doc=docMap.get(line.document_id);
+      if(!doc||doc.document_type!=="ACCREC")return;
+      const current=totals.get(line.deal_id)||{value:0,documents:new Map()};
+      current.value+=Number(line.line_amount||0);
+      current.documents.set(doc.id,doc.document_number||doc.reference||doc.id);
+      totals.set(line.deal_id,current);
+    });
+    return deals.map(deal=>{
+      const invoice=totals.get(deal.id);
+      const hasInvoice=!!invoice&&invoice.documents.size>0;
+      const invoiceValue=hasInvoice?invoice.value:0;
+      const dealValue=Number(deal.net_value||0);
+      const variance=invoiceValue-dealValue;
+      return {...deal,hasInvoice,invoiceValue,dealValue,variance,invoiceNumbers:hasInvoice?[...invoice.documents.values()].join(", "):""};
+    }).filter(deal=>!deal.hasInvoice||Math.abs(deal.variance)>0.01)
+      .sort((a,b)=>Number(!a.hasInvoice)-Number(!b.hasInvoice)||Math.abs(b.variance)-Math.abs(a.variance));
+  },[deals,lines,docMap]);
+  const filteredInvoiceReconciliation=invoiceReconciliationRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product,d.invoiceNumbers].join(" ").toLowerCase().includes(search.toLowerCase()));
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
-  const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
+  const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["invoice-check","Invoice Value Check"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
   const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
   const filteredNominalRows=nominalRows.filter(row=>(String(row.code)+" "+String(row.name)).toLowerCase().includes(nominalSearch.toLowerCase()));
   const table=(headers,rows)=> <div className="xr-table-wrap"><table className="xr-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>):<tr><td className="xr-empty" colSpan={headers.length}>No records in this period.</td></tr>}</tbody></table></div>;
@@ -222,6 +244,28 @@ export default function XeroManagementReports({onSelectDeal}) {
             ])
           )}
           <p className="xr-muted xr-note">Invoices checks Revenue and Admin Fees against allocated sales invoice lines. Admin fees are identified by nominal code 4100 or an Admin Fee line description. Bills checks the ten Job Profitability cost categories against allocated supplier bill lines. This includes all deals regardless of the report date range; purchase orders do not count as bills.</p>
+        </div>
+      </>}
+      {section==="invoice-check"&&<>
+        <div className="xr-search-row">
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract, postcode or invoice number" className="xr-search"/>
+          <span className="xr-muted">{filteredInvoiceReconciliation.length} deals with missing or mismatched invoices</span>
+        </div>
+        <div className="xr-panel xr-table-panel">
+          {table(
+            ["Job","Customer","Postcode","CRM deal value","Attached invoice value","Variance","Status","Invoice number(s)"],
+            filteredInvoiceReconciliation.map(deal=>[
+              <button className="xr-link-button" onClick={()=>onSelectDeal&&onSelectDeal(deal)}>{deal.contract_number||deal.customer_name||"Open job"}</button>,
+              deal.customer_name||"—",
+              deal.postcode||"—",
+              money(deal.dealValue),
+              deal.hasInvoice?money(deal.invoiceValue):"—",
+              deal.hasInvoice?money(deal.variance):"—",
+              deal.hasInvoice?"Value mismatch":"No invoice attached",
+              deal.invoiceNumbers||"—"
+            ])
+          )}
+          <p className="xr-muted xr-note">Compares each deal's net_value with the total net value of its allocated, valid Xero sales invoice lines (ACCREC). All allocated sales invoice lines are included, including admin fees. Multiple invoices are added together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
         </div>
       </>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
