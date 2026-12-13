@@ -12,8 +12,6 @@ const types = [
   { key: "PURCHASEORDER", label: "Purchase orders", fn: "xero-sync-purchase-orders", event: "purchase_order_sync" },
   { key: "ACCRECCREDIT", label: "Credit notes", fn: "xero-sync-sales-credit-notes", event: "sales_credit_note_sync" },
   { key: "MANUALJOURNAL", label: "Manual journals", fn: "xero-sync-financial-records", event: "manual_journal_sync", generic: true },
-  { key: "BANKTRANSACTION", label: "Bank transactions", fn: "xero-sync-financial-records", event: "bank_transaction_sync", generic: true },
-  { key: "PAYMENT", label: "Payments", fn: "xero-sync-financial-records", event: "payment_sync", generic: true },
 ];
 
 export default function XeroSyncStatus() {
@@ -161,7 +159,7 @@ export default function XeroSyncStatus() {
       {error && <div style={{ background: "#fef2f2", color: "#991b1b", border: "1px solid #fecaca", padding: 12, borderRadius: 8, marginBottom: 14 }}>{error}</div>}
       {notice && <div style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", padding: 12, borderRadius: 8, marginBottom: 14 }}>{notice}</div>}
       <div className="card" style={{ padding: 18, marginBottom: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
-        <div><div style={{ fontWeight: 700, fontSize: 16 }}>Import all Xero records</div><div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs each available import in sequence: sales invoices, supplier bills, purchase orders, credit notes, manual journals, bank transactions and payments.</div></div>
+        <div><div style={{ fontWeight: 700, fontSize: 16 }}>Import all Xero records</div><div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs each available import in sequence: sales invoices, supplier bills, purchase orders, credit notes, manual journals.</div></div>
         <button className="btn btn-primary" onClick={runAllImports} disabled={!!running || loading || !connection?.connected}>{running === "ALL" ? "Importing all records…" : "Import all"}</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 18 }}>
