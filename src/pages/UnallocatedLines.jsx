@@ -33,7 +33,7 @@ export default function UnallocatedLines() {
         for (let offset = 0; ; offset += pageSize) {
           const { data, error: queryError } = await supabase.from("xero_documents")
             .select("id,document_type,document_number,reference,status,contact_name,document_date,currency_code")
-            .in("document_type", ["ACCREC", "ACCPAY"])
+            .in("document_type", ["ACCREC", "ACCRECCREDIT", "ACCPAY"])
             .order("document_date", { ascending: false })
             .range(offset, offset + pageSize - 1);
           if (queryError) throw queryError;
@@ -148,7 +148,7 @@ export default function UnallocatedLines() {
   }
 
   return <section>
-    <DigitalPageHeader title="Unallocated Lines" subtitle="All unallocated sales invoice and supplier bill lines, grouped by their nominal code category." />
+    <DigitalPageHeader title="Unallocated Lines" subtitle="All unallocated sales invoice, credit note and supplier bill lines, grouped by their nominal code category." />
     {error && <div style={{ margin: "12px 0", padding: 10, borderRadius: 7, background: "#fef3f2", color: "#b42318" }}>{error}</div>}
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "16px 0" }}>
       <div style={{ color: "#667085", fontSize: 13 }}>{categorisedLines.length.toLocaleString("en-GB")} categorised unallocated lines</div>
@@ -179,13 +179,13 @@ export default function UnallocatedLines() {
         <tbody>
           {loading ? <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>Loading unallocated lines…</td></tr>
             : visibleLines.length ? visibleLines.map(line => <tr key={line.id}>
-              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{line.doc.document_type === "ACCREC" ? "Sales invoice" : "Supplier bill"}</td>
+              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{line.doc.document_type === "ACCREC" ? "Sales invoice" : line.doc.document_type === "ACCRECCREDIT" ? "Credit note" : "Supplier bill"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", fontWeight: 650, whiteSpace: "nowrap" }}>{line.doc.document_number || line.doc.reference || "—"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2" }}>{line.doc.contact_name || "—"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{line.doc.document_date || "—"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 180 }}>{line.description || line.item_code || "—"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 180 }}>{line.nominalName}{line.account_code ? ` (${line.account_code})` : ""}</td>
-              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{money(line.line_amount, line.doc.currency_code)}</td>
+              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{money(line.doc.document_type === "ACCRECCREDIT" ? -Math.abs(Number(line.line_amount || 0)) : line.line_amount, line.doc.currency_code)}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 280 }}><ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} /></td>
             </tr>) : <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>{loading ? "Loading…" : "No unallocated lines in this category."}</td></tr>}
         </tbody>
