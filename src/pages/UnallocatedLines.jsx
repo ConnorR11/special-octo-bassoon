@@ -91,7 +91,7 @@ export default function UnallocatedLines() {
     .sort((a, b) => String(b.doc.document_date || "").localeCompare(String(a.doc.document_date || ""))),
   [lines, docMap, nominalCategories, nominalCodes]);
 
-  const categorisedLines = useMemo(() => unallocatedLines.filter(line => line.category !== "Uncategorised"), [unallocatedLines]);
+  const categorisedLines = useMemo(() => unallocatedLines.filter(line => line.category !== "Uncategorised" && line.category !== "Fixed"), [unallocatedLines]);
 
   const categoryTabs = useMemo(() => {
     const counts = new Map();
