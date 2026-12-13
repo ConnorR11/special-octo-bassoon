@@ -71,6 +71,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
       sms: 4,
       xero: 4,
       "xero-management-reports": 4,
+      "unallocated-lines": 4,
       "sales-performance": 4,
       "quotes-to-work": 4,
       "marketing-dashboard": 3,
@@ -188,6 +189,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={Phone} label="Softphone" active={false} onClick={() => { setShowPhoneDialer(true); setMobile(false) }}/>
             <NavItem icon={RefreshCw} label="Xero Bills" active={isActive("xero")} onClick={() => navigate("xero")} disabled={!isAdministrator} locked={!isAdministrator}/>
             <NavItem icon={BarChart3} label="Xero Management Reports" active={isActive("xero-management-reports")} onClick={() => navigate("xero-management-reports")}/>
+            <NavItem icon={Receipt} label="Unallocated Lines" active={isActive("unallocated-lines")} onClick={() => navigate("unallocated-lines")}/>
             <NavItem icon={Lock} label="Permissions" active={isActive("permissions")} onClick={() => navigate("permissions")}/>
 
             <NavItem icon={BarChart3} label="Marketing Dashboard" active={isActive("marketing-dashboard")} onClick={() => navigate("marketing-dashboard")} disabled={!canAccessMarketingDashboard} locked={!canAccessMarketingDashboard}/>
