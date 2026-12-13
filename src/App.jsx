@@ -64,6 +64,7 @@ import SolarTimeline from "./pages/SolarTimeline"
 import XeroBills from "./pages/XeroBills"
 import XeroManagementReports from "./pages/XeroManagementReports"
 import UnallocatedLines from "./pages/UnallocatedLines"
+import XeroSyncStatus from "./pages/XeroSyncStatus"
 
 const DEALS_PAGE_SIZE = 50
 const REPORTING_PAGE_SIZE = 1000
@@ -141,7 +142,7 @@ function App() {
 
   useEffect(() => {
     if (!session || !profileLoaded) return
-    const restrictedPages = { xero: 4, "xero-management-reports": 4, "sales-percent-by-branch": 4, "sales-performance": 2, "marketing-dashboard": 3, "canvasser-kpi": 3, balances: 4, "job-balances": 4, mi: 4, seo: 4, reviews: 4, users: 4, permissions: 4, tasks: 4, "daily-reports": 4, hotkeys: 4, templates: 4, "ecof-template": 4, "integration-logs": 4, pronto: 4, global: 4, "outstanding-solar-surveys": 0, "solar-pipeline": 4, "solar-pipeline-kanban": 4, "quotes-to-work": 4, "digital-team": 4, sms: 4, "dno-applications": 4, "napit-sign-off": 4, "easy-mcs": 4, "homeshield-mcs": 4 }
+    const restrictedPages = { xero: 4, "xero-management-reports": 4, "xero-sync-status": 4, "sales-percent-by-branch": 4, "sales-performance": 2, "marketing-dashboard": 3, "canvasser-kpi": 3, balances: 4, "job-balances": 4, mi: 4, seo: 4, reviews: 4, users: 4, permissions: 4, tasks: 4, "daily-reports": 4, hotkeys: 4, templates: 4, "ecof-template": 4, "integration-logs": 4, pronto: 4, global: 4, "outstanding-solar-surveys": 0, "solar-pipeline": 4, "solar-pipeline-kanban": 4, "quotes-to-work": 4, "digital-team": 4, sms: 4, "dno-applications": 4, "napit-sign-off": 4, "easy-mcs": 4, "homeshield-mcs": 4 }
     const requiredPermission = restrictedPages[page]
     const lacksPagePermission = page === "quotes-to-work"
       ? !canAccessQuotesToWork
@@ -343,6 +344,8 @@ function App() {
     pageContent = <XeroManagementReports onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "unallocated-lines") {
     pageContent = <UnallocatedLines/>
+  } else if (page === "xero-sync-status") {
+    pageContent = <XeroSyncStatus/>
   } else if (page === "balances") {
     pageContent = <Balances onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "job-balances") {
