@@ -461,11 +461,8 @@ export default function XeroBills() {
       <div style={{display:"flex",gap:8,flexWrap:"wrap",borderBottom:"1px solid #e5e7eb"}}>
         {[
           ["purchase_orders","Purchase Orders",orders.length],
-          ["invoices","Invoices (Money In)",salesInvoices.length],
-          ["bills","Bills (Money Out)",supplierBills.length],
           ["deals","Deals with POs",dealCostRows.length],
           ["products","Product Ordering",productRows.length],
-          ["unallocated","Unallocated Lines",unallocatedFinancialLines.length],
         ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
       </div>
       {activeTab === "invoices" && <div style={{marginTop:18}}>
