@@ -61,6 +61,7 @@ import HomeshieldMCS from "./pages/HomeshieldMCS"
 import SolarTimeline from "./pages/SolarTimeline"
 import XeroBills from "./pages/XeroBills"
 import XeroManagementReports from "./pages/XeroManagementReports"
+import UnallocatedLines from "./pages/UnallocatedLines"
 
 const DEALS_PAGE_SIZE = 50
 const REPORTING_PAGE_SIZE = 1000
@@ -338,6 +339,8 @@ function App() {
     pageContent = <InstallationsPerformance deals={allDeals} loading={reportingLoading} onRefresh={loadAllDealsForReporting}/>
   } else if (page === "xero-management-reports") {
     pageContent = <XeroManagementReports onSelectDeal={deal => handleDealSelect(deal, page)}/>
+  } else if (page === "unallocated-lines") {
+    pageContent = <UnallocatedLines/>
   } else if (page === "balances") {
     pageContent = <Balances onSelect={deal => { setSelected(deal); setSelectedSourcePage("balances"); setPage("balances"); window.history.pushState({}, "", `/balances/${deal.id}`) }}/>
   } else if (page === "epvs") {
