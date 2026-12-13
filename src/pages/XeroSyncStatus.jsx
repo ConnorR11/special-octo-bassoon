@@ -8,6 +8,8 @@ const dateTime = value => value ? new Date(value).toLocaleString("en-GB") : "—
 const types = [
   { key: "ACCREC", label: "Sales invoices", fn: "xero-sync-sales-invoices", event: "sales_invoice_sync" },
   { key: "ACCPAY", label: "Supplier bills", fn: "xero-sync-supplier-bills", event: "supplier_bill_sync" },
+  { key: "PURCHASEORDER", label: "Purchase orders", fn: "xero-sync-purchase-orders", event: "purchase_order_sync" },
+  { key: "ACCRECCREDIT", label: "Credit notes", fn: "xero-sync-sales-credit-notes", event: "sales_credit_note_sync" },
 ];
 
 export default function XeroSyncStatus() {
@@ -78,7 +80,7 @@ export default function XeroSyncStatus() {
 
   return (
     <div style={{ paddingBottom: 32 }}>
-      <DigitalPageHeader title="Xero Sync Status" subtitle="Import progress for sales invoices and supplier bills" />
+      <DigitalPageHeader title="Xero Sync Status" subtitle="Import progress for sales invoices, supplier bills, purchase orders and credit notes" />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "18px 0" }}>
         <div style={{ color: "#64748b", fontSize: 13 }}>Live totals from Xero documents stored in the CRM.</div>
         <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
@@ -86,7 +88,7 @@ export default function XeroSyncStatus() {
       {error && <div style={{ background: "#fef2f2", color: "#991b1b", border: "1px solid #fecaca", padding: 12, borderRadius: 8, marginBottom: 14 }}>{error}</div>}
       {notice && <div style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", padding: 12, borderRadius: 8, marginBottom: 14 }}>{notice}</div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 18 }}>
-        <div className="card" style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Sales invoices + supplier bills</div></div>
+        <div className="card" style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Sales invoices + supplier bills + purchase orders + credit notes</div></div>
         {types.map(type => <div className="card" key={type.key} style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>{type.label} imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(counts[type.key])}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents currently stored</div></div>)}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 14 }}>
@@ -104,7 +106,7 @@ export default function XeroSyncStatus() {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, margin: "18px 0" }}>
               <div><div style={{ color: "#64748b", fontSize: 12 }}>Imported in CRM</div><strong style={{ fontSize: 24 }}>{loading ? "…" : number(counts[type.key])}</strong></div>
-              <div><div style={{ color: "#64748b", fontSize: 12 }}>Remaining in current run</div><strong style={{ fontSize: 24 }}>{remaining === null ? "—" : number(remaining)}</strong></div>
+              <div><div style={{ color: "#64748b", fontSize: 12 }}>Estimated remaining</div><strong style={{ fontSize: 24 }}>{remaining === null ? "—" : number(remaining)}</strong></div>
             </div>
             {progress !== null && <div style={{ marginBottom: 14 }}><div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#64748b", marginBottom: 5 }}><span>Page progress</span><span>{Math.round(progress)}%</span></div><div style={{ height: 8, background: "#e2e8f0", borderRadius: 20, overflow: "hidden" }}><div style={{ height: "100%", width: progress + "%", background: "#2563eb", borderRadius: 20 }} /></div></div>}
             <div style={{ color: "#64748b", fontSize: 12, lineHeight: 1.8, marginBottom: 14 }}>
@@ -118,7 +120,7 @@ export default function XeroSyncStatus() {
           </section>;
         })}
       </div>
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>The imported totals count documents already saved in the CRM. Remaining is shown only when Xero supplies a page count for the current import run; it is not a guessed lifetime backlog.</p>
+      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Imported totals count documents already saved in the CRM. Remaining is an estimate based on Xero pagination where available, not an exact lifetime reconciliation.</p>
     </div>
   );
 }
