@@ -89,35 +89,45 @@ export default function XeroManagementReports({onSelectDeal}) {
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const categories=["Revenue",...jobCostCategories];
   const dealRows=useMemo(()=>{
-    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,invoiceCount:0,billCount:0,hasPaidRevenueInvoice:false,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
+    const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,directCosts:0,billedCosts:0,invoiceCount:0,billCount:0,hasRevenueInPeriod:false,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
-    lines.forEach(l=>{
-      const d=docMap.get(l.document_id);
-      if(!d||!l.deal_id||!map.has(l.deal_id))return;
-      if(!["ACCREC","ACCPAY"].includes(d.document_type)||isAdminFeeLine(l))return;
-      const row=map.get(l.deal_id);
-      const amount=Number(l.line_amount||0);
-      const category=categoryByCode[String(l.account_code||"")];
+    let fixedCostPool=0;
+    lines.forEach(line=>{
+      const doc=docMap.get(line.document_id);
+      if(!doc||!["ACCREC","ACCPAY"].includes(doc.document_type)||!inPeriod(doc)||isAdminFeeLine(line))return;
+      const amount=Number(line.line_amount||0);
+      const category=categoryByCode[String(line.account_code||"")];
+      if(doc.document_type==="ACCPAY"&&category==="Fixed"){
+        fixedCostPool+=amount;
+        return;
+      }
+      if(!line.deal_id||!map.has(line.deal_id))return;
+      const row=map.get(line.deal_id);
       row.allocatedInvoiceBillLineCount++;
-      if(d.document_type==="ACCREC"){
-        const invoiceFullyPaid=String(d.status||"").toUpperCase()==="PAID" ||
-          (Number(d.amount_paid||0)>0 && Number(d.amount_due||0)<=0);
+      if(doc.document_type==="ACCREC"){
         if(category==="Revenue"){
           row.revenue+=amount;
-          if(invoiceFullyPaid)row.hasPaidRevenueInvoice=true;
+          row.hasRevenueInPeriod=true;
         }
         row.invoiceCount++;
-      }
-      if(d.document_type==="ACCPAY"){
+      }else{
         if(jobCostCategories.includes(category)){
           row.categoryCosts[category]+=amount;
-          row.billedCosts+=amount;
+          row.directCosts+=amount;
         }
         row.billCount++;
       }
     });
-    return [...map.values()].filter(d=>d.hasPaidRevenueInvoice).map(d=>({...d,profit:d.revenue-d.billedCosts,margin:d.revenue?((d.revenue-d.billedCosts)/d.revenue)*100:null})).sort((a,b)=>b.profit-a.profit);
-  },[deals,lines,docMap,nominalRows]);
+    const qualifyingDeals=[...map.values()].filter(deal=>deal.hasRevenueInPeriod);
+    const fixedAllocation=qualifyingDeals.length?fixedCostPool/qualifyingDeals.length:0;
+    return qualifyingDeals.map(deal=>{
+      const categoryCosts={...deal.categoryCosts,Fixed:fixedAllocation};
+      const billedCosts=deal.directCosts+fixedAllocation;
+      const profitBeforeFixed=deal.revenue-deal.directCosts;
+      const profit=deal.revenue-billedCosts;
+      return {...deal,categoryCosts,fixedCostPool,fixedAllocation,billedCosts,profitBeforeFixed,profit,margin:deal.revenue?(profit/deal.revenue)*100:null};
+    }).sort((a,b)=>b.profit-a.profit);
+  },[deals,lines,docMap,nominalRows,from,to]);
   const filteredDeals=dealRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
   const chosenDeal=dealRows.find(d=>d.id===selectedDeal)||filteredDeals[0];
   const supplierRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const name=docMap.get(l.document_id)?.contact_name||"Unknown supplier";const r=m.get(name)||{name,spend:0,lines:0};r.spend+=Number(l.line_amount||0);r.lines++;m.set(name,r)});return [...m.values()].sort((a,b)=>b.spend-a.spend)},[periodLines,docMap]);
@@ -299,11 +309,13 @@ export default function XeroManagementReports({onSelectDeal}) {
           </div>
           <div className="xr-panel xr-table-panel">
             {table(
-              ["Job","Revenue",...jobCostCategories,"Profit","Margin"],
+              ["Job","Revenue",...jobCostCategories,"Profit before Fixed","Fixed allocated","Profit after Fixed","Margin"],
               filteredDeals.map(d=>[
                 <button className="xr-link-button" onClick={()=>setSelectedDeal(d.id)}>{d.contract_number||d.customer_name||"View job"}</button>,
                 money(d.revenue),
                 ...jobCostCategories.map(category=>money(d.categoryCosts?.[category]||0)),
+                money(d.profitBeforeFixed),
+                money(d.fixedAllocation),
                 money(d.profit),
                 fmtPct(d.margin)
               ])
@@ -323,7 +335,7 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
                 {card("Profit",chosenDeal.profit)}
               </div>
-              <p className="text-xs text-gray-500">Revenue is taken from allocated sales invoice lines categorised as Revenue. Cost columns are allocated supplier bill lines grouped by their nominal code category. Profit = Revenue less the ten cost categories. Admin fee lines and purchase orders are excluded. Unallocated lines are excluded.</p>
+              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed are pooled, including unallocated Fixed lines, then divided equally across every deal with Revenue in the period. Profit before Fixed = Revenue less direct costs. Profit after Fixed = Profit before Fixed less the equal Fixed allocation. Admin fee lines and purchase orders are excluded.</p>
             </div>
           )}
         </>
