@@ -133,19 +133,14 @@ export default function UnallocatedLines() {
   }
 
   async function allocateAdvance(line) {
-    const salesperson = String(line.doc.contact_name || "").trim();
-    if (!salesperson) {
-      setError("This Xero line does not have a salesperson in its contact field.");
-      return;
-    }
     setSavingLine(line.id);
     setError("");
     try {
       const { error: updateError } = await supabase.from("xero_document_lines")
-        .update({ allocation_type: "advance", advance_salesperson: salesperson, advance_allocated_at: new Date().toISOString() })
+        .update({ allocation_type: "advance", advance_allocated_at: new Date().toISOString() })
         .eq("id", line.id);
       if (updateError) throw updateError;
-      setLines(current => current.map(item => item.id === line.id ? { ...item, allocation_type: "advance", advance_salesperson: salesperson } : item));
+      setLines(current => current.map(item => item.id === line.id ? { ...item, allocation_type: "advance" } : item));
     } catch (e) {
       setError(e?.message || "Unable to allocate line to advance.");
     } finally {
@@ -210,7 +205,7 @@ export default function UnallocatedLines() {
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 280 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} />
-                  {line.doc.document_type === "ACCPAY" && line.category.toLowerCase().includes("sales") && <button type="button" disabled={savingLine === line.id} onClick={() => allocateAdvance(line)} style={{ flexShrink: 0, padding: "8px 10px", border: "1px solid #bfdbfe", borderRadius: 6, background: "#eff6ff", color: "#1d4ed8", fontWeight: 650, cursor: "pointer", whiteSpace: "nowrap" }}>Allocate to advance</button>}
+                  {activeCategory.toLowerCase() === "sales" && line.doc.document_type === "ACCPAY" && <button type="button" disabled={savingLine === line.id} onClick={() => allocateAdvance(line)} style={{ flexShrink: 0, padding: "8px 10px", border: "1px solid #bfdbfe", borderRadius: 6, background: "#eff6ff", color: "#1d4ed8", fontWeight: 650, cursor: "pointer", whiteSpace: "nowrap" }}>Allocate to advance</button>}
                 </div>
               </td>
             </tr>) : <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>{loading ? "Loading…" : "No unallocated lines in this category."}</td></tr>}
