@@ -15,12 +15,9 @@ export default function UnallocatedLines() {
   const [activeCategory, setActiveCategory] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingLine, setSavingLine] = useState("");
-  const [importingBills, setImportingBills] = useState(false);
+  const [importType, setImportType] = useState("invoices");
+  const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
-  const [importingInvoices, setImportingInvoices] = useState(false);
-  const [invoiceImportResult, setInvoiceImportResult] = useState(null);
-  const [importingCreditNotes, setImportingCreditNotes] = useState(false);
-  const [creditNoteImportResult, setCreditNoteImportResult] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -112,51 +109,25 @@ export default function UnallocatedLines() {
       .join(" ").toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => Number(b.line_amount || 0) - Number(a.line_amount || 0));
 
-  async function importNext100Bills() {
-    setImportingBills(true);
+  async function importNext250() {
+    const config = {
+      invoices: { functionName: "xero-sync-sales-invoices", label: "invoices" },
+      bills: { functionName: "xero-sync-supplier-bills", label: "supplier bills" },
+      credit_notes: { functionName: "xero-sync-sales-credit-notes", label: "credit notes" }
+    }[importType];
+    setImporting(true);
     setError("");
     setImportResult(null);
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("xero-sync-supplier-bills", { body: { action: "sync" } });
+      const { data, error: invokeError } = await supabase.functions.invoke(config.functionName, { body: { action: "sync", batchSize: 250 } });
       if (invokeError) throw invokeError;
-      setImportResult(data || {});
+      if (data?.error) throw new Error(data.error);
+      setImportResult({ ...data, label: config.label });
       setRefresh(value => value + 1);
     } catch (e) {
-      setError(e?.message || "Unable to import the next 100 supplier bills from Xero.");
+      setError(e?.message || `Unable to import the next 250 ${config.label} from Xero.`);
     } finally {
-      setImportingBills(false);
-    }
-  }
-
-  async function importNext100Invoices() {
-    setImportingInvoices(true);
-    setError("");
-    setInvoiceImportResult(null);
-    try {
-      const { data, error: invokeError } = await supabase.functions.invoke("xero-sync-sales-invoices", { body: { action: "sync" } });
-      if (invokeError) throw invokeError;
-      setInvoiceImportResult(data || {});
-      setRefresh(value => value + 1);
-    } catch (e) {
-      setError(e?.message || "Unable to import the next 100 sales invoices from Xero.");
-    } finally {
-      setImportingInvoices(false);
-    }
-  }
-
-  async function importNext100CreditNotes() {
-    setImportingCreditNotes(true);
-    setError("");
-    setCreditNoteImportResult(null);
-    try {
-      const { data, error: invokeError } = await supabase.functions.invoke("xero-sync-sales-credit-notes", { body: { action: "sync" } });
-      if (invokeError) throw invokeError;
-      setCreditNoteImportResult(data || {});
-      setRefresh(value => value + 1);
-    } catch (e) {
-      setError(e?.message || "Unable to import the next 100 sales credit notes from Xero.");
-    } finally {
-      setImportingCreditNotes(false);
+      setImporting(false);
     }
   }
 
@@ -182,15 +153,16 @@ export default function UnallocatedLines() {
       <div style={{ color: "#667085", fontSize: 13 }}>{categorisedLines.length.toLocaleString("en-GB")} categorised unallocated lines</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search document, supplier or description" style={{ minWidth: 270, padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7 }} />
-        <button type="button" onClick={importNext100Invoices} disabled={importingInvoices || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importingInvoices || loading ? "not-allowed" : "pointer", opacity: importingInvoices || loading ? 0.65 : 1 }}>{importingInvoices ? "Importing 100 invoices…" : "Import next 100 invoices"}</button>
-        <button type="button" onClick={importNext100CreditNotes} disabled={importingCreditNotes || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importingCreditNotes || loading ? "not-allowed" : "pointer", opacity: importingCreditNotes || loading ? 0.65 : 1 }}>{importingCreditNotes ? "Importing 100 credit notes…" : "Import next 100 credit notes"}</button>
-        <button type="button" onClick={importNext100Bills} disabled={importingBills || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importingBills || loading ? "not-allowed" : "pointer", opacity: importingBills || loading ? 0.65 : 1 }}>{importingBills ? "Importing 100 supplier bills…" : "Import next 100 supplier bills"}</button>
+        <select value={importType} onChange={e => setImportType(e.target.value)} disabled={importing || loading} style={{ padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", color: "#344054" }}>
+          <option value="invoices">Sales invoices</option>
+          <option value="bills">Supplier bills</option>
+          <option value="credit_notes">Credit notes</option>
+        </select>
+        <button type="button" onClick={importNext250} disabled={importing || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importing || loading ? "not-allowed" : "pointer", opacity: importing || loading ? 0.65 : 1 }}>{importing ? "Importing up to 250…" : "Import next 250"}</button>
         <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={importingBills || importingInvoices} style={{ padding: "8px 12px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", cursor: "pointer" }}>Refresh</button>
       </div>
     </div>
-    {creditNoteImportResult && <div style={{ margin: "0 0 8px", fontSize: 12, color: "#667085" }}>{creditNoteImportResult.complete ? "Sales credit note import complete" : "Batch imported"} · {creditNoteImportResult.imported || 0} credit notes · {creditNoteImportResult.lineCount || 0} lines</div>}
-    {invoiceImportResult && <div style={{ margin: "0 0 8px", fontSize: 12, color: "#667085" }}>{invoiceImportResult.complete ? "Sales invoice import complete" : "Batch imported"} · {invoiceImportResult.imported || 0} invoices · {invoiceImportResult.lineCount || 0} lines</div>}
-    {importResult && <div style={{ margin: "0 0 12px", fontSize: 12, color: "#667085" }}>{importResult.complete ? "Supplier bill import complete" : "Batch imported"} · {importResult.imported || 0} bills · {importResult.lineCount || 0} lines</div>}
+    {importResult && <div style={{ margin: "0 0 12px", fontSize: 12, color: "#667085" }}>{importResult.complete ? "Import complete" : "Batch imported"} · {importResult.imported || 0} {importResult.label} · {importResult.lineCount || 0} lines</div>}
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", borderBottom: "1px solid #e5e7eb", paddingBottom: 10, marginBottom: 14 }}>
       {categoryTabs.map(tab => <button key={tab.name} type="button" onClick={() => setActiveCategory(tab.name)} style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "8px 12px", border: activeCategory === tab.name ? "1px solid #bfdbfe" : "1px solid #e5e7eb", borderRadius: 8, background: activeCategory === tab.name ? "#eff6ff" : "#fff", color: activeCategory === tab.name ? "#1d4ed8" : "#344054", fontWeight: 650, cursor: "pointer" }}>
         <span>{tab.name}</span>
