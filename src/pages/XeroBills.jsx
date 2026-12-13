@@ -657,7 +657,7 @@ export default function XeroBills() {
                       <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.quantity ?? "—"}</td>
                       <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.unit_amount,po.currency_code)}</td>
                       <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.line_amount,po.currency_code)}</td>
-                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb",minWidth:260}}><select value={line.deal_id || ""} disabled={savingLine===line.id} onChange={e=>allocateLine(line.id,e.target.value)} style={{width:"100%",padding:7,border:"1px solid #d0d5dd",borderRadius:6}}><option value="">Not allocated</option>{deals.map(deal=><option key={deal.id} value={deal.id}>{deal.contract_number || "No contract"} · {deal.customer_name || "Unknown customer"}</option>)}</select></td>
+                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb",minWidth:280}}><ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine===line.id} onSelect={dealId=>allocateLine(line.id,dealId)} /></td>
                     </tr>)}</tbody>
                   </table> : <div style={{color:"#667085"}}>No line items imported for this PO.</div>}
                 </td></tr>}
@@ -673,5 +673,21 @@ export default function XeroBills() {
 
 
 function FinancialLineAllocations({lines,doc,deals,savingLine,onAllocate,money}) {
-  return lines.length ? <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,background:"#fff"}}><thead><tr style={{textAlign:"left",color:"#475467"}}>{["Description","Item code","Qty","Unit amount","Line total","Allocate to contract"].map(h=><th key={h} style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead><tbody>{lines.map(line=><tr key={line.id}><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.description||"—"}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.item_code||"—"}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.quantity??"—"}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.unit_amount,doc.currency_code)}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.line_amount,doc.currency_code)}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb",minWidth:260}}><select value={line.deal_id||""} disabled={savingLine===line.id} onChange={e=>onAllocate(line.id,e.target.value)} style={{width:"100%",padding:7,border:"1px solid #d0d5dd",borderRadius:6}}><option value="">Not allocated</option>{deals.map(deal=><option key={deal.id} value={deal.id}>{deal.contract_number||"No contract"} · {deal.customer_name||"Unknown customer"} · {deal.postcode||""}</option>)}</select></td></tr>)}</tbody></table> : <div style={{color:"#667085"}}>No imported line items for this document.</div>;
+  return lines.length ? <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,background:"#fff"}}><thead><tr style={{textAlign:"left",color:"#475467"}}>{["Description","Item code","Qty","Unit amount","Line total","Allocate to contract"].map(h=><th key={h} style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead><tbody>{lines.map(line=><tr key={line.id}><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.description||"—"}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.item_code||"—"}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.quantity??"—"}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.unit_amount,doc.currency_code)}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.line_amount,doc.currency_code)}</td><td style={{padding:8,borderBottom:"1px solid #e5e7eb",minWidth:280}}><ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine===line.id} onSelect={dealId=>onAllocate(line.id,dealId)} /></td></tr>)}</tbody></table> : <div style={{color:"#667085"}}>No imported line items for this document.</div>;
+}
+
+function ContractDealSearch({deals,selectedDealId,disabled,onSelect}) {
+  const [query,setQuery]=React.useState("");
+  const [open,setOpen]=React.useState(false);
+  const selected=deals.find(d=>d.id===selectedDealId);
+  const label=d=>[d.contract_number||"No contract",d.customer_name||"Unknown customer",d.postcode||""].filter(Boolean).join(" · ");
+  const results=query.trim()?deals.filter(d=>[d.customer_name,d.postcode,d.contract_number].some(v=>String(v||"").toLowerCase().includes(query.trim().toLowerCase()))).slice(0,30):[];
+  return <div style={{position:"relative",width:"100%"}}>
+    <input value={query} disabled={disabled} onFocus={()=>setOpen(true)} onChange={e=>{setQuery(e.target.value);setOpen(true)}} placeholder={selected?label(selected):"Search name, postcode or contract number"} style={{width:"100%",padding:"8px 9px",border:"1px solid #d0d5dd",borderRadius:6,boxSizing:"border-box",fontSize:12}} />
+    {selectedDealId&&<button type="button" disabled={disabled} onClick={()=>{onSelect("");setQuery("");setOpen(false)}} style={{marginTop:4,border:0,background:"transparent",color:"#b42318",fontSize:11,cursor:"pointer",padding:0}}>Remove allocation</button>}
+    {open&&query.trim()&&<div style={{position:"absolute",zIndex:30,top:"100%",left:0,right:0,maxHeight:230,overflowY:"auto",background:"#fff",border:"1px solid #d0d5dd",borderRadius:7,boxShadow:"0 8px 20px rgba(16,24,40,.14)"}}>
+      {results.length?results.map(d=><button key={d.id} type="button" onClick={()=>{onSelect(d.id);setQuery("");setOpen(false)}} style={{display:"block",width:"100%",textAlign:"left",padding:"9px 10px",border:0,borderBottom:"1px solid #f0f1f3",background:"#fff",cursor:"pointer",fontSize:12}}><strong>{d.contract_number||"No contract"}</strong><div>{d.customer_name||"Unknown customer"} · {d.postcode||"No postcode"}</div></button>):<div style={{padding:10,fontSize:12,color:"#667085"}}>No matching contracts found.</div>}
+      <button type="button" onClick={()=>{setOpen(false);setQuery("")}} style={{width:"100%",padding:7,border:0,background:"#f8fafc",fontSize:11,cursor:"pointer"}}>Close</button>
+    </div>}
+  </div>;
 }
