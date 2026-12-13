@@ -13,6 +13,7 @@ export default function XeroBills() {
   const [orderCount, setOrderCount] = useState(0);
   const [syncResult, setSyncResult] = useState(null);
   const [activeTab, setActiveTab] = useState("purchase_orders");
+  const [activePoTab, setActivePoTab] = useState("unlinked");
   const [salesInvoices, setSalesInvoices] = useState([]);
   const [salesInvoiceLines, setSalesInvoiceLines] = useState([]);
   const [invoiceSyncing, setInvoiceSyncing] = useState(false);
@@ -262,7 +263,7 @@ export default function XeroBills() {
   const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
-  const visibleOrders = activeTab === "unlinked" ? unlinkedOrders : activeTab === "mismatch" ? mismatchedOrders : matchedOrders;
+  const visibleOrders = activePoTab === "unlinked" ? unlinkedOrders : activePoTab === "mismatch" ? mismatchedOrders : matchedOrders;
   // Deal-to-PO reporting uses only the explicit deal_id stored on PO lines.
   const eligibleOrders = orders.filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()));
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
@@ -445,7 +446,6 @@ export default function XeroBills() {
     </div>
 
     {connection?.connected && <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
-    {connection?.connected && <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",borderBottom:"1px solid #e5e7eb"}}>
         {[
           ["purchase_orders","Purchase Orders",orders.length],
@@ -516,7 +516,16 @@ export default function XeroBills() {
             </table>
           </div>
         </div>
-        {activeTab === "products" && <div style={{marginTop:20}}>
+
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
+          {[
+            ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
+            ["mismatch","POs with Invoices That Don't Match",mismatchedOrders.length],
+            ["matched","POs That Match",matchedOrders.length],
+          ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActivePoTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activePoTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activePoTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
+        </div>
+      </>}
+      {activeTab === "products" && <div style={{marginTop:20}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
           <div>
             <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Product ordering summary</div>
@@ -563,7 +572,6 @@ export default function XeroBills() {
           </table>
         </div>
       </div>
-}
       {activeTab === "products" ? null : activeTab === "deals" ? <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
@@ -601,7 +609,7 @@ export default function XeroBills() {
             </td></tr>}
           </React.Fragment>) : <tr><td colSpan="6" style={{padding:20,textAlign:"center",color:"#667085"}}>No deals have PO lines allocated yet.</td></tr>}</tbody>
         </table>
-      </div> : activeTab === "purchase_orders" && ["unlinked","mismatch","matched"].includes(activeTab) ? <div style={{overflowX:"auto",marginTop:20}}>
+      </div> : activeTab === "purchase_orders" && ["unlinked","mismatch","matched"].includes(activePoTab) ? <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
             {["PO number","Supplier","Reference","Order date","Delivery date","Status","Total","Deal allocation"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
@@ -652,7 +660,7 @@ export default function XeroBills() {
                   </table> : <div style={{color:"#667085"}}>No line items imported for this PO.</div>}
                 </td></tr>}
               </React.Fragment>
-            }) : <tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading ? "Loading purchase orders…" : activeTab === "unlinked" ? "No unlinked purchase orders." : activeTab === "mismatch" ? "No invoices with a different total found." : "No matching invoices found."}</td></tr>}
+            }) : <tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading ? "Loading purchase orders…" : activePoTab === "unlinked" ? "No unlinked purchase orders." : activePoTab === "mismatch" ? "No invoices with a different total found." : "No matching invoices found."}</td></tr>}
           </tbody>
         </table>
       </div>}
