@@ -124,13 +124,15 @@ export default function XeroManagementReports({onSelectDeal}) {
       }
     });
     const qualifyingDeals=[...map.values()].filter(deal=>deal.hasRevenueInPeriod);
-    const fixedAllocation=qualifyingDeals.length?fixedCostPool/qualifyingDeals.length:0;
-    const marketingAllocation=qualifyingDeals.length?marketingCostPool/qualifyingDeals.length:0;
+    const totalQualifyingRevenue=qualifyingDeals.reduce((sum,deal)=>sum+Math.max(0,deal.revenue),0);
     return qualifyingDeals.map(deal=>{
+      const revenueShare=totalQualifyingRevenue>0?Math.max(0,deal.revenue)/totalQualifyingRevenue:0;
+      const fixedAllocation=fixedCostPool*revenueShare;
+      const marketingAllocation=marketingCostPool*revenueShare;
       const categoryCosts={...deal.categoryCosts,Fixed:fixedAllocation,Marketing:marketingAllocation};
       const billedCosts=deal.directCosts+fixedAllocation+marketingAllocation;
       const profit=deal.revenue-billedCosts;
-      return {...deal,categoryCosts,fixedCostPool,marketingCostPool,fixedAllocation,marketingAllocation,billedCosts,profit,margin:deal.revenue?(profit/deal.revenue)*100:null};
+      return {...deal,categoryCosts,fixedCostPool,marketingCostPool,revenueShare,fixedAllocation,marketingAllocation,billedCosts,profit,margin:deal.revenue?(profit/deal.revenue)*100:null};
     }).sort((a,b)=>b.profit-a.profit);
   },[deals,lines,docMap,nominalRows,from,to]);
   const filteredDeals=dealRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
@@ -338,7 +340,7 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
                 {card("Profit",chosenDeal.profit)}
               </div>
-              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines, then each pool is divided equally across every deal with Revenue in the period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
+              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines. Each overhead pool is allocated to qualifying deals in proportion to each deal's share of total Revenue in the selected period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
             </div>
           )}
         </>
