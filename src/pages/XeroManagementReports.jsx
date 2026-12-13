@@ -90,7 +90,7 @@ export default function XeroManagementReports({onSelectDeal}) {
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
   const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
   const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
-  const categories=["Revenue","Survey","Product","Plastics","Fitter","Finance","Hotel","Sales","Marketing","Fixed"];
+  const categories=["Revenue","Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const filteredNominalRows=nominalRows.filter(row=>(String(row.code)+" "+String(row.name)).toLowerCase().includes(nominalSearch.toLowerCase()));
   const table=(headers,rows)=> <div className="xr-table-wrap"><table className="xr-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>):<tr><td className="xr-empty" colSpan={headers.length}>No records in this period.</td></tr>}</tbody></table></div>;
   const card=(label,value,sub)=> <div className="rounded-xl border bg-white p-4 shadow-sm"><div className="xr-muted">{label}</div><div className="text-2xl font-semibold mt-1">{money(value)}</div>{sub&&<div className="text-xs text-gray-500 mt-1">{sub}</div>}</div>;
@@ -112,7 +112,47 @@ export default function XeroManagementReports({onSelectDeal}) {
       </>}
       {section==="profit-loss"&&<><div className="xr-kpis xr-kpis-three">{card("Revenue",revenue)}{card("Supplier costs",costs)}{card("Gross profit",gross)}</div><div className="xr-panel"><h3 className="font-semibold mb-2">Nominal code breakdown</h3>{table(["Document type","Nominal code","Lines","Net amount"],profitRows.map(r=>[r.type==="ACCREC"?"Sales invoices":"Supplier bills",(nominalCodes[String(r.code)] ? `${nominalCodes[String(r.code)]} (${r.code})` : r.code),r.lines,money(r.amount)]))}</div><p className="xr-muted">Operating profit and net profit will be added once the Xero chart of accounts and full nominal ledger balances are imported. This is not yet a complete statutory Profit & Loss.</p></>}
       {section==="cashflow"&&<><div className="xr-kpis xr-kpis-three">{card("Cash received (recorded paid)",cashCollected)}{card("Cash paid (recorded paid)",cashPaid)}{card("Net cash movement",cashCollected-cashPaid)}</div><div className="xr-panel"><h3 className="font-semibold">Cashflow data coverage</h3><p className="xr-muted xr-note">Based on the amount_paid field on imported Xero invoices and bills. The current import does not contain individual payment transactions or payment dates for partial payments, so this is a recorded-paid summary, not a fully date-accurate cashflow statement. We should import Xero Payments and Bank Transactions to complete this view.</p></div>{table(["Type","Documents","Amount recorded paid"],[["Customer invoices",salesDocs.length,money(cashCollected)],["Supplier bills",billDocs.length,money(cashPaid)]])}</>}
-      {section==="jobs"&&<><div className="xr-search-row"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" className="xr-search"/><span className="xr-muted">{filteredDeals.length} jobs with allocated invoice or bill lines</span></div><div className="xr-panel xr-table-panel">{table(["Job","Revenue",...jobCostCategories,"Profit","Margin","PO value","Admin fee invoice","Admin fee bill"],filteredDeals.map(d=>[<button className="xr-link-button" onClick={()=>setSelectedDeal(d.id)}>{d.contract_number||d.customer_name||"View job"}</button>,money(d.revenue),...jobCostCategories.map(category=>money(d.categoryCosts?.[category]||0)),money(d.profit),fmtPct(d.margin),money(d.orderedCosts),money(d.adminFeeInvoice),money(d.adminFeeBill)]))}</div>{chosenDeal&&<div className="xr-panel xr-job-detail"><div className="flex justify-between items-start"><div><h3 className="font-semibold">{chosenDeal.customer_name} · {chosenDeal.contract_number}</h3><p className="xr-muted">{chosenDeal.postcode} · {chosenDeal.product||"Product not specified"}</p></div>{onSelectDeal&&<button className="xr-link-button" onClick={()=>onSelectDeal(chosenDeal)}>Open CRM deal</button>}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-3">{card("Revenue",chosenDeal.revenue)}{jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}{card("Profit",chosenDeal.profit)}{card("Purchase orders",chosenDeal.orderedCosts,"Committed value — not included in profit")}</div><p className="text-xs text-gray-500">Revenue is taken from allocated sales invoice lines categorised as Revenue. Cost columns are allocated supplier bill lines grouped by their nominal code category. Profit = Revenue less the ten cost categories. Purchase orders and admin fee lines remain separate. Unallocated lines are excluded.</p></div></>}
+      {section==="jobs"&&(
+        <>
+          <div className="xr-search-row">
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" className="xr-search"/>
+            <span className="xr-muted">{filteredDeals.length} jobs with allocated invoice or bill lines</span>
+          </div>
+          <div className="xr-panel xr-table-panel">
+            {table(
+              ["Job","Revenue",...jobCostCategories,"Profit","Margin","PO value","Admin fee invoice","Admin fee bill"],
+              filteredDeals.map(d=>[
+                <button className="xr-link-button" onClick={()=>setSelectedDeal(d.id)}>{d.contract_number||d.customer_name||"View job"}</button>,
+                money(d.revenue),
+                ...jobCostCategories.map(category=>money(d.categoryCosts?.[category]||0)),
+                money(d.profit),
+                fmtPct(d.margin),
+                money(d.orderedCosts),
+                money(d.adminFeeInvoice),
+                money(d.adminFeeBill)
+              ])
+            )}
+          </div>
+          {chosenDeal&&(
+            <div className="xr-panel xr-job-detail">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h3 className="font-semibold">{chosenDeal.customer_name} · {chosenDeal.contract_number}</h3>
+                  <p className="xr-muted">{chosenDeal.postcode} · {chosenDeal.product||"Product not specified"}</p>
+                </div>
+                {onSelectDeal&&<button className="xr-link-button" onClick={()=>onSelectDeal(chosenDeal)}>Open CRM deal</button>}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {card("Revenue",chosenDeal.revenue)}
+                {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
+                {card("Profit",chosenDeal.profit)}
+                {card("Purchase orders",chosenDeal.orderedCosts,"Committed value — not included in profit")}
+              </div>
+              <p className="text-xs text-gray-500">Revenue is taken from allocated sales invoice lines categorised as Revenue. Cost columns are allocated supplier bill lines grouped by their nominal code category. Profit = Revenue less the ten cost categories. Purchase orders and admin fee lines remain separate. Unallocated lines are excluded.</p>
+            </div>
+          )}
+        </>
+      )}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
       {section==="departments"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Tracking category performance</h3>{table(["Tracking category","Revenue","Costs","Contribution"],departmentRows.map(r=>[r.name,money(r.revenue),money(r.cost),money(r.profit)]))}<p className="xr-muted xr-note">Department reporting uses Xero tracking categories on invoice and bill lines. Lines without tracking categories appear as Uncategorised.</p></div>}
       {section==="suppliers"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier spend</h3>{table(["Supplier","Bill lines","Spend ex VAT"],supplierRows.map(r=>[r.name,r.lines,money(r.spend)]))}</div>}
