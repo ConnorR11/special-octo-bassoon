@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import DigitalPageHeader from "../components/DigitalPageHeader";
+import XeroBills from "./XeroBills";
 
 const number = value => new Intl.NumberFormat("en-GB").format(Number(value || 0));
 const dateTime = value => value ? new Date(value).toLocaleString("en-GB") : "—";
@@ -20,6 +21,8 @@ export default function XeroSyncStatus() {
   const [running, setRunning] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [connection, setConnection] = useState(null);
+  const [connecting, setConnecting] = useState(false);
 
   const load = useCallback(async (quiet = false) => {
     if (!supabase) return;
@@ -48,7 +51,25 @@ export default function XeroSyncStatus() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loadConnection = useCallback(async () => {
+    const { data, error } = await supabase.functions.invoke("xero-oauth", { body: { action: "status" } });
+    if (error) throw error;
+    setConnection(data || { connected: false });
+  }, []);
+  useEffect(() => { load(); loadConnection().catch(e => setError(e?.message || "Unable to check Xero connection.")); }, [load, loadConnection]);
+
+  const connectXero = async () => {
+    setConnecting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("xero-oauth", { body: { action: "start" } });
+      if (error) throw error;
+      if (!data?.authorizationUrl) throw new Error(data?.error || "Xero did not return an authorisation link.");
+      window.location.assign(data.authorizationUrl);
+    } catch (e) {
+      setError(e?.message || "Unable to connect to Xero.");
+      setConnecting(false);
+    }
+  };
 
   const runImport = async type => {
     if (running) return;
@@ -81,6 +102,16 @@ export default function XeroSyncStatus() {
   return (
     <div style={{ paddingBottom: 32 }}>
       <DigitalPageHeader title="Xero Sync Status" subtitle="Import progress for sales invoices, supplier bills, purchase orders and credit notes" />
+      <div className="card" style={{ marginTop: 18, padding: 22 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div><div style={{ fontSize: 17, fontWeight: 700, color: "#172b3a" }}>Xero organisation</div><div style={{ fontSize: 13, color: "#667085", marginTop: 5 }}>{connection?.connected ? connection.tenantName : "No Xero organisation connected"}</div></div>
+          <span style={{ fontSize: 12, fontWeight: 700, padding: "6px 10px", borderRadius: 20, background: connection?.connected ? "#e8f7ee" : "#f2f4f7", color: connection?.connected ? "#167344" : "#667085" }}>{connection?.connected ? "Connected" : "Not connected"}</span>
+        </div>
+        <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
+          <button className="btn btn-primary" onClick={connectXero} disabled={connecting}>{connecting ? "Opening Xero…" : connection?.connected ? "Reconnect Xero" : "Connect to Xero"}</button>
+          <button className="btn btn-secondary" onClick={async () => { await loadConnection(); await load(true); }}>Refresh status</button>
+        </div>
+      </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "18px 0" }}>
         <div style={{ color: "#64748b", fontSize: 13 }}>Live totals from Xero documents stored in the CRM.</div>
         <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
@@ -121,6 +152,9 @@ export default function XeroSyncStatus() {
         })}
       </div>
       <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Imported totals count documents already saved in the CRM. Remaining is an estimate based on Xero pagination where available, not an exact lifetime reconciliation.</p>
+      <div style={{ marginTop: 24 }}>
+        <XeroBills embeddedPurchaseOrdersOnly />
+      </div>
     </div>
   );
 }
