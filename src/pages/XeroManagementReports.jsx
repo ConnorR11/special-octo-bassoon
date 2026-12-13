@@ -195,7 +195,10 @@ export default function XeroManagementReports({onSelectDeal}) {
   const allocationDeal=deals.find(deal=>deal.id===allocationDealId);
   const allocationLines=allocationDeal?lines.filter(line=>{
     const doc=docMap.get(line.document_id);
-    return doc&&["ACCREC","ACCPAY"].includes(doc.document_type)&&(line.deal_id===allocationDealId||!line.deal_id);
+    const includesContract=[line.description,line.item_code,doc?.document_number,doc?.reference,doc?.contact_name]
+      .some(value=>String(value||"").toLowerCase().includes(String(allocationDeal.contract_number||"").trim().toLowerCase()));
+    return doc&&["ACCREC","ACCPAY"].includes(doc.document_type)&&
+      (line.deal_id===allocationDealId||( !line.deal_id && allocationDeal.contract_number && includesContract));
   }).map(line=>({...line,doc:docMap.get(line.document_id)})).sort((a,b)=>String(b.doc.document_date||"").localeCompare(String(a.doc.document_date||""))):[];
   const allocateToSelectedDeal=async(line,dealId)=>{
     setAllocationSaving(line.id);setError("");
@@ -241,7 +244,7 @@ export default function XeroManagementReports({onSelectDeal}) {
             <div><h3 className="font-semibold">{allocationDeal.contract_number} · {allocationDeal.customer_name}</h3><p className="xr-muted">{allocationDeal.postcode||"No postcode"} · {money(allocationDeal.net_value)} CRM net value</p></div>
             <button type="button" className="xr-link-button" onClick={()=>{setAllocationDealId("");setAllocationSearch("");}}>Change contract</button>
           </div>
-          <p className="xr-muted xr-note">Showing invoice and supplier bill lines already allocated to this contract, plus all currently unallocated lines. Lines allocated to another contract are not shown.</p>
+          <p className="xr-muted xr-note">Showing invoice and supplier bill lines already allocated to this contract, plus unallocated lines where the contract number appears in the line description, item code, document number or reference. Lines allocated to another contract are not shown.</p>
           {table(["Type","Document","Date","Description","Nominal code","Amount ex VAT","Allocation"],allocationLines.map(line=>[
             line.doc.document_type==="ACCREC"?"Sales invoice":"Supplier bill",
             line.doc.document_number||line.doc.reference||"—",
