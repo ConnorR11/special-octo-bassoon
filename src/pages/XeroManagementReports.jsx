@@ -41,7 +41,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       if(live){setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));setNominalRows(nominalRows||[]);}
       const allDocs=[]; const size=1000;
       for(let offset=0;;offset+=size){
-        const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCPAY","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
+        const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
         if(error) throw error; allDocs.push(...(data||[])); if(!data||data.length<size)break;
       }
       const allLines=[]; const ids=allDocs.map(x=>x.id);
@@ -95,11 +95,18 @@ export default function XeroManagementReports({onSelectDeal}) {
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
     let fixedCostPool=0;
     let marketingCostPool=0;
+    const dealByContract=new Map(deals.map(deal=>[String(deal.contract_number||"").trim().toUpperCase(),deal]));
     lines.forEach(line=>{
       const doc=docMap.get(line.document_id);
-      if(!doc||!["ACCREC","ACCPAY"].includes(doc.document_type)||!inPeriod(doc)||isAdminFeeLine(line))return;
+      if(!doc||!["ACCREC","ACCRECCREDIT","ACCPAY"].includes(doc.document_type)||!inPeriod(doc)||isAdminFeeLine(line))return;
       const amount=Number(line.line_amount||0);
       const category=categoryByCode[String(line.account_code||"")];
+      if(doc.document_type==="ACCRECCREDIT"){
+        if(category!=="Revenue")return;
+        const creditDeal=line.deal_id?map.get(line.deal_id):dealByContract.get(String(doc.reference||"").trim().toUpperCase());
+        if(creditDeal){creditDeal.revenue-=amount;creditDeal.hasRevenueInPeriod=true;}
+        return;
+      }
       if(doc.document_type==="ACCPAY"&&category==="Fixed"){
         fixedCostPool+=amount;
         return;
@@ -190,16 +197,26 @@ export default function XeroManagementReports({onSelectDeal}) {
 
   const invoiceReconciliationRows=useMemo(()=>{
     const totals=new Map();
+    const dealByContract=new Map(deals.map(deal=>[String(deal.contract_number||"").trim().toUpperCase(),deal]));
     lines.forEach(line=>{
-      if(!line.deal_id)return;
       const doc=docMap.get(line.document_id);
-      if(!doc||doc.document_type!=="ACCREC")return;
+      if(!doc)return;
       const category=categoryByCode[String(line.account_code||"")];
       if(category!=="Revenue")return;
-      const current=totals.get(line.deal_id)||{value:0,documents:new Map()};
-      current.value+=Number(line.line_amount||0);
-      current.documents.set(doc.id,doc.document_number||doc.reference||doc.id);
-      totals.set(line.deal_id,current);
+      if(doc.document_type==="ACCREC"){
+        if(!line.deal_id)return;
+        const current=totals.get(line.deal_id)||{value:0,documents:new Map()};
+        current.value+=Number(line.line_amount||0);
+        current.documents.set(doc.id,doc.document_number||doc.reference||doc.id);
+        totals.set(line.deal_id,current);
+      }else if(doc.document_type==="ACCRECCREDIT"){
+        const dealId=line.deal_id||dealByContract.get(String(doc.reference||"").trim().toUpperCase())?.id;
+        if(!dealId)return;
+        const current=totals.get(dealId)||{value:0,documents:new Map()};
+        current.value-=Number(line.line_amount||0);
+        current.documents.set(doc.id,doc.document_number||doc.reference||doc.id);
+        totals.set(dealId,current);
+      }
     });
     return deals.map(deal=>{
       const invoice=totals.get(deal.id);
