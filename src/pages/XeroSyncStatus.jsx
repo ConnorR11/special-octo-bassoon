@@ -11,6 +11,10 @@ const types = [
   { key: "ACCPAY", label: "Supplier bills", fn: "xero-sync-supplier-bills", event: "supplier_bill_sync" },
   { key: "PURCHASEORDER", label: "Purchase orders", fn: "xero-sync-purchase-orders", event: "purchase_order_sync" },
   { key: "ACCRECCREDIT", label: "Credit notes", fn: "xero-sync-sales-credit-notes", event: "sales_credit_note_sync" },
+  { key: "MANUALJOURNAL", label: "Manual journals", fn: "xero-sync-financial-records", event: "manual_journal_sync", generic: true },
+  { key: "JOURNAL", label: "General journals", fn: "xero-sync-financial-records", event: "journal_sync", generic: true },
+  { key: "BANKTRANSACTION", label: "Bank transactions", fn: "xero-sync-financial-records", event: "bank_transaction_sync", generic: true },
+  { key: "PAYMENT", label: "Payments", fn: "xero-sync-financial-records", event: "payment_sync", generic: true },
 ];
 
 export default function XeroSyncStatus() {
@@ -82,7 +86,7 @@ export default function XeroSyncStatus() {
       const token = sessionData?.session?.access_token;
       if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
       const { data, error: invokeError } = await supabase.functions.invoke(type.fn, {
-        body: { action: "sync" },
+        body: type.generic ? { action: "sync", documentType: type.key } : { action: "sync" },
         headers: { Authorization: "Bearer " + token }
       });
       if (invokeError) throw invokeError;
@@ -101,7 +105,7 @@ export default function XeroSyncStatus() {
 
   return (
     <div style={{ paddingBottom: 32 }}>
-      <DigitalPageHeader title="Xero Sync Status" subtitle="Import progress for sales invoices, supplier bills, purchase orders and credit notes" />
+      <DigitalPageHeader title="Xero Sync Status" subtitle="Import and monitor Xero financial records in the CRM" />
       <div className="card" style={{ marginTop: 18, padding: 22 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <div><div style={{ fontSize: 17, fontWeight: 700, color: "#172b3a" }}>Xero organisation</div><div style={{ fontSize: 13, color: "#667085", marginTop: 5 }}>{connection?.connected ? connection.tenantName : "No Xero organisation connected"}</div></div>
@@ -119,7 +123,7 @@ export default function XeroSyncStatus() {
       {error && <div style={{ background: "#fef2f2", color: "#991b1b", border: "1px solid #fecaca", padding: 12, borderRadius: 8, marginBottom: 14 }}>{error}</div>}
       {notice && <div style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", padding: 12, borderRadius: 8, marginBottom: 14 }}>{notice}</div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 18 }}>
-        <div className="card" style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Sales invoices + supplier bills + purchase orders + credit notes</div></div>
+        <div className="card" style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>All imported Xero document and accounting records</div></div>
         {types.map(type => <div className="card" key={type.key} style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>{type.label} imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(counts[type.key])}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents currently stored</div></div>)}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 14 }}>
