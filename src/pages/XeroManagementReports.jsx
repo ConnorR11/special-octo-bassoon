@@ -313,10 +313,11 @@ export default function XeroManagementReports({onSelectDeal}) {
             <button type="button" className="xr-link-button" onClick={()=>{setAllocationDealId("");setAllocationSearch("");}}>Change contract</button>
           </div>
           <p className="xr-muted xr-note">Showing invoice and supplier bill lines already allocated to this contract, plus unallocated lines where the contract number appears in the line description, item code, document number or reference. Lines allocated to another contract are not shown.</p>
-          {table(["Type","Document","Date","Description","Nominal code","Amount ex VAT","Allocation"],allocationLines.map(line=>[
+          {table(["Type","Document","Date","Status","Description","Nominal code","Amount ex VAT","Allocation"],allocationLines.map(line=>[
             line.doc.document_type==="ACCREC"?"Sales invoice":"Supplier bill",
             line.doc.document_number||line.doc.reference||"—",
             line.doc.document_date||"—",
+            line.doc.status||"—",
             line.description||line.item_code||"—",
             line.account_code||"—",
             money(line.line_amount),
