@@ -37,7 +37,7 @@ export default function UnallocatedLines() {
         const names = {};
         (nominalRows || []).forEach(row => {
           const category = String(row.category || "").trim();
-          if (category && category !== "Uncategorised" && category !== "Fixed") {
+          if (category && category !== "Uncategorised" && category !== "Fixed" && category.toLowerCase() !== "marketing") {
             (codes[category] ||= []).push(String(row.code));
           }
           names[String(row.code)] = row.name;
