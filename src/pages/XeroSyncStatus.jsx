@@ -101,6 +101,45 @@ export default function XeroSyncStatus() {
     }
   };
 
+  const runAllImports = async () => {
+    if (running) return;
+    setRunning("ALL");
+    setError("");
+    setNotice("");
+    const summaries = [];
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData?.session?.access_token;
+      if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
+      for (const type of types) {
+        let complete = false;
+        let batches = 0;
+        let imported = 0;
+        while (!complete && batches < 20) {
+          const { data, error: invokeError } = await supabase.functions.invoke(type.fn, {
+            body: type.generic ? { action: "sync", documentType: type.key } : { action: "sync" },
+            headers: { Authorization: "Bearer " + token }
+          });
+          if (invokeError) throw new Error(type.label + ": " + invokeError.message);
+          if (data?.error) throw new Error(type.label + ": " + data.error);
+          complete = data?.complete === true;
+          imported += Number(data?.imported || 0);
+          batches += 1;
+          setNotice("Importing all Xero records… " + type.label + ": " + number(imported) + " imported" + (complete ? " (complete)." : " (continuing…)"));
+          if (!complete && batches >= 20) throw new Error(type.label + " has more records remaining. Run Import all again to continue.");
+        }
+        summaries.push(type.label + ": " + number(imported));
+      }
+      setNotice("All Xero imports completed. " + summaries.join(" · "));
+    } catch (e) {
+      setError(e?.message || "One or more Xero imports failed. You can run Import all again; existing records are updated rather than duplicated.");
+    } finally {
+      setRunning("");
+      await load(true);
+    }
+  };
+
   const totalImported = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
 
   return (
@@ -122,6 +161,10 @@ export default function XeroSyncStatus() {
       </div>
       {error && <div style={{ background: "#fef2f2", color: "#991b1b", border: "1px solid #fecaca", padding: 12, borderRadius: 8, marginBottom: 14 }}>{error}</div>}
       {notice && <div style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", padding: 12, borderRadius: 8, marginBottom: 14 }}>{notice}</div>}
+      <div className="card" style={{ padding: 18, marginBottom: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
+        <div><div style={{ fontWeight: 700, fontSize: 16 }}>Import all Xero records</div><div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs each available import in sequence: sales invoices, supplier bills, purchase orders, credit notes, manual journals, general journals, bank transactions and payments.</div></div>
+        <button className="btn btn-primary" onClick={runAllImports} disabled={!!running || loading || !connection?.connected}>{running === "ALL" ? "Importing all records…" : "Import all"}</button>
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 18 }}>
         <div className="card" style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>All imported Xero document and accounting records</div></div>
         {types.map(type => <div className="card" key={type.key} style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>{type.label} imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(counts[type.key])}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents currently stored</div></div>)}
