@@ -101,22 +101,10 @@ export default function SalesPercentByBranch() {
       Comms: row.comms,
       "Sales %": row.salesPercent == null ? "" : row.salesPercent / 100,
     }))
-    const detail = lines.map(line => ({
-      Date: line.xero_documents?.document_date || "",
-      Type: "Comms",
-      "Xero document": line.xero_documents?.document_number || "",
-      Payee: line.xero_documents?.contact_name || "",
-      Contract: line.deal?.contract_number || "",
-      Customer: line.deal?.customer_name || "",
-      Branch: line.deal?.branch || "Unallocated",
-      Description: line.description || "",
-      Amount: Number(line.line_amount || 0),
-    }))
     const wb = XLSX.utils.book_new()
     const summarySheet = XLSX.utils.json_to_sheet(summary)
     summarySheet["!cols"] = [{ wch: 22 }, { wch: 10 }, { wch: 16 }, { wch: 14 }, { wch: 12 }]
     XLSX.utils.book_append_sheet(wb, summarySheet, "Sales % by Branch")
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detail), "Xero Lines")
     XLSX.writeFile(wb, "sales-percent-by-branch.xlsx")
   }
 
@@ -144,12 +132,13 @@ export default function SalesPercentByBranch() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 12, marginBottom: 16 }}>
-        <div style={cardStyle}><div style={labelStyle}>NET SALES</div><div style={valueStyle}>{money(totals.salesValue)}</div><div style={{ color: "#8b969e", fontSize: 10, marginTop: 6 }}>{totals.deals.toLocaleString("en-GB")} deals</div></div>
-        <div style={cardStyle}><div style={labelStyle}>COMMS</div><div style={valueStyle}>{money(totals.comms)}</div><div style={{ color: "#8b969e", fontSize: 10, marginTop: 6 }}>Xero commission costs</div></div>
-        <div style={cardStyle}><div style={labelStyle}>OVERALL SALES %</div><div style={valueStyle}>{totalPercent.toFixed(2)}%</div><div style={{ color: "#8b969e", fontSize: 10, marginTop: 6 }}>Comms ÷ net sales</div></div>
-      </div>
-
+      <div style={{ background: "#fff", border: "1px solid #e4e9ee", borderRadius: 10, overflow: "hidden", padding: 16 }}>
+        {error && <div style={{ padding: 12, marginBottom: 12, background: "#fff7f1", border: "1px solid #f4dfd0", borderRadius: 8, color: "#9a4b16", fontSize: 12 }}>{error}</div>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 12, marginBottom: 16 }}>
+          <div style={cardStyle}><div style={labelStyle}>NET SALES</div><div style={valueStyle}>{money(totals.salesValue)}</div><div style={{ color: "#8b969e", fontSize: 10, marginTop: 6 }}>{totals.deals.toLocaleString("en-GB")} deals</div></div>
+          <div style={cardStyle}><div style={labelStyle}>COMMS</div><div style={valueStyle}>{money(totals.comms)}</div><div style={{ color: "#8b969e", fontSize: 10, marginTop: 6 }}>Xero commission costs</div></div>
+          <div style={cardStyle}><div style={labelStyle}>OVERALL SALES %</div><div style={valueStyle}>{totalPercent.toFixed(2)}%</div><div style={{ color: "#8b969e", fontSize: 10, marginTop: 6 }}>Comms ÷ net sales</div></div>
+        </div>
       {error && <div style={{ padding: 12, marginBottom: 12, background: "#fff7f1", border: "1px solid #f4dfd0", borderRadius: 8, color: "#9a4b16", fontSize: 12 }}>{error}</div>}
       <div style={{ background: "#fff", border: "1px solid #e4e9ee", borderRadius: 10, overflow: "hidden", marginBottom: 16 }}>
         <div style={{ padding: "12px 15px", borderBottom: "1px solid #eef1f3", color: "#263645", fontSize: 12, fontWeight: 800 }}>Sales % by branch <span style={{ color: "#71808c", fontWeight: 400, marginLeft: 8 }}>{formatDate(fromDate)} – {formatDate(toDate)}</span></div>
@@ -166,20 +155,6 @@ export default function SalesPercentByBranch() {
         </div>
       </div>
 
-      <div style={{ background: "#fff", border: "1px solid #e4e9ee", borderRadius: 10, overflow: "hidden" }}>
-        <div style={{ padding: "12px 15px", display: "flex", justifyContent: "space-between", borderBottom: "1px solid #eef1f3", color: "#64748b", fontSize: 11 }}>
-          <strong style={{ color: "#263645" }}>Xero commission lines</strong><span>{lines.length} lines · {formatDate(fromDate)} – {formatDate(toDate)}</span>
-        </div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 850, fontSize: 11 }}>
-            <thead><tr style={{ background: "#f8fafc", color: "#71808c", textAlign: "left" }}>{["Date", "Payee", "Contract", "Customer", "Branch", "Description", "Amount"].map(h => <th key={h} style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {loading ? <tr><td colSpan="7" style={{ padding: 32, textAlign: "center", color: "#8b969e" }}>Loading Xero commission lines…</td></tr> : !lines.length ? <tr><td colSpan="8" style={{ padding: 32, textAlign: "center", color: "#8b969e" }}>No Xero commission lines found for this date range.</td></tr> : lines.map(line => <tr key={line.id} style={{ borderTop: "1px solid #eef1f3" }}>
-                <td style={cellStyle}>{formatDate(line.xero_documents?.document_date)}</td><td style={cellStyle}>{line.xero_documents?.contact_name || "—"}</td><td style={cellStyle}>{line.deal?.contract_number || "Unlinked"}</td><td style={cellStyle}>{line.deal?.customer_name || "—"}</td><td style={cellStyle}>{line.deal?.branch || "Unallocated"}</td><td style={{ ...cellStyle, maxWidth: 300 }}>{line.description || "—"}</td><td style={{ ...cellStyle, textAlign: "right", fontWeight: 800 }}>{money(line.line_amount)}</td>
-              </tr>)}
-            </tbody>
-          </table>
-        </div>
       </div>
       <p style={{ margin: "10px 2px 0", color: "#8b969e", fontSize: 10 }}>Sales % = Xero Comms nominal 6100 ÷ net sales of deals with a commission paid-out date. Admin disbursements are excluded. The date range filters deal sale date. Only Xero lines linked to a deal can be attributed to a branch.</p>
     </section>
