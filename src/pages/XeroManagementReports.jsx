@@ -61,16 +61,27 @@ export default function XeroManagementReports({onSelectDeal}) {
   const revenue=sumLines("ACCREC"), costs=sumLines("ACCPAY"), gross=revenue-costs;
   const cashCollected=salesDocs.reduce((s,d)=>s+Math.max(0,Number(d.amount_paid||0)),0);
   const cashPaid=billDocs.reduce((s,d)=>s+Math.max(0,Number(d.amount_paid||0)),0);
-  const profitRows=useMemo(()=>{
+  const profitLoss=useMemo(()=>{
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"Uncategorised")]));
-    const groups=new Map();
-    periodLines.filter(l=>["ACCREC","ACCPAY"].includes(docMap.get(l.document_id)?.document_type)).forEach(l=>{
-      const d=docMap.get(l.document_id), type=d.document_type;
-      const category=isAdminFeeLine(l)?"Admin Fees":(categoryByCode[String(l.account_code||"")]||"Uncategorised");
-      const key=type+"|"+category;const r=groups.get(key)||{type,category,amount:0,lines:0};
-      r.amount+=Number(l.line_amount||0);r.lines++;groups.set(key,r);
+    const totals={turnover:new Map(),costOfSales:new Map(),adminCosts:new Map(),otherIncome:new Map()};
+    periodLines.filter(line=>["ACCREC","ACCPAY"].includes(docMap.get(line.document_id)?.document_type)).forEach(line=>{
+      const doc=docMap.get(line.document_id);
+      const category=categoryByCode[String(line.account_code||"")]||"Uncategorised";
+      const amount=Number(line.line_amount||0);
+      let sectionKey;
+      if(doc.document_type==="ACCREC"){
+        sectionKey=category==="Revenue"||category==="Admin Fees"?"turnover":"otherIncome";
+      }else{
+        sectionKey=["Survey","Product","Plastics","Fitter","Paperwork"].includes(category)?"costOfSales":"adminCosts";
+      }
+      const group=totals[sectionKey].get(category)||{category,amount:0,lines:0};
+      group.amount+=amount;group.lines++;totals[sectionKey].set(category,group);
     });
-    return [...groups.values()].sort((a,b)=>a.type.localeCompare(b.type)||a.category.localeCompare(b.category));
+    const sum=map=>[...map.values()].reduce((total,row)=>total+row.amount,0);
+    const turnover=sum(totals.turnover),costOfSales=sum(totals.costOfSales),adminCosts=sum(totals.adminCosts),otherIncome=sum(totals.otherIncome);
+    const grossProfit=turnover-costOfSales;
+    const operatingProfit=grossProfit-adminCosts;
+    return {totals,turnover,costOfSales,adminCosts,otherIncome,grossProfit,operatingProfit};
   },[periodLines,docMap,nominalRows]);
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const categories=["Revenue",...jobCostCategories];
@@ -187,7 +198,36 @@ export default function XeroManagementReports({onSelectDeal}) {
         <div className="xr-panel"><h3 className="font-semibold mb-2">Profit & loss summary</h3>{table(["Measure","Amount"],[["Revenue",money(revenue)],["Cost of sales / supplier bills",money(costs)],["Gross profit",money(gross)],["Gross margin",fmtPct(revenue?gross/revenue*100:NaN)]])}</div>
         <p className="xr-muted">This first version calculates revenue and supplier costs from imported invoice and bill lines. Overheads and operating profit require the complete Xero nominal ledger / trial balance import.</p>
       </>}
-      {section==="profit-loss"&&<><div className="xr-kpis xr-kpis-three">{card("Revenue",revenue)}{card("Supplier costs",costs)}{card("Gross profit",gross)}</div><div className="xr-panel"><h3 className="font-semibold mb-2">Category breakdown</h3>{table(["Document type","Category","Lines","Net amount"],profitRows.map(r=>[r.type==="ACCREC"?"Sales invoices":"Supplier bills",r.category,r.lines,money(r.amount)]))}</div><p className="xr-muted">Values are grouped by the management categories assigned in Chart of Accounts, rather than individual nominal codes. Lines without an assigned category are grouped under Uncategorised. Operating profit and net profit are not yet complete because this report currently uses imported invoice and supplier bill lines only.</p></>}
+      {section==="profit-loss"&&<>
+        <div className="xr-panel" style={{padding:"28px 30px",maxWidth:1100,margin:"0 auto"}}>
+          <h2 style={{fontSize:26,fontWeight:700,marginBottom:4}}>Profit and Loss</h2>
+          <div style={{fontSize:14,marginBottom:3}}>Homeshield Scotland Limited</div>
+          <div className="xr-muted" style={{marginBottom:34}}>For the period {new Date(from+"T00:00:00").toLocaleDateString("en-GB")} to {new Date(to+"T00:00:00").toLocaleDateString("en-GB")}</div>
+          <div style={{display:"flex",justifyContent:"flex-end",fontWeight:600,padding:"0 12px 8px"}}>{new Date(to+"T00:00:00").getFullYear()}</div>
+          <table className="xr-table" style={{width:"100%"}}>
+            <tbody>
+              {[
+                {title:"Turnover",key:"turnover",total:profitLoss.turnover},
+                {title:"Cost of Sales",key:"costOfSales",total:profitLoss.costOfSales},
+                {title:"Gross Profit",total:profitLoss.grossProfit,subtotal:true},
+                {title:"Administrative Costs",key:"adminCosts",total:profitLoss.adminCosts},
+                {title:"Operating Profit",total:profitLoss.operatingProfit,subtotal:true},
+                {title:"Other Income",key:"otherIncome",total:profitLoss.otherIncome},
+                {title:"Profit on Ordinary Activities Before Taxation",total:null,unavailable:true},
+                {title:"Profit after Taxation",total:null,unavailable:true}
+              ].map(sectionRow=><React.Fragment key={sectionRow.title}>
+                <tr><td colSpan="2" style={{fontWeight:700,borderTop:"1px solid #b8b8b8",paddingTop:sectionRow.subtotal?10:8}}>{sectionRow.title}</td></tr>
+                {sectionRow.key&&[...profitLoss.totals[sectionRow.key].values()].sort((a,b)=>a.category.localeCompare(b.category)).map(row=><tr key={sectionRow.key+row.category}>
+                  <td style={{paddingLeft:24}}>{row.category}</td><td style={{textAlign:"right",width:180,fontVariantNumeric:"tabular-nums"}}>{money(row.amount)}</td>
+                </tr>)}
+                {sectionRow.total!==null&&sectionRow.total!==undefined&&<tr><td style={{fontWeight:700,paddingLeft:24}}>Total {sectionRow.title}</td><td style={{textAlign:"right",fontWeight:700,fontVariantNumeric:"tabular-nums"}}>{money(sectionRow.total)}</td></tr>}
+                {sectionRow.unavailable&&<tr><td style={{paddingLeft:24}} className="xr-muted">Not available from the currently imported CRM transactions</td><td style={{textAlign:"right"}}>—</td></tr>}
+              </React.Fragment>)}
+            </tbody>
+          </table>
+          <p className="xr-muted xr-note" style={{marginTop:18}}>This is a CRM-calculated management report using imported sales invoice and supplier bill lines, grouped by the categories assigned in Chart of Accounts. Survey, Product, Plastics, Fitter and Paperwork are treated as Cost of Sales; remaining supplier bill categories are treated as Administrative Costs. Other Income, taxation and adjustments not represented by imported invoices or bills are not included, so Operating Profit is a partial management figure rather than a complete statutory result.</p>
+        </div>
+      </>}
       {section==="cashflow"&&<><div className="xr-kpis xr-kpis-three">{card("Cash received (recorded paid)",cashCollected)}{card("Cash paid (recorded paid)",cashPaid)}{card("Net cash movement",cashCollected-cashPaid)}</div><div className="xr-panel"><h3 className="font-semibold">Cashflow data coverage</h3><p className="xr-muted xr-note">Based on the amount_paid field on imported Xero invoices and bills. The current import does not contain individual payment transactions or payment dates for partial payments, so this is a recorded-paid summary, not a fully date-accurate cashflow statement. We should import Xero Payments and Bank Transactions to complete this view.</p></div>{table(["Type","Documents","Amount recorded paid"],[["Customer invoices",salesDocs.length,money(cashCollected)],["Supplier bills",billDocs.length,money(cashPaid)]])}</>}
       {section==="jobs"&&(
         <>
