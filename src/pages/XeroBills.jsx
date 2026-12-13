@@ -128,7 +128,7 @@ export default function XeroBills() {
       for (let from = 0; ; from += pageSize) {
         const { data: lines, error: linesError } = await supabase
           .from("xero_document_lines")
-          .select("id,document_id,description,item_code,quantity,unit_amount,line_amount,tax_amount")
+          .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,tax_amount")
           .in("document_id", idBatch)
           .range(from, from + pageSize - 1);
         if (linesError) throw linesError;
