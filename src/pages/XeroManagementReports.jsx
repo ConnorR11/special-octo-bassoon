@@ -309,15 +309,13 @@ export default function XeroManagementReports({onSelectDeal}) {
           </div>
           <div className="xr-panel xr-table-panel">
             {table(
-              ["Job","Revenue",...jobCostCategories,"Profit before Fixed","Fixed allocated","Profit after Fixed","Margin"],
+              ["Job","Revenue","Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed","Profit"],
               filteredDeals.map(d=>[
                 <button className="xr-link-button" onClick={()=>setSelectedDeal(d.id)}>{d.contract_number||d.customer_name||"View job"}</button>,
                 money(d.revenue),
-                ...jobCostCategories.map(category=>money(d.categoryCosts?.[category]||0)),
-                money(d.profitBeforeFixed),
-                money(d.fixedAllocation),
-                money(d.profit),
-                fmtPct(d.margin)
+                ...jobCostCategories.filter(category=>category!=="Fixed").map(category=>money(d.categoryCosts?.[category]||0)),
+                money(d.categoryCosts?.Fixed||0),
+                money(d.profit)
               ])
             )}
           </div>
