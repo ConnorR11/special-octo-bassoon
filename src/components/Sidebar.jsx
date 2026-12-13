@@ -126,7 +126,6 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={CalendarDays} label="Appointments" active={isActive("appointments")} onClick={() => navigate("appointments")}/>
             <NavItem icon={FileText} label="Deals" active={isActive("contracts")} onClick={() => navigate("contracts")}/>
             <NavItem icon={FileCheck} label="RTS List" active={isActive("rts-list")} onClick={() => navigate("rts-list")}/>
-            <NavItem icon={PoundSterling} label="Commissions" active={isActive("commissions")} onClick={() => navigate("commissions")}/>
             <NavItem icon={Trophy} label="Sales KPI" active={isActive("sales-kpi")} onClick={() => navigate("sales-kpi")}/>
             <NavItem icon={ClipboardCheck} label="Outstanding Solar Surveys" active={isActive("outstanding-solar-surveys")} onClick={() => navigate("outstanding-solar-surveys")}/>
             <NavItem icon={FileText} label="Quotes To Work" active={isActive("quotes-to-work")} onClick={() => navigate("quotes-to-work")} disabled={!canAccessQuotesToWork} locked={!canAccessQuotesToWork}/>
@@ -190,6 +189,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={RefreshCw} label="Xero Bills" active={isActive("xero")} onClick={() => navigate("xero")} disabled={!isAdministrator} locked={!isAdministrator}/>
             <NavItem icon={BarChart3} label="Xero Management Reports" active={isActive("xero-management-reports")} onClick={() => navigate("xero-management-reports")}/>
             <NavItem icon={Receipt} label="Unallocated Lines" active={isActive("unallocated-lines")} onClick={() => navigate("unallocated-lines")}/>
+            <NavItem icon={PoundSterling} label="Sales Commission" active={isActive("commissions")} onClick={() => navigate("commissions")}/>
             <NavItem icon={CreditCard} label="Balances" active={isActive("balances")} onClick={() => navigate("balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
             <NavItem icon={Lock} label="Permissions" active={isActive("permissions")} onClick={() => navigate("permissions")}/>
 
