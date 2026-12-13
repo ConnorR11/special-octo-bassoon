@@ -107,24 +107,39 @@ export default function XeroManagementReports({onSelectDeal}) {
   const supplierRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const name=docMap.get(l.document_id)?.contact_name||"Unknown supplier";const r=m.get(name)||{name,spend:0,lines:0};r.spend+=Number(l.line_amount||0);r.lines++;m.set(name,r)});return [...m.values()].sort((a,b)=>b.spend-a.spend)},[periodLines,docMap]);
   const productRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const k=(l.item_code||l.description||"Unspecified").toLowerCase();const r=m.get(k)||{product:l.description||l.item_code||"Unspecified",supplier:docMap.get(l.document_id)?.contact_name||"Unknown",quantity:0,cost:0,count:0};r.quantity+=Number(l.quantity||0);r.cost+=Number(l.line_amount||0);r.count++;m.set(k,r)});return [...m.values()].sort((a,b)=>b.cost-a.cost)},[periodLines,docMap]);
   const departmentRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>["ACCREC","ACCPAY"].includes(docMap.get(l.document_id)?.document_type)).forEach(l=>{const category=Array.isArray(l.tracking_categories)?l.tracking_categories.map(x=>x.option||x.name||"").filter(Boolean).join(" / "):"Uncategorised";const k=category||"Uncategorised";const r=m.get(k)||{name:k,revenue:0,cost:0};if(docMap.get(l.document_id)?.document_type==="ACCREC")r.revenue+=Number(l.line_amount||0);else r.cost+=Number(l.line_amount||0);m.set(k,r)});return [...m.values()].map(r=>({...r,profit:r.revenue-r.cost})).sort((a,b)=>b.profit-a.profit)},[periodLines,docMap]);
-  const invoicesMissingRows=useMemo(()=>{
-    const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
+  const [missingType,setMissingType]=useState("invoices");
+  const invoiceMissingCategories=["Revenue","Admin Fees"];
+  const billMissingCategories=jobCostCategories;
+  const missingRows=useMemo(()=>{
     const rows=deals.map(deal=>{
-      const attached=new Set();
+      const attachedInvoices=new Set();
+      const attachedBills=new Set();
       lines.forEach(line=>{
         if(line.deal_id!==deal.id)return;
         const doc=docMap.get(line.document_id);
-        if(!doc||isAdminFeeLine(line))return;
+        if(!doc)return;
         const category=categoryByCode[String(line.account_code||"")];
-        if(doc.document_type==="ACCREC"&&category==="Revenue")attached.add("Revenue");
-        if(doc.document_type==="ACCPAY"&&jobCostCategories.includes(category))attached.add(category);
+        if(doc.document_type==="ACCREC"){
+          if(isAdminFeeLine(line))attachedInvoices.add("Admin Fees");
+          else if(category==="Revenue")attachedInvoices.add("Revenue");
+        }
+        if(doc.document_type==="ACCPAY"&&!isAdminFeeLine(line)&&jobCostCategories.includes(category)){
+          attachedBills.add(category);
+        }
       });
-      const missing=categories.filter(category=>!attached.has(category));
-      return {...deal,missing};
-    }).filter(deal=>deal.missing.length>0);
-    return rows.sort((a,b)=>a.missing.length-b.missing.length||String(a.contract_number||"").localeCompare(String(b.contract_number||"")));
+      return {
+        ...deal,
+        missingInvoices:invoiceMissingCategories.filter(category=>!attachedInvoices.has(category)),
+        missingBills:billMissingCategories.filter(category=>!attachedBills.has(category))
+      };
+    });
+    return {
+      invoices:rows.filter(deal=>deal.missingInvoices.length>0).sort((a,b)=>a.missingInvoices.length-b.missingInvoices.length||String(a.contract_number||"").localeCompare(String(b.contract_number||""))),
+      bills:rows.filter(deal=>deal.missingBills.length>0).sort((a,b)=>a.missingBills.length-b.missingBills.length||String(a.contract_number||"").localeCompare(String(b.contract_number||"")))
+    };
   },[deals,lines,docMap,nominalRows]);
-  const filteredMissingDeals=invoicesMissingRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const filteredMissingDeals=(missingRows[missingType]||[]).filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
   const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
   const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
@@ -187,21 +202,25 @@ export default function XeroManagementReports({onSelectDeal}) {
         </>
       )}
       {section==="invoices-missing"&&<>
+        <div className="xr-tabs">
+          <button onClick={()=>setMissingType("invoices")} className={`xr-tab ${missingType==="invoices"?"active":""}`}>Invoices ({missingRows.invoices.length})</button>
+          <button onClick={()=>setMissingType("bills")} className={`xr-tab ${missingType==="bills"?"active":""}`}>Bills ({missingRows.bills.length})</button>
+        </div>
         <div className="xr-search-row">
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" className="xr-search"/>
-          <span className="xr-muted">{filteredMissingDeals.length} deals missing at least one category invoice</span>
+          <span className="xr-muted">{filteredMissingDeals.length} deals missing {missingType==="invoices"?"an invoice":"a supplier bill"} category</span>
         </div>
         <div className="xr-panel xr-table-panel">
           {table(
-            ["Job","Customer","Postcode","Missing invoice categories"],
+            ["Job","Customer","Postcode",missingType==="invoices"?"Missing invoice categories":"Missing bill categories"],
             filteredMissingDeals.map(deal=>[
               <button className="xr-link-button" onClick={()=>onSelectDeal&&onSelectDeal(deal)}>{deal.contract_number||deal.customer_name||"Open job"}</button>,
               deal.customer_name||"—",
               deal.postcode||"—",
-              deal.missing.join(", ")
+              (missingType==="invoices"?deal.missingInvoices:deal.missingBills).join(", ")
             ])
           )}
-          <p className="xr-muted xr-note">A category is treated as covered when an invoice or supplier bill line is allocated to the deal and its Xero nominal code is assigned to that category. Revenue requires a sales invoice line categorised as Revenue; the ten cost categories require supplier bill lines. Admin fee lines and purchase orders are excluded. This view includes all deals and is not restricted by the report date range.</p>
+          <p className="xr-muted xr-note">Invoices checks Revenue and Admin Fees against allocated sales invoice lines. Admin fees are identified by nominal code 4100 or an Admin Fee line description. Bills checks the ten Job Profitability cost categories against allocated supplier bill lines. This includes all deals regardless of the report date range; purchase orders do not count as bills.</p>
         </div>
       </>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
