@@ -103,7 +103,8 @@ export default function UnallocatedLines() {
 
   const visibleLines = unallocatedLines.filter(line => line.category === activeCategory &&
     [line.doc.document_number, line.doc.contact_name, line.description, line.item_code, line.account_code, line.nominalName]
-      .join(" ").toLowerCase().includes(search.toLowerCase()));
+      .join(" ").toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => Number(b.line_amount || 0) - Number(a.line_amount || 0));
 
   async function allocateLine(lineId, dealId) {
     setSavingLine(lineId);
