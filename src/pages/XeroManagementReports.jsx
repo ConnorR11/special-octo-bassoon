@@ -41,7 +41,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       if(live){setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));setNominalRows(nominalRows||[]);}
       const allDocs=[]; const size=1000;
       for(let offset=0;;offset+=size){
-        const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
+        const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
         if(error) throw error; allDocs.push(...(data||[])); if(!data||data.length<size)break;
       }
       const allLines=[]; const ids=allDocs.map(x=>x.id);
@@ -71,16 +71,20 @@ export default function XeroManagementReports({onSelectDeal}) {
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"Uncategorised")]));
     const totals={turnover:new Map(),costOfSales:new Map(),adminCosts:new Map(),otherIncome:new Map()};
     const sums={}; years.forEach(year=>sums[year]={turnover:0,costOfSales:0,adminCosts:0,otherIncome:0});
-    lines.filter(line=>["ACCREC","ACCPAY"].includes(docMap.get(line.document_id)?.document_type)).forEach(line=>{
-      const doc=docMap.get(line.document_id);
-      const year=Number(String(doc.document_date||"").slice(0,4));
-      if(!years.includes(year)) return;
-      const category=categoryByCode[String(line.account_code||"")]||"Uncategorised";
-      const amount=Number(line.line_amount||0);
-      const sectionKey=doc.document_type==="ACCREC"?(category==="Revenue"||category==="Admin Fees"?"turnover":"otherIncome"):(["Survey","Product","Plastics","Fitter","Paperwork"].includes(category)?"costOfSales":"adminCosts");
-      const group=totals[sectionKey].get(category)||{category,byYear:{2024:0,2025:0,2026:0}};
-      group.byYear[year]+=amount; totals[sectionKey].set(category,group); sums[year][sectionKey]+=amount;
-    });
+     lines.filter(line=>["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT"].includes(docMap.get(line.document_id)?.document_type)).forEach(line=>{
+       const doc=docMap.get(line.document_id);
+       const year=Number(String(doc.document_date||"").slice(0,4));
+       if(!years.includes(year)) return;
+       const type=doc.document_type;
+       const isSales=type==="ACCREC"||type==="ACCRECCREDIT";
+       const isCredit=type==="ACCRECCREDIT"||type==="ACCPAYCREDIT";
+       const category=categoryByCode[String(line.account_code||"")]||"Uncategorised";
+       // Credit notes reverse the original invoice/bill value, regardless of the stored line sign.
+       const amount=Number(line.line_amount||0)*(isCredit?-1:1);
+       const sectionKey=isSales?(category==="Revenue"||category==="Admin Fees"?"turnover":"otherIncome"):(["Survey","Product","Plastics","Fitter","Paperwork"].includes(category)?"costOfSales":"adminCosts");
+       const group=totals[sectionKey].get(category)||{category,byYear:{2024:0,2025:0,2026:0}};
+       group.byYear[year]+=amount; totals[sectionKey].set(category,group); sums[year][sectionKey]+=amount;
+     });
     years.forEach(year=>{sums[year].grossProfit=sums[year].turnover-sums[year].costOfSales;sums[year].operatingProfit=sums[year].grossProfit-sums[year].adminCosts;});
     return {years,totals,sums};
   },[lines,docMap,nominalRows]);
