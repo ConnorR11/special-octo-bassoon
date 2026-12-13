@@ -76,7 +76,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
       "quotes-to-work": 4,
       "marketing-dashboard": 3,
       "canvasser-kpi": 3,
-      balances: 4,
+      balances: 4, "job-balances": 4,
       mi: 4, seo: 4, reviews: 4, users: 4, tasks: 4, "daily-reports": 4,
       templates: 4, "integration-logs": 4, global: 4, "data-spend": 4, "map-of-installs": 4, "installations-performance": 4, "digital-team": 4,
     }[route]
@@ -156,6 +156,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           <Folder visible={canSeeFolder("finance")} title="Accounts" icon={PoundSterling} open={openFolders.finance} onClick={() => toggleFolder("finance")}>
             <NavItem icon={PoundSterling} label="Revenue" disabled/>
             <NavItem icon={CreditCard} label="Balances" active={isActive("balances")} onClick={() => navigate("balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
+            <NavItem icon={CreditCard} label="Job Balances" active={isActive("job-balances")} onClick={() => navigate("job-balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
             <NavItem icon={CreditCard} label="Payments" disabled/>
             <NavItem icon={Receipt} label="Invoices" disabled/>\n
           </Folder>
