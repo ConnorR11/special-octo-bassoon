@@ -29,6 +29,8 @@ export default function XeroManagementReports({onSelectDeal}) {
   const [allocationSearch,setAllocationSearch]=useState("");
   const [allocationDealId,setAllocationDealId]=useState("");
   const [allocationSaving,setAllocationSaving]=useState("");
+  const [autoAllocatingRevenue,setAutoAllocatingRevenue]=useState(false);
+  const [autoAllocationResult,setAutoAllocationResult]=useState(null);
   const [refresh,setRefresh]=useState(0);
 
   useEffect(()=>{let live=true; (async()=>{
@@ -211,6 +213,42 @@ export default function XeroManagementReports({onSelectDeal}) {
   },[deals,lines,docMap,nominalRows]);
   const filteredInvoiceReconciliation=invoiceReconciliationRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product,d.invoiceNumbers].join(" ").toLowerCase().includes(search.toLowerCase()));
   const allocationMatches=allocationSearch.trim()?deals.filter(deal=>[deal.contract_number,deal.customer_name,deal.postcode].some(value=>String(value||"").toLowerCase().includes(allocationSearch.trim().toLowerCase()))).slice(0,20):[];
+
+  const exactRevenueInvoiceMatches=useMemo(()=>{
+    const byContract=new Map();
+    deals.forEach(deal=>{
+      const key=String(deal.contract_number||"").trim();
+      if(!key)return;
+      const list=byContract.get(key)||[];
+      list.push(deal);
+      byContract.set(key,list);
+    });
+    return [...docMap.values()].filter(doc=>{
+      if(doc.document_type!=="ACCREC")return false;
+      const key=String(doc.reference||"").trim();
+      return key&&byContract.get(key)?.length===1;
+    }).map(doc=>({doc,deal:byContract.get(String(doc.reference||"").trim())[0],lines:lines.filter(line=>line.document_id===doc.id)}))
+      .filter(item=>item.lines.some(line=>!line.deal_id));
+  },[deals,docMap,lines]);
+  const autoAllocateRevenueInvoices=async()=>{
+    setAutoAllocatingRevenue(true);setAutoAllocationResult(null);setError("");
+    let allocatedLines=0,allocatedInvoices=0,skippedConflicts=0;
+    try{
+      for(const item of exactRevenueInvoiceMatches){
+        if(item.lines.some(line=>line.deal_id&&line.deal_id!==item.deal.id)){skippedConflicts++;continue;}
+        const unallocated=item.lines.filter(line=>!line.deal_id);
+        if(!unallocated.length)continue;
+        const {error:updateError}=await supabase.from("xero_document_lines").update({deal_id:item.deal.id}).eq("document_id",item.doc.id).is("deal_id",null);
+        if(updateError)throw updateError;
+        allocatedLines+=unallocated.length;
+        allocatedInvoices++;
+      }
+      const matchMap=new Map(exactRevenueInvoiceMatches.map(item=>[item.doc.id,item.deal.id]));
+      setLines(current=>current.map(line=>matchMap.has(line.document_id)&&!line.deal_id?{...line,deal_id:matchMap.get(line.document_id)}:line));
+      setAutoAllocationResult({allocatedInvoices,allocatedLines,skippedConflicts});
+    }catch(e){setError(e?.message||"Unable to automatically allocate matching revenue invoices.");}
+    finally{setAutoAllocatingRevenue(false);}
+  };
   const allocationDeal=deals.find(deal=>deal.id===allocationDealId);
   const allocationLines=allocationDeal?lines.filter(line=>{
     const doc=docMap.get(line.document_id);
@@ -251,6 +289,17 @@ export default function XeroManagementReports({onSelectDeal}) {
         <p className="xr-muted">This first version calculates revenue and supplier costs from imported invoice and bill lines. Overheads and operating profit require the complete Xero nominal ledger / trial balance import.</p>
       </>}
       {section==="allocate-lines"&&<>
+        <div className="xr-panel" style={{marginBottom:12}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+            <div>
+              <h3 className="font-semibold">Quick allocate revenue invoices</h3>
+              <p className="xr-muted xr-note">Matches each sales invoice Reference to one exact CRM contract number, then allocates all unallocated lines on that invoice. Ambiguous matches and invoices with lines already allocated to another deal are skipped.</p>
+              <p className="xr-muted">{exactRevenueInvoiceMatches.length} invoices have an exact, unique contract reference match.</p>
+            </div>
+            <button type="button" className="xr-primary-button" disabled={autoAllocatingRevenue||!exactRevenueInvoiceMatches.length} onClick={autoAllocateRevenueInvoices}>{autoAllocatingRevenue?"Allocating…":"Auto-allocate matching invoices"}</button>
+          </div>
+          {autoAllocationResult&&<p className="xr-muted" style={{marginTop:8}}>Allocated {autoAllocationResult.allocatedInvoices} invoices ({autoAllocationResult.allocatedLines} lines). Skipped {autoAllocationResult.skippedConflicts} invoices with lines already allocated to another deal.</p>}
+        </div>
         <div className="xr-panel">
           <h3 className="font-semibold mb-2">Find a contract</h3>
           <input value={allocationSearch} onChange={e=>{setAllocationSearch(e.target.value);setAllocationDealId("");}} placeholder="Search contract number, customer or postcode" className="xr-search" style={{width:"min(100%,520px)"}}/>
