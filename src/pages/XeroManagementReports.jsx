@@ -346,7 +346,7 @@ export default function XeroManagementReports({onSelectDeal}) {
           <div style={{fontSize:14,marginBottom:3}}>Homeshield Scotland Limited</div>
           <div className="xr-muted" style={{marginBottom:34}}>Financial years 2024, 2025 and 2026</div>
           <table className="xr-table" style={{width:"100%"}}>
-            <thead><tr><th style={{textAlign:"left"}}>Account</th>{profitLoss.years.map(year=><th key={year} style={{textAlign:"right"}}>{year}</th>)}</tr></thead>
+            <thead><tr><th style={{textAlign:"left"}}>Account</th>{profitLoss.years.map(year=><React.Fragment key={year}><th style={{textAlign:"right"}}>{year}</th><th style={{textAlign:"right",whiteSpace:"nowrap"}}>% of turnover</th></React.Fragment>)}</tr></thead>
             <tbody>
               {[
                 {title:"Turnover",key:"turnover"},
@@ -356,11 +356,11 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {title:"Operating Profit",key:"operatingProfit",subtotal:true},
                 {title:"Other Income",key:"otherIncome"}
               ].map(sectionRow=><React.Fragment key={sectionRow.title}>
-                <tr><td colSpan="4" style={{fontWeight:700,borderTop:"1px solid #b8b8b8",paddingTop:sectionRow.subtotal?10:8}}>{sectionRow.title}</td></tr>
+                <tr><td colSpan="7" style={{fontWeight:700,borderTop:"1px solid #b8b8b8",paddingTop:sectionRow.subtotal?10:8}}>{sectionRow.title}</td></tr>
                 {sectionRow.key in profitLoss.totals&&[...profitLoss.totals[sectionRow.key].values()].sort((a,b)=>a.category.localeCompare(b.category)).map(row=><tr key={sectionRow.key+row.category}>
-                  <td style={{paddingLeft:24}}>{row.category}</td>{profitLoss.years.map(year=><td key={year} style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{money(row.byYear[year])}</td>)}
+                  <td style={{paddingLeft:24}}>{row.category}</td>{profitLoss.years.map(year=>{const amount=row.byYear[year]||0;const turnover=profitLoss.sums[year].turnover;return <React.Fragment key={year}><td style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{money(amount)}</td><td style={{textAlign:"right",color:"#64748b",fontVariantNumeric:"tabular-nums"}}>{turnover?((amount/turnover)*100).toFixed(1)+"%":"—"}</td></React.Fragment>;})}
                 </tr>)}
-                <tr><td style={{fontWeight:700,paddingLeft:24}}>Total {sectionRow.title}</td>{profitLoss.years.map(year=><td key={year} style={{textAlign:"right",fontWeight:700}}>{money(profitLoss.sums[year][sectionRow.key])}</td>)}</tr>
+                <tr><td style={{fontWeight:700,paddingLeft:24}}>Total {sectionRow.title}</td>{profitLoss.years.map(year=>{const amount=profitLoss.sums[year][sectionRow.key]||0;const turnover=profitLoss.sums[year].turnover;return <React.Fragment key={year}><td style={{textAlign:"right",fontWeight:700}}>{money(amount)}</td><td style={{textAlign:"right",fontWeight:700,color:"#64748b"}}>{turnover?((amount/turnover)*100).toFixed(1)+"%":"—"}</td></React.Fragment>;})}</tr>
               </React.Fragment>)}
             </tbody>
           </table>
