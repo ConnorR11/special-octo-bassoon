@@ -161,7 +161,7 @@ export default function UnallocatedLines() {
           <option value="purchase_orders">Purchase orders</option>
         </select>
         <button type="button" onClick={importNext250} disabled={importing || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importing || loading ? "not-allowed" : "pointer", opacity: importing || loading ? 0.65 : 1 }}>{importing ? "Importing up to 250…" : "Import next 250"}</button>
-        <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={importingBills || importingInvoices} style={{ padding: "8px 12px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", cursor: "pointer" }}>Refresh</button>
+        <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={importing} style={{ padding: "8px 12px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", cursor: "pointer" }}>Refresh</button>
       </div>
     </div>
     {importResult && <div style={{ margin: "0 0 12px", fontSize: 12, color: "#667085" }}>{importResult.complete ? "Import complete" : "Batch imported"} · {importResult.imported || 0} {importResult.label} · {importResult.lineCount || 0} lines</div>}
