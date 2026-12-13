@@ -17,6 +17,9 @@ export default function XeroManagementReports({onSelectDeal}) {
   const [to,setTo]=useState(defaultTo);
   const [docs,setDocs]=useState([]);
   const [nominalCodes,setNominalCodes]=useState({});
+  const [nominalRows,setNominalRows]=useState([]);
+  const [nominalSearch,setNominalSearch]=useState("");
+  const [savingCode,setSavingCode]=useState("");
   const [lines,setLines]=useState([]);
   const [deals,setDeals]=useState([]);
   const [loading,setLoading]=useState(true);
@@ -28,9 +31,9 @@ export default function XeroManagementReports({onSelectDeal}) {
   useEffect(()=>{let live=true; (async()=>{
     setLoading(true);setError("");
     try {
-      const {data:nominalRows,error:nominalError}=await supabase.from("xero_nominal_codes").select("code,name");
+      const {data:nominalRows,error:nominalError}=await supabase.from("xero_nominal_codes").select("code,name,category");
       if(nominalError) throw nominalError;
-      if(live)setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));
+      if(live){setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));setNominalRows(nominalRows||[]);}
       const allDocs=[]; const size=1000;
       for(let offset=0;;offset+=size){
         const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCPAY","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
@@ -83,7 +86,10 @@ export default function XeroManagementReports({onSelectDeal}) {
   const productRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const k=(l.item_code||l.description||"Unspecified").toLowerCase();const r=m.get(k)||{product:l.description||l.item_code||"Unspecified",supplier:docMap.get(l.document_id)?.contact_name||"Unknown",quantity:0,cost:0,count:0};r.quantity+=Number(l.quantity||0);r.cost+=Number(l.line_amount||0);r.count++;m.set(k,r)});return [...m.values()].sort((a,b)=>b.cost-a.cost)},[periodLines,docMap]);
   const departmentRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>["ACCREC","ACCPAY"].includes(docMap.get(l.document_id)?.document_type)).forEach(l=>{const category=Array.isArray(l.tracking_categories)?l.tracking_categories.map(x=>x.option||x.name||"").filter(Boolean).join(" / "):"Uncategorised";const k=category||"Uncategorised";const r=m.get(k)||{name:k,revenue:0,cost:0};if(docMap.get(l.document_id)?.document_type==="ACCREC")r.revenue+=Number(l.line_amount||0);else r.cost+=Number(l.line_amount||0);m.set(k,r)});return [...m.values()].map(r=>({...r,profit:r.revenue-r.cost})).sort((a,b)=>b.profit-a.profit)},[periodLines,docMap]);
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
-  const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"]];
+  const tabs=[["overview","Overview"],["profit-loss","Profit & Loss"],["cashflow","Cashflow"],["jobs","Job Profitability"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
+  const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
+  const categories=["Revenue","Cost of Sales","Operating Expenses","Other Income","Finance Costs","Assets","Liabilities","Equity","Disbursements","Other / Review"];
+  const filteredNominalRows=nominalRows.filter(row=>(String(row.code)+" "+String(row.name)).toLowerCase().includes(nominalSearch.toLowerCase()));
   const table=(headers,rows)=> <div className="xr-table-wrap"><table className="xr-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>):<tr><td className="xr-empty" colSpan={headers.length}>No records in this period.</td></tr>}</tbody></table></div>;
   const card=(label,value,sub)=> <div className="rounded-xl border bg-white p-4 shadow-sm"><div className="xr-muted">{label}</div><div className="text-2xl font-semibold mt-1">{money(value)}</div>{sub&&<div className="text-xs text-gray-500 mt-1">{sub}</div>}</div>;
   return <section className="xero-reports">
@@ -108,6 +114,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
       {section==="departments"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Tracking category performance</h3>{table(["Tracking category","Revenue","Costs","Contribution"],departmentRows.map(r=>[r.name,money(r.revenue),money(r.cost),money(r.profit)]))}<p className="xr-muted xr-note">Department reporting uses Xero tracking categories on invoice and bill lines. Lines without tracking categories appear as Uncategorised.</p></div>}
       {section==="suppliers"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier spend</h3>{table(["Supplier","Bill lines","Spend ex VAT"],supplierRows.map(r=>[r.name,r.lines,money(r.spend)]))}</div>}
+      {section==="chart-of-accounts"&&<div className="xr-panel"><div className="flex items-center justify-between gap-3 flex-wrap mb-3"><div><h3 className="font-semibold">Chart of Accounts</h3><p className="xr-muted">Assign a management category to each Xero nominal code. Changes save immediately.</p></div><input value={nominalSearch} onChange={e=>setNominalSearch(e.target.value)} placeholder="Search code or account name" className="xr-search"/></div><div className="xr-table-wrap"><table className="xr-table"><thead><tr><th>Code</th><th>Account name</th><th>Category</th><th>Status</th></tr></thead><tbody>{filteredNominalRows.map(row=><tr key={row.code}><td>{row.code}</td><td>{row.name}</td><td><select value={row.category||""} onChange={e=>saveNominalCategory(row.code,e.target.value)} className="xr-date-input" style={{minWidth:190}}><option value="">Select category…</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}</select></td><td>{savingCode===row.code?"Saving…":row.category?"Categorised":"Needs category"}</td></tr>)}{!filteredNominalRows.length&&<tr><td colSpan="4" className="xr-empty">No nominal codes found.</td></tr>}</tbody></table></div><p className="xr-muted xr-note">{nominalRows.filter(row=>row.category).length} of {nominalRows.length} nominal codes categorised.</p></div>}
     </>}
   </section>;
 }
