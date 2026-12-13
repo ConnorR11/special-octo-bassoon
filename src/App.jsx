@@ -61,7 +61,7 @@ import UnitWork from "./pages/UnitWork"
 import NAPITSignOff from "./pages/NAPITSignOff"
 import HomeshieldMCS from "./pages/HomeshieldMCS"
 import SolarTimeline from "./pages/SolarTimeline"
-import XeroBills from "./pages/XeroBills"
+
 import XeroManagementReports from "./pages/XeroManagementReports"
 import UnallocatedLines from "./pages/UnallocatedLines"
 import XeroSyncStatus from "./pages/XeroSyncStatus"
@@ -277,7 +277,7 @@ function App() {
 
   let pageContent
   if (page === "xero") {
-    pageContent = <XeroBills/>
+
   } else if (page === "sms") {
     pageContent = <SMSInbox/>
   } else if (page === "contract-file") {
