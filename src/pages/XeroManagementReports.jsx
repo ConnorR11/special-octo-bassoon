@@ -79,14 +79,20 @@ export default function XeroManagementReports({onSelectDeal}) {
       }else{
         sectionKey=["Survey","Product","Plastics","Fitter","Paperwork"].includes(category)?"costOfSales":"adminCosts";
       }
-      const group=totals[sectionKey].get(category)||{category,amount:0,lines:0};
+      const group=totals[sectionKey].get(category)||{category,assigned:0,unassigned:0,amount:0,lines:0};
+      if(line.deal_id) group.assigned+=amount;
+      else group.unassigned+=amount;
       group.amount+=amount;group.lines++;totals[sectionKey].set(category,group);
     });
-    const sum=map=>[...map.values()].reduce((total,row)=>total+row.amount,0);
-    const turnover=sum(totals.turnover),costOfSales=sum(totals.costOfSales),adminCosts=sum(totals.adminCosts),otherIncome=sum(totals.otherIncome);
-    const grossProfit=turnover-costOfSales;
-    const operatingProfit=grossProfit-adminCosts;
-    return {totals,turnover,costOfSales,adminCosts,otherIncome,grossProfit,operatingProfit};
+    const sum=(map,field)=>[...map.values()].reduce((total,row)=>total+row[field],0);
+    const turnover=sum(totals.turnover,"amount"),costOfSales=sum(totals.costOfSales,"amount"),adminCosts=sum(totals.adminCosts,"amount"),otherIncome=sum(totals.otherIncome,"amount");
+    const assignedTurnover=sum(totals.turnover,"assigned"),unassignedTurnover=sum(totals.turnover,"unassigned");
+    const assignedCostOfSales=sum(totals.costOfSales,"assigned"),unassignedCostOfSales=sum(totals.costOfSales,"unassigned");
+    const assignedAdminCosts=sum(totals.adminCosts,"assigned"),unassignedAdminCosts=sum(totals.adminCosts,"unassigned");
+    const grossProfit=turnover-costOfSales,operatingProfit=grossProfit-adminCosts;
+    const assignedGrossProfit=assignedTurnover-assignedCostOfSales,unassignedGrossProfit=unassignedTurnover-unassignedCostOfSales;
+    const assignedOperatingProfit=assignedGrossProfit-assignedAdminCosts,unassignedOperatingProfit=unassignedGrossProfit-unassignedAdminCosts;
+    return {totals,turnover,costOfSales,adminCosts,otherIncome,grossProfit,operatingProfit,assignedTurnover,unassignedTurnover,assignedCostOfSales,unassignedCostOfSales,assignedAdminCosts,unassignedAdminCosts,assignedGrossProfit,unassignedGrossProfit,assignedOperatingProfit,unassignedOperatingProfit};
   },[periodLines,docMap,nominalRows]);
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
   const categories=["Revenue",...jobCostCategories];
@@ -351,27 +357,31 @@ export default function XeroManagementReports({onSelectDeal}) {
           <div className="xr-muted" style={{marginBottom:34}}>For the period {new Date(from+"T00:00:00").toLocaleDateString("en-GB")} to {new Date(to+"T00:00:00").toLocaleDateString("en-GB")}</div>
           <div style={{display:"flex",justifyContent:"flex-end",fontWeight:600,padding:"0 12px 8px"}}>{new Date(to+"T00:00:00").getFullYear()}</div>
           <table className="xr-table" style={{width:"100%"}}>
+            <thead><tr><th style={{textAlign:"left"}}>Account</th><th style={{textAlign:"right"}}>Assigned to deals</th><th style={{textAlign:"right"}}>Unassigned</th><th style={{textAlign:"right"}}>Total</th></tr></thead>
             <tbody>
               {[
-                {title:"Turnover",key:"turnover",total:profitLoss.turnover},
-                {title:"Cost of Sales",key:"costOfSales",total:profitLoss.costOfSales},
-                {title:"Gross Profit",total:profitLoss.grossProfit,subtotal:true},
-                {title:"Administrative Costs",key:"adminCosts",total:profitLoss.adminCosts},
-                {title:"Operating Profit",total:profitLoss.operatingProfit,subtotal:true},
+                {title:"Turnover",key:"turnover",total:profitLoss.turnover,assigned:profitLoss.assignedTurnover,unassigned:profitLoss.unassignedTurnover},
+                {title:"Cost of Sales",key:"costOfSales",total:profitLoss.costOfSales,assigned:profitLoss.assignedCostOfSales,unassigned:profitLoss.unassignedCostOfSales},
+                {title:"Gross Profit",total:profitLoss.grossProfit,assigned:profitLoss.assignedGrossProfit,unassigned:profitLoss.unassignedGrossProfit,subtotal:true},
+                {title:"Administrative Costs",key:"adminCosts",total:profitLoss.adminCosts,assigned:profitLoss.assignedAdminCosts,unassigned:profitLoss.unassignedAdminCosts},
+                {title:"Operating Profit",total:profitLoss.operatingProfit,assigned:profitLoss.assignedOperatingProfit,unassigned:profitLoss.unassignedOperatingProfit,subtotal:true},
                 {title:"Other Income",key:"otherIncome",total:profitLoss.otherIncome},
                 {title:"Profit on Ordinary Activities Before Taxation",total:null,unavailable:true},
                 {title:"Profit after Taxation",total:null,unavailable:true}
               ].map(sectionRow=><React.Fragment key={sectionRow.title}>
-                <tr><td colSpan="2" style={{fontWeight:700,borderTop:"1px solid #b8b8b8",paddingTop:sectionRow.subtotal?10:8}}>{sectionRow.title}</td></tr>
+                <tr><td colSpan="4" style={{fontWeight:700,borderTop:"1px solid #b8b8b8",paddingTop:sectionRow.subtotal?10:8}}>{sectionRow.title}</td></tr>
                 {sectionRow.key&&[...profitLoss.totals[sectionRow.key].values()].sort((a,b)=>a.category.localeCompare(b.category)).map(row=><tr key={sectionRow.key+row.category}>
-                  <td style={{paddingLeft:24}}>{row.category}</td><td style={{textAlign:"right",width:180,fontVariantNumeric:"tabular-nums"}}>{money(row.amount)}</td>
+                  <td style={{paddingLeft:24}}>{row.category}</td>
+                  <td style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{money(row.assigned)}</td>
+                  <td style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{money(row.unassigned)}</td>
+                  <td style={{textAlign:"right",width:180,fontVariantNumeric:"tabular-nums"}}>{money(row.amount)}</td>
                 </tr>)}
-                {sectionRow.total!==null&&sectionRow.total!==undefined&&<tr><td style={{fontWeight:700,paddingLeft:24}}>Total {sectionRow.title}</td><td style={{textAlign:"right",fontWeight:700,fontVariantNumeric:"tabular-nums"}}>{money(sectionRow.total)}</td></tr>}
-                {sectionRow.unavailable&&<tr><td style={{paddingLeft:24}} className="xr-muted">Not available from the currently imported CRM transactions</td><td style={{textAlign:"right"}}>—</td></tr>}
+                {sectionRow.total!==null&&sectionRow.total!==undefined&&<tr><td style={{fontWeight:700,paddingLeft:24}}>Total {sectionRow.title}</td><td style={{textAlign:"right",fontWeight:700}}>{money(sectionRow.assigned||0)}</td><td style={{textAlign:"right",fontWeight:700}}>{money(sectionRow.unassigned||0)}</td><td style={{textAlign:"right",fontWeight:700}}>{money(sectionRow.total)}</td></tr>}
+                {sectionRow.unavailable&&<tr><td colSpan="3" style={{paddingLeft:24}} className="xr-muted">Not available from the currently imported CRM transactions</td><td style={{textAlign:"right"}}>—</td></tr>}
               </React.Fragment>)}
             </tbody>
           </table>
-          <p className="xr-muted xr-note" style={{marginTop:18}}>This is a CRM-calculated management report using imported sales invoice and supplier bill lines, grouped by the categories assigned in Chart of Accounts. Survey, Product, Plastics, Fitter and Paperwork are treated as Cost of Sales; remaining supplier bill categories are treated as Administrative Costs. Other Income, taxation and adjustments not represented by imported invoices or bills are not included, so Operating Profit is a partial management figure rather than a complete statutory result.</p>
+          <p className="xr-muted xr-note" style={{marginTop:18}}>Assigned means the Xero line has a CRM deal linked in xero_document_lines; Unassigned means no deal is linked. This is a CRM-calculated management report using imported sales invoice and supplier bill lines, grouped by the categories assigned in Chart of Accounts. Survey, Product, Plastics, Fitter and Paperwork are treated as Cost of Sales; remaining supplier bill categories are treated as Administrative Costs. Other Income, taxation and adjustments not represented by imported invoices or bills are not included, so Operating Profit is a partial management figure rather than a complete statutory result.</p>
         </div>
       </>}
       {section==="cashflow"&&<><div className="xr-kpis xr-kpis-three">{card("Cash received (recorded paid)",cashCollected)}{card("Cash paid (recorded paid)",cashPaid)}{card("Net cash movement",cashCollected-cashPaid)}</div><div className="xr-panel"><h3 className="font-semibold">Cashflow data coverage</h3><p className="xr-muted xr-note">Based on the amount_paid field on imported Xero invoices and bills. The current import does not contain individual payment transactions or payment dates for partial payments, so this is a recorded-paid summary, not a fully date-accurate cashflow statement. We should import Xero Payments and Bank Transactions to complete this view.</p></div>{table(["Type","Documents","Amount recorded paid"],[["Customer invoices",salesDocs.length,money(cashCollected)],["Supplier bills",billDocs.length,money(cashPaid)]])}</>}
