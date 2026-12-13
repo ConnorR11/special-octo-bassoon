@@ -26,10 +26,10 @@ export default function XeroManagementReports({onSelectDeal}) {
 
   useEffect(()=>{let live=true; (async()=>{
     setLoading(true);setError("");
-    const {data:nominalRows,error:nominalError}=await supabase.from("xero_nominal_codes").select("code,name");
-    if(nominalError) throw nominalError;
-    if(live)setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));
     try {
+      const {data:nominalRows,error:nominalError}=await supabase.from("xero_nominal_codes").select("code,name");
+      if(nominalError) throw nominalError;
+      if(live)setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));
       const allDocs=[]; const size=1000;
       for(let offset=0;;offset+=size){
         const {data,error}=await supabase.from("xero_documents").select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data").in("document_type",["ACCREC","ACCPAY","PURCHASEORDER"]).order("document_date",{ascending:false}).range(offset,offset+size-1);
