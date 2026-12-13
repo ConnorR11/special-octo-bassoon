@@ -8,6 +8,7 @@ import {
 
 import Stat from "../components/Stat"
 import SalesChart from "../components/SalesChart"
+import SalesPercentByBranch from "./SalesPercentByBranch"
 import Installations from "./Installations"
 import { money } from "../utils/formatters"
 
@@ -72,6 +73,10 @@ function SalesPerformance({
       </div>
 
       <SalesChart contracts={safeContracts} />
+
+      <div style={{ marginTop: 24 }}>
+        <SalesPercentByBranch />
+      </div>
     </section>
   )
 }
