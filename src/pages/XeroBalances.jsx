@@ -54,7 +54,7 @@ export default function XeroBalances({ onSelectDeal }) {
         const allLines = [];
         for (let i = 0; i < docIds.length; i += 100) {
           const { data, error: lineError } = await supabase.from("xero_document_lines")
-            .select("document_id,deal_id")
+            .select("document_id,deal_id,account_code,line_amount,description")
             .in("document_id", docIds.slice(i, i + 100));
           if (lineError) throw lineError;
           allLines.push(...(data || []));
@@ -104,6 +104,32 @@ export default function XeroBalances({ onSelectDeal }) {
     }).sort((a, b) => Number(b.overdue) - Number(a.overdue) || String(a.due_date || "9999").localeCompare(String(b.due_date || "9999")));
   }, [documents, lines, deals]);
 
+  const expectedPaymentBars = useMemo(() => {
+    const lineGroups = new Map();
+    lines.forEach(line => {
+      const list = lineGroups.get(line.document_id) || [];
+      list.push(line);
+      lineGroups.set(line.document_id, list);
+    });
+    const buckets = new Map();
+    rows.forEach(row => {
+      const key = row.overdue ? "Outstanding" : (row.due_date || "No due date");
+      const group = buckets.get(key) || { label: key === "Outstanding" ? key : key === "No due date" ? key : dateLabel(key), sort: key === "Outstanding" ? "0000-00-00" : key, jobs: 0, admin: 0 };
+      const invoiceLines = lineGroups.get(row.id) || [];
+      const adminValue = invoiceLines.filter(line => String(line.account_code || "") === "4980" || /admin fee/i.test(line.description || "")).reduce((sum, line) => sum + Math.abs(Number(line.line_amount || 0)), 0);
+      const allValue = invoiceLines.reduce((sum, line) => sum + Math.abs(Number(line.line_amount || 0)), 0);
+      const adminShare = allValue > 0 ? Math.min(1, adminValue / allValue) : 0;
+      group.admin += row.outstanding * adminShare;
+      group.jobs += row.outstanding * (1 - adminShare);
+      buckets.set(key, group);
+    });
+    return [...buckets.values()].sort((a,b) => a.sort.localeCompare(b.sort));
+  }, [rows, lines]);
+  const graphMax = Math.max(1, ...expectedPaymentBars.map(item => item.jobs + item.admin));
+  const graphScale = Math.ceil(graphMax / 4 / 1000) * 1000 || 1000;
+  const graphTop = graphScale * 4;
+  const graphHeight = 190;
+  const graphBarWidth = Math.max(12, Math.min(48, 760 / Math.max(expectedPaymentBars.length, 1) * 0.62));
   const filteredRows = rows.filter(row => {
     const matchesSearch = [row.document_number, row.reference, row.contact_name, ...row.invoiceDeals.map(deal => deal.contract_number), ...row.invoiceDeals.map(deal => deal.customer_name)]
       .join(" ").toLowerCase().includes(search.trim().toLowerCase());
@@ -120,6 +146,18 @@ export default function XeroBalances({ onSelectDeal }) {
       <div className="xr-panel"><div className="xr-muted">Unpaid invoices</div><div className="text-2xl font-semibold">{filteredRows.length.toLocaleString("en-GB")}</div></div>
       <div className="xr-panel"><div className="xr-muted">Outstanding balance</div><div className="text-2xl font-semibold">{money(totalOutstanding)}</div></div>
       <div className="xr-panel"><div className="xr-muted">Overdue balance</div><div className="text-2xl font-semibold">{money(overdueTotal)}</div></div>
+    </div>
+    <div className="xr-panel" style={{ marginBottom: 14 }}>
+      <h3 style={{fontWeight:700,marginBottom:2}}>Expected payments</h3>
+      <p className="xr-muted" style={{marginBottom:12}}>Overdue balances and unpaid invoices, with future payments by due date</p>
+      {expectedPaymentBars.length ? <div style={{width:"100%",overflowX:"auto"}}>
+        <svg viewBox={`0 0 ${Math.max(760,expectedPaymentBars.length*62+70)} 250`} role="img" aria-label="Expected payments by due date, split between job balances and admin fees" style={{width:"100%",minWidth:Math.max(760,expectedPaymentBars.length*62+70),height:250,display:"block"}}>
+          {[0,1,2,3,4].map(tick=>{const y=graphHeight+8-(tick*graphHeight/4);return <g key={tick}><line x1="58" x2={Math.max(730,expectedPaymentBars.length*62+35)} y1={y} y2={y} stroke="#e5e7eb" strokeWidth="1"/><text x="50" y={y+4} textAnchor="end" fontSize="11" fill="#8a929e">{money(graphTop*tick/4).replace(".00","")}</text></g>;})}
+          {expectedPaymentBars.map((item,index)=>{const x=68+index*62;const jobH=item.jobs/graphTop*graphHeight;const adminH=item.admin/graphTop*graphHeight;const base=graphHeight+8;return <g key={item.label}><title>{item.label}: Job balances {money(item.jobs)}, Admin fees {money(item.admin)}</title><rect x={x} y={base-jobH} width={graphBarWidth} height={jobH} fill="#8124c9"/><rect x={x} y={base-jobH-adminH} width={graphBarWidth} height={adminH} fill="#f59e0b"/><text x={x+graphBarWidth/2} y={base+19} textAnchor="middle" fontSize="10" fill="#667085">{item.label==="Outstanding"?"Outstanding":item.label==="No due date"?"No date":item.label.slice(0,6)}</text></g>;})}
+          <line x1="58" x2={Math.max(730,expectedPaymentBars.length*62+35)} y1={graphHeight+8} y2={graphHeight+8} stroke="#cbd5e1"/>
+        </svg>
+        <div style={{display:"flex",justifyContent:"center",gap:18,fontSize:12,marginTop:2,flexWrap:"wrap"}}><span style={{color:"#f59e0b"}}>■ Admin fees</span><span style={{color:"#8124c9"}}>■ Job balances</span></div>
+      </div> : <p className="xr-muted">No outstanding balances to chart.</p>}
     </div>
     <div className="xr-panel" style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
