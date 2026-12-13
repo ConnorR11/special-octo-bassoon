@@ -404,7 +404,40 @@ export default function XeroBills() {
         {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
       </div>
       {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
-      <div style={{marginTop:22,marginBottom:18,paddingTop:18,borderTop:"1px solid #e5e7eb"}}>
+      <div style={{marginTop:22,marginBottom:18}}>
+        <div style={{fontSize:16,fontWeight:700,color:"#172b3a",marginBottom:10}}>Supplier PO summary <span style={{fontSize:12,fontWeight:500,color:"#667085"}}>(excluding VAT · all statuses except deleted)</span></div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
+              {["Supplier",...supplierStatuses.map(status=>status+" POs"),"PO value (ex VAT)","Jobs","Value per matched job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
+            </tr></thead>
+            <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
+              {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{(row.statusCounts[status] || 0).toLocaleString("en-GB")}</td>)}
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
+              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.valuePerMatchedJob == null ? "—" : money(row.valuePerMatchedJob,"GBP")}</td>
+            </tr>) : <tr><td colSpan={supplierStatuses.length+4} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
+            {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
+              <td style={{padding:"10px 12px"}}>Total</td>
+              {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
+              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
+              <td style={{padding:"10px 12px"}}>{supplierSummary.reduce((sum,row)=>sum+row.jobs,0).toLocaleString("en-GB")}</td>
+              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const supplierJobCount = supplierSummary.reduce((sum,row)=>sum+row.jobs,0); const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return supplierJobCount > 0 ? money(matchedValue / supplierJobCount,"GBP") : "—"; })()}</td>
+            </tr></tfoot>}
+          </table>
+        </div>
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
+        {[
+          ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
+          ["mismatch","POs with Invoices That Don't Match",mismatchedOrders.length],
+          ["matched","POs That Match",matchedOrders.length],
+          ["deals","Deals with POs Attached",dealCostRows.length],
+          ["products","Product Ordering",productRows.length],
+        ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
+      </div>
+      {activeTab === "products" && <div style={{marginTop:20}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
           <div>
             <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Product ordering summary</div>
@@ -451,39 +484,8 @@ export default function XeroBills() {
           </table>
         </div>
       </div>
-      <div style={{marginTop:22,marginBottom:18}}>
-        <div style={{fontSize:16,fontWeight:700,color:"#172b3a",marginBottom:10}}>Supplier PO summary <span style={{fontSize:12,fontWeight:500,color:"#667085"}}>(excluding VAT · all statuses except deleted)</span></div>
-        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
-          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
-            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
-              {["Supplier",...supplierStatuses.map(status=>status+" POs"),"PO value (ex VAT)","Jobs","Value per matched job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
-            </tr></thead>
-            <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
-              {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{(row.statusCounts[status] || 0).toLocaleString("en-GB")}</td>)}
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
-              <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.valuePerMatchedJob == null ? "—" : money(row.valuePerMatchedJob,"GBP")}</td>
-            </tr>) : <tr><td colSpan={supplierStatuses.length+4} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
-            {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
-              <td style={{padding:"10px 12px"}}>Total</td>
-              {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
-              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
-              <td style={{padding:"10px 12px"}}>{supplierSummary.reduce((sum,row)=>sum+row.jobs,0).toLocaleString("en-GB")}</td>
-              <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const supplierJobCount = supplierSummary.reduce((sum,row)=>sum+row.jobs,0); const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return supplierJobCount > 0 ? money(matchedValue / supplierJobCount,"GBP") : "—"; })()}</td>
-            </tr></tfoot>}
-          </table>
-        </div>
-      </div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
-        {[
-          ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
-          ["mismatch","POs with Invoices That Don't Match",mismatchedOrders.length],
-          ["matched","POs That Match",matchedOrders.length],
-          ["deals","Deals with POs Attached",dealCostRows.length],
-        ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
-      </div>
-      {activeTab === "deals" ? <div style={{overflowX:"auto",marginTop:20}}>
+}
+      {activeTab === "products" ? null : activeTab === "deals" ? <div style={{overflowX:"auto",marginTop:20}}>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
             {["Contract","Customer","PO count","Net value","PO cost","PO Cost %"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
