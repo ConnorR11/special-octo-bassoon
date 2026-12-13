@@ -15,6 +15,7 @@ export default function XeroManagementReports({onSelectDeal}) {
   const [from,setFrom]=useState(defaultFrom);
   const [to,setTo]=useState(defaultTo);
   const [docs,setDocs]=useState([]);
+  const [nominalCodes,setNominalCodes]=useState({});
   const [lines,setLines]=useState([]);
   const [deals,setDeals]=useState([]);
   const [loading,setLoading]=useState(true);
@@ -25,6 +26,9 @@ export default function XeroManagementReports({onSelectDeal}) {
 
   useEffect(()=>{let live=true; (async()=>{
     setLoading(true);setError("");
+    const {data:nominalRows,error:nominalError}=await supabase.from("xero_nominal_codes").select("code,name");
+    if(nominalError) throw nominalError;
+    if(live)setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));
     try {
       const allDocs=[]; const size=1000;
       for(let offset=0;;offset+=size){
@@ -61,7 +65,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       r.amount+=Number(l.line_amount||0);r.lines++;groups.set(key,r);
     });
     return [...groups.values()].sort((a,b)=>a.type.localeCompare(b.type)||b.amount-a.amount);
-  },[periodLines,docMap]);
+  },[periodLines,docMap,nominalCodes]);
   const dealRows=useMemo(()=>{
     const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,billedCosts:0,orderedCosts:0,invoiceCount:0,billCount:0}]));
     lines.forEach(l=>{const d=docMap.get(l.document_id);if(!d||!l.deal_id||!map.has(l.deal_id))return;const row=map.get(l.deal_id);const amount=Number(l.line_amount||0);
@@ -96,7 +100,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         <div className="xr-panel"><h3 className="font-semibold mb-2">Profit & loss summary</h3>{table(["Measure","Amount"],[["Revenue",money(revenue)],["Cost of sales / supplier bills",money(costs)],["Gross profit",money(gross)],["Gross margin",fmtPct(revenue?gross/revenue*100:NaN)]])}</div>
         <p className="xr-muted">This first version calculates revenue and supplier costs from imported invoice and bill lines. Overheads and operating profit require the complete Xero nominal ledger / trial balance import.</p>
       </>}
-      {section==="profit-loss"&&<><div className="xr-kpis xr-kpis-three">{card("Revenue",revenue)}{card("Supplier costs",costs)}{card("Gross profit",gross)}</div><div className="xr-panel"><h3 className="font-semibold mb-2">Nominal code breakdown</h3>{table(["Document type","Nominal code","Lines","Net amount"],profitRows.map(r=>[r.type==="ACCREC"?"Sales invoices":"Supplier bills",r.code,r.lines,money(r.amount)]))}</div><p className="xr-muted">Operating profit and net profit will be added once the Xero chart of accounts and full nominal ledger balances are imported. This is not yet a complete statutory Profit & Loss.</p></>}
+      {section==="profit-loss"&&<><div className="xr-kpis xr-kpis-three">{card("Revenue",revenue)}{card("Supplier costs",costs)}{card("Gross profit",gross)}</div><div className="xr-panel"><h3 className="font-semibold mb-2">Nominal code breakdown</h3>{table(["Document type","Nominal code","Lines","Net amount"],profitRows.map(r=>[r.type==="ACCREC"?"Sales invoices":"Supplier bills",(nominalCodes[String(r.code)] ? `${nominalCodes[String(r.code)]} (${r.code})` : r.code),r.lines,money(r.amount)]))}</div><p className="xr-muted">Operating profit and net profit will be added once the Xero chart of accounts and full nominal ledger balances are imported. This is not yet a complete statutory Profit & Loss.</p></>}
       {section==="cashflow"&&<><div className="xr-kpis xr-kpis-three">{card("Cash received (recorded paid)",cashCollected)}{card("Cash paid (recorded paid)",cashPaid)}{card("Net cash movement",cashCollected-cashPaid)}</div><div className="xr-panel"><h3 className="font-semibold">Cashflow data coverage</h3><p className="xr-muted xr-note">Based on the amount_paid field on imported Xero invoices and bills. The current import does not contain individual payment transactions or payment dates for partial payments, so this is a recorded-paid summary, not a fully date-accurate cashflow statement. We should import Xero Payments and Bank Transactions to complete this view.</p></div>{table(["Type","Documents","Amount recorded paid"],[["Customer invoices",salesDocs.length,money(cashCollected)],["Supplier bills",billDocs.length,money(cashPaid)]])}</>}
       {section==="jobs"&&<><div className="xr-search-row"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" className="xr-search"/><span className="xr-muted">{filteredDeals.length} jobs with allocated Xero lines</span></div><div className="xr-panel xr-table-panel">{table(["Job","Revenue","Billed costs","Gross profit","Margin","PO value"],filteredDeals.map(d=>[<button className="xr-link-button" onClick={()=>setSelectedDeal(d.id)}>{d.contract_number||d.customer_name||"View job"}</button>,money(d.revenue),money(d.billedCosts),money(d.profit),fmtPct(d.margin),money(d.orderedCosts)]))}</div>{chosenDeal&&<div className="xr-panel xr-job-detail"><div className="flex justify-between items-start"><div><h3 className="font-semibold">{chosenDeal.customer_name} · {chosenDeal.contract_number}</h3><p className="xr-muted">{chosenDeal.postcode} · {chosenDeal.product||"Product not specified"}</p></div>{onSelectDeal&&<button className="xr-link-button" onClick={()=>onSelectDeal(chosenDeal)}>Open CRM deal</button>}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-3">{card("Invoiced revenue",chosenDeal.revenue)}{card("Supplier bills",chosenDeal.billedCosts)}{card("Gross profit",chosenDeal.profit)}{card("Purchase orders",chosenDeal.orderedCosts,"Committed value, not actual cost")}</div><p className="text-xs text-gray-500">Only Xero lines explicitly allocated to this deal are included. Unallocated costs are excluded.</p></div>}</>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
