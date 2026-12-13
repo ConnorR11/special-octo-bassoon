@@ -15,6 +15,8 @@ export default function UnallocatedLines() {
   const [activeCategory, setActiveCategory] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingLine, setSavingLine] = useState("");
+  const [advanceLine, setAdvanceLine] = useState(null);
+  const [advanceSalesperson, setAdvanceSalesperson] = useState("");
   const [importType, setImportType] = useState("invoices");
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
@@ -45,7 +47,7 @@ export default function UnallocatedLines() {
         const ids = activeDocs.map(doc => doc.id);
         for (let i = 0; i < ids.length; i += 100) {
           const { data, error: lineError } = await supabase.from("xero_document_lines")
-            .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,account_code")
+            .select("id,document_id,deal_id,allocation_type,advance_salesperson,advance_branch,description,item_code,quantity,unit_amount,line_amount,account_code")
             .in("document_id", ids.slice(i, i + 100));
           if (lineError) throw lineError;
           allLines.push(...(data || []));
@@ -53,7 +55,7 @@ export default function UnallocatedLines() {
         const allDeals = [];
         for (let offset = 0; ; offset += pageSize) {
           const { data, error: dealError } = await supabase.from("deals")
-            .select("id,contract_number,customer_name,postcode")
+            .select("id,contract_number,customer_name,postcode,salesperson,branch")
             .order("sale_date", { ascending: false })
             .range(offset, offset + pageSize - 1);
           if (dealError) throw dealError;
@@ -80,7 +82,7 @@ export default function UnallocatedLines() {
 
   const docMap = useMemo(() => new Map(documents.map(doc => [doc.id, doc])), [documents]);
   const unallocatedLines = useMemo(() => lines
-    .filter(line => !line.deal_id && docMap.has(line.document_id))
+    .filter(line => !line.deal_id && !line.allocation_type && docMap.has(line.document_id))
     .map(line => {
       const doc = docMap.get(line.document_id);
       const code = String(line.account_code || "");
@@ -129,6 +131,27 @@ export default function UnallocatedLines() {
       setError(e?.message || `Unable to import the next 250 ${config.label} from Xero.`);
     } finally {
       setImporting(false);
+    }
+  }
+
+  async function allocateAdvance() {
+    if (!advanceLine || !advanceSalesperson) return;
+    const branches = [...new Set(deals.filter(deal => deal.salesperson === advanceSalesperson).map(deal => String(deal.branch || "").trim()).filter(Boolean))];
+    const branch = branches.length === 1 ? branches[0] : "";
+    setSavingLine(advanceLine.id);
+    setError("");
+    try {
+      const { error: updateError } = await supabase.from("xero_document_lines")
+        .update({ allocation_type: "advance", advance_salesperson: advanceSalesperson, advance_branch: branch || null, advance_allocated_at: new Date().toISOString() })
+        .eq("id", advanceLine.id);
+      if (updateError) throw updateError;
+      setLines(current => current.map(line => line.id === advanceLine.id ? { ...line, allocation_type: "advance", advance_salesperson: advanceSalesperson, advance_branch: branch || null } : line));
+      setAdvanceLine(null);
+      setAdvanceSalesperson("");
+    } catch (e) {
+      setError(e?.message || "Unable to allocate line to advance.");
+    } finally {
+      setSavingLine("");
     }
   }
 
@@ -186,11 +209,32 @@ export default function UnallocatedLines() {
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 180 }}>{line.description || line.item_code || "—"}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 180 }}>{line.nominalName}{line.account_code ? ` (${line.account_code})` : ""}</td>
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", whiteSpace: "nowrap" }}>{money(line.doc.document_type === "ACCRECCREDIT" ? -Math.abs(Number(line.line_amount || 0)) : line.line_amount, line.doc.currency_code)}</td>
-              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 280 }}><ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} /></td>
+              <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 280 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} />
+                  {line.doc.document_type === "ACCPAY" && line.category.toLowerCase().includes("sales") && <button type="button" disabled={savingLine === line.id} onClick={() => { setAdvanceLine(line); setAdvanceSalesperson(""); }} style={{ flexShrink: 0, padding: "8px 10px", border: "1px solid #bfdbfe", borderRadius: 6, background: "#eff6ff", color: "#1d4ed8", fontWeight: 650, cursor: "pointer", whiteSpace: "nowrap" }}>Allocate to advance</button>}
+                </div>
+              </td>
             </tr>) : <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>{loading ? "Loading…" : "No unallocated lines in this category."}</td></tr>}
         </tbody>
       </table>
     </div>
+    {advanceLine && <div style={{ position: "fixed", inset: 0, zIndex: 100000, background: "rgba(16,24,40,.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ width: "min(440px,100%)", background: "#fff", borderRadius: 12, padding: 20, boxShadow: "0 16px 40px rgba(16,24,40,.22)" }}>
+        <h3 style={{ margin: "0 0 8px", color: "#263645" }}>Allocate Comms Advance</h3>
+        <p style={{ margin: "0 0 14px", color: "#667085", fontSize: 13 }}>{advanceLine.doc.contact_name || "Supplier"} · {money(advanceLine.line_amount, advanceLine.doc.currency_code)}</p>
+        <label style={{ display: "grid", gap: 6, color: "#475467", fontSize: 12, fontWeight: 650 }}>Salesperson
+          <select value={advanceSalesperson} onChange={e => setAdvanceSalesperson(e.target.value)} style={{ padding: 10, border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff" }}>
+            <option value="">Select salesperson</option>
+            {[...new Set(deals.map(deal => String(deal.salesperson || "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b)).map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
+          <button type="button" onClick={() => { setAdvanceLine(null); setAdvanceSalesperson(""); }} style={{ padding: "9px 13px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", cursor: "pointer" }}>Cancel</button>
+          <button type="button" disabled={!advanceSalesperson || savingLine === advanceLine.id} onClick={allocateAdvance} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#1570ef", color: "#fff", fontWeight: 700, cursor: "pointer", opacity: !advanceSalesperson ? .5 : 1 }}>{savingLine === advanceLine.id ? "Saving…" : "Confirm advance"}</button>
+        </div>
+      </div>
+    </div>}
   </section>;
 }
 
