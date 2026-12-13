@@ -17,6 +17,8 @@ export default function UnallocatedLines() {
   const [savingLine, setSavingLine] = useState("");
   const [importingBills, setImportingBills] = useState(false);
   const [importResult, setImportResult] = useState(null);
+  const [importingInvoices, setImportingInvoices] = useState(false);
+  const [invoiceImportResult, setInvoiceImportResult] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -125,6 +127,22 @@ export default function UnallocatedLines() {
     }
   }
 
+  async function importNext100Invoices() {
+    setImportingInvoices(true);
+    setError("");
+    setInvoiceImportResult(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("xero-sync-sales-invoices", { body: { action: "sync" } });
+      if (invokeError) throw invokeError;
+      setInvoiceImportResult(data || {});
+      setRefresh(value => value + 1);
+    } catch (e) {
+      setError(e?.message || "Unable to import the next 100 sales invoices from Xero.");
+    } finally {
+      setImportingInvoices(false);
+    }
+  }
+
   async function allocateLine(lineId, dealId) {
     setSavingLine(lineId);
     setError("");
@@ -147,10 +165,12 @@ export default function UnallocatedLines() {
       <div style={{ color: "#667085", fontSize: 13 }}>{unallocatedLines.length.toLocaleString("en-GB")} unallocated lines across all categories</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search document, supplier or description" style={{ minWidth: 270, padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7 }} />
+        <button type="button" onClick={importNext100Invoices} disabled={importingInvoices || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importingInvoices || loading ? "not-allowed" : "pointer", opacity: importingInvoices || loading ? 0.65 : 1 }}>{importingInvoices ? "Importing 100 invoices…" : "Import next 100 invoices"}</button>
         <button type="button" onClick={importNext100Bills} disabled={importingBills || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importingBills || loading ? "not-allowed" : "pointer", opacity: importingBills || loading ? 0.65 : 1 }}>{importingBills ? "Importing 100 supplier bills…" : "Import next 100 supplier bills"}</button>
-        <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={importingBills} style={{ padding: "8px 12px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", cursor: "pointer" }}>Refresh</button>
+        <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={importingBills || importingInvoices} style={{ padding: "8px 12px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", cursor: "pointer" }}>Refresh</button>
       </div>
     </div>
+    {invoiceImportResult && <div style={{ margin: "0 0 8px", fontSize: 12, color: "#667085" }}>{invoiceImportResult.complete ? "Sales invoice import complete" : "Batch imported"} · {invoiceImportResult.imported || 0} invoices · {invoiceImportResult.lineCount || 0} lines</div>}
     {importResult && <div style={{ margin: "0 0 12px", fontSize: 12, color: "#667085" }}>{importResult.complete ? "Supplier bill import complete" : "Batch imported"} · {importResult.imported || 0} bills · {importResult.lineCount || 0} lines</div>}
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", borderBottom: "1px solid #e5e7eb", paddingBottom: 10, marginBottom: 14 }}>
       {categoryTabs.map(tab => <button key={tab.name} type="button" onClick={() => setActiveCategory(tab.name)} style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "8px 12px", border: activeCategory === tab.name ? "1px solid #bfdbfe" : "1px solid #e5e7eb", borderRadius: 8, background: activeCategory === tab.name ? "#eff6ff" : "#fff", color: activeCategory === tab.name ? "#1d4ed8" : "#344054", fontWeight: 650, cursor: "pointer" }}>
