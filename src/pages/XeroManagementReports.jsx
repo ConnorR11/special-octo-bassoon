@@ -55,7 +55,7 @@ export default function XeroManagementReports({onSelectDeal}) {
     finally{if(live)setLoading(false);}
   })();return()=>{live=false}},[refresh]);
 
-  const validDocs=useMemo(()=>docs.filter(d=>!excluded.includes(String(d.status||"").toUpperCase())),[docs]);
+  const validDocs=useMemo(()=>docs.filter(d=>!excluded.includes(String(d.status||"").trim().toUpperCase())),[docs]);
   const docMap=useMemo(()=>new Map(validDocs.map(d=>[d.id,d])),[validDocs]);
   const inPeriod=d=>{const date=d.document_date;return date&&date>=from&&date<=to;};
   const periodDocs=validDocs.filter(inPeriod);
