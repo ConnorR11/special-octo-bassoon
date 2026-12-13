@@ -28,6 +28,7 @@ export default function XeroBills() {
   const [supplierFilter, setSupplierFilter] = useState("all");
   const [deals, setDeals] = useState([]);
   const [nominalCodes, setNominalCodes] = useState({});
+  const [nominalCategories, setNominalCategories] = useState({});
   const [expandedPo, setExpandedPo] = useState({});
   const [expandedFinancialDoc, setExpandedFinancialDoc] = useState({});
   const [savingLine, setSavingLine] = useState(null);
@@ -150,9 +151,10 @@ export default function XeroBills() {
       if (!dealRows || dealRows.length < pageSize) break;
     }
     setDeals(allDeals);
-    const { data: nominalRows, error: nominalError } = await supabase.from("xero_nominal_codes").select("code,name");
+    const { data: nominalRows, error: nominalError } = await supabase.from("xero_nominal_codes").select("code,name,category");
     if (nominalError) throw nominalError;
     setNominalCodes(Object.fromEntries((nominalRows || []).map(row => [String(row.code), row.name])));
+    setNominalCategories(Object.fromEntries((nominalRows || []).filter(row => row.category && String(row.category).trim()).map(row => [String(row.code), row.category])));
   }
 
   async function loadStatus() {
@@ -332,7 +334,7 @@ export default function XeroBills() {
   const unallocatedFinancialLines = [
     ...salesInvoiceLines.map(line => ({...line, sourceType:"Sales invoice", doc:salesInvoices.find(doc=>doc.id===line.document_id)})),
     ...supplierBillLines.map(line => ({...line, sourceType:"Supplier bill", doc:supplierBills.find(doc=>doc.id===line.document_id)}))
-  ].filter(line => line.doc && !line.deal_id)
+  ].filter(line => line.doc && !line.deal_id && line.account_code && nominalCategories[String(line.account_code)])
     .sort((a,b)=>String(b.doc.document_date||"").localeCompare(String(a.doc.document_date||"")));
   const productSourceLines = productView === "purchase_orders" ? poLines : supplierBillLines;
   const productSourceDocs = productView === "purchase_orders" ? orders : supplierBills;
@@ -586,7 +588,7 @@ export default function XeroBills() {
       {activeTab === "unallocated" && <div style={{marginTop:18}}>
         <div style={{marginBottom:14}}>
           <div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Unallocated invoice and bill lines</div>
-          <div style={{fontSize:13,color:"#667085",marginTop:4}}>Sales invoice and supplier bill lines that have not been assigned to a CRM contract. Purchase order lines are excluded.</div>
+          <div style={{fontSize:13,color:"#667085",marginTop:4}}>Only unallocated sales invoice and supplier bill lines whose nominal code has a category assigned in the Chart of Accounts. Purchase order lines and uncategorised nominal codes are excluded.</div>
         </div>
         <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
           <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
@@ -602,7 +604,7 @@ export default function XeroBills() {
               <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",minWidth:180}}>{line.account_code ? (nominalCodes[String(line.account_code)] ? nominalCodes[String(line.account_code)]+" ("+line.account_code+")" : String(line.account_code)) : "—"}</td>
               <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(line.line_amount,line.doc.currency_code)}</td>
               <td style={{padding:"10px",borderBottom:"1px solid #eef0f2",minWidth:280}}><ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine===line.id} onSelect={dealId=>allocateLine(line.id,dealId)} /></td>
-            </tr>) : <tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>All sales invoice and supplier bill lines are allocated.</td></tr>}</tbody>
+            </tr>) : <tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>No unallocated lines have a nominal code with a category assigned.</td></tr>}</tbody>
           </table>
         </div>
       </div>}
