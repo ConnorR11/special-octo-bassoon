@@ -115,24 +115,24 @@ export default function SalesPercentByBranch() {
 
   return (
     <section style={{ padding: "18px 24px 28px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 22, color: "#263645" }}>Sales % by Branch</h1>
-          <p style={{ margin: "5px 0 0", fontSize: 11, color: "#8b969e" }}>Xero admin and comms costs as a percentage of net sales for deals with commission paid out, split by branch.</p>
-        </div>
-        <div style={{ display: "flex", alignItems: "end", gap: 9, flexWrap: "wrap" }}>
-          <label style={{ display: "grid", gap: 4, color: "#64748b", fontSize: 10, fontWeight: 700 }}>From
-            <input type="date" value={fromDate} max={toDate} onChange={e => setFromDate(e.target.value)} style={{ border: "1px solid #d7dee8", borderRadius: 7, padding: "8px 9px", fontSize: 12 }} />
-          </label>
-          <label style={{ display: "grid", gap: 4, color: "#64748b", fontSize: 10, fontWeight: 700 }}>To
-            <input type="date" value={toDate} min={fromDate} max={todayISO} onChange={e => setToDate(e.target.value)} style={{ border: "1px solid #d7dee8", borderRadius: 7, padding: "8px 9px", fontSize: 12 }} />
-          </label>
-          <button onClick={loadData} disabled={loading} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid #d7dee8", background: "#fff", borderRadius: 7, padding: "9px 11px", cursor: "pointer", fontSize: 11 }}><RefreshCw size={14}/> Refresh</button>
-          <button onClick={exportRows} disabled={!branchRows.length} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid #d7dee8", background: "#fff", borderRadius: 7, padding: "9px 11px", cursor: "pointer", fontSize: 11 }}><Download size={14}/> Export</button>
-        </div>
-      </div>
-
       <div style={{ background: "#fff", border: "1px solid #e4e9ee", borderRadius: 10, overflow: "hidden", padding: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: 22, color: "#263645" }}>Sales % by Branch</h1>
+                  <p style={{ margin: "5px 0 0", fontSize: 11, color: "#8b969e" }}>Xero admin and comms costs as a percentage of net sales for deals with commission paid out, split by branch.</p>
+                </div>
+                <div style={{ display: "flex", alignItems: "end", gap: 9, flexWrap: "wrap" }}>
+                  <label style={{ display: "grid", gap: 4, color: "#64748b", fontSize: 10, fontWeight: 700 }}>From
+                    <input type="date" value={fromDate} max={toDate} onChange={e => setFromDate(e.target.value)} style={{ border: "1px solid #d7dee8", borderRadius: 7, padding: "8px 9px", fontSize: 12 }} />
+                  </label>
+                  <label style={{ display: "grid", gap: 4, color: "#64748b", fontSize: 10, fontWeight: 700 }}>To
+                    <input type="date" value={toDate} min={fromDate} max={todayISO} onChange={e => setToDate(e.target.value)} style={{ border: "1px solid #d7dee8", borderRadius: 7, padding: "8px 9px", fontSize: 12 }} />
+                  </label>
+                  <button onClick={loadData} disabled={loading} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid #d7dee8", background: "#fff", borderRadius: 7, padding: "9px 11px", cursor: "pointer", fontSize: 11 }}><RefreshCw size={14}/> Refresh</button>
+                  <button onClick={exportRows} disabled={!branchRows.length} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid #d7dee8", background: "#fff", borderRadius: 7, padding: "9px 11px", cursor: "pointer", fontSize: 11 }}><Download size={14}/> Export</button>
+                </div>
+              </div>
+
         {error && <div style={{ padding: 12, marginBottom: 12, background: "#fff7f1", border: "1px solid #f4dfd0", borderRadius: 8, color: "#9a4b16", fontSize: 12 }}>{error}</div>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 12, marginBottom: 16 }}>
           <div style={cardStyle}><div style={labelStyle}>NET SALES</div><div style={valueStyle}>{money(totals.salesValue)}</div><div style={{ color: "#8b969e", fontSize: 10, marginTop: 6 }}>{totals.deals.toLocaleString("en-GB")} deals</div></div>
