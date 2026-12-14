@@ -487,7 +487,7 @@ function Table({
             {columns.map((column) => (
               <col
                 key={column}
-                style={{ width: "9.444%" }}
+                style={{ width: "8.666%" }}
               />
             ))}
           </colgroup>
