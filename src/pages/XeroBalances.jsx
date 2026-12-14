@@ -129,7 +129,12 @@ export default function XeroBalances({ onSelectDeal }) {
   const graphScale = Math.ceil(graphMax / 4 / 1000) * 1000 || 1000;
   const graphTop = graphScale * 4;
   const graphHeight = 190;
-  const graphBarWidth = Math.max(12, Math.min(48, 760 / Math.max(expectedPaymentBars.length, 1) * 0.62));
+  const graphWidth = 1000;
+  const graphLeft = 62;
+  const graphRight = 18;
+  const graphPlotWidth = graphWidth - graphLeft - graphRight;
+  const graphStep = graphPlotWidth / Math.max(expectedPaymentBars.length, 1);
+  const graphBarWidth = Math.max(7, Math.min(38, graphStep * 0.58));
   const filteredRows = rows.filter(row => {
     const matchesSearch = [row.document_number, row.reference, row.contact_name, ...row.invoiceDeals.map(deal => deal.contract_number), ...row.invoiceDeals.map(deal => deal.customer_name)]
       .join(" ").toLowerCase().includes(search.trim().toLowerCase());
@@ -150,11 +155,11 @@ export default function XeroBalances({ onSelectDeal }) {
     <div className="xr-panel" style={{ marginBottom: 14 }}>
       <h3 style={{fontWeight:700,marginBottom:2}}>Expected payments</h3>
       <p className="xr-muted" style={{marginBottom:12}}>Overdue balances and unpaid invoices, with future payments by due date</p>
-      {expectedPaymentBars.length ? <div style={{width:"100%",overflowX:"auto"}}>
-        <svg viewBox={`0 0 ${Math.max(760,expectedPaymentBars.length*62+70)} 250`} role="img" aria-label="Expected payments by due date, split between job balances and admin fees" style={{width:"100%",minWidth:Math.max(760,expectedPaymentBars.length*62+70),height:250,display:"block"}}>
-          {[0,1,2,3,4].map(tick=>{const y=graphHeight+8-(tick*graphHeight/4);return <g key={tick}><line x1="58" x2={Math.max(730,expectedPaymentBars.length*62+35)} y1={y} y2={y} stroke="#e5e7eb" strokeWidth="1"/><text x="50" y={y+4} textAnchor="end" fontSize="11" fill="#8a929e">{money(graphTop*tick/4).replace(".00","")}</text></g>;})}
-          {expectedPaymentBars.map((item,index)=>{const x=68+index*62;const jobH=item.jobs/graphTop*graphHeight;const adminH=item.admin/graphTop*graphHeight;const base=graphHeight+8;return <g key={item.label}><title>{item.label}: Job balances {money(item.jobs)}, Admin fees {money(item.admin)}</title><rect x={x} y={base-jobH} width={graphBarWidth} height={jobH} fill="#8124c9"/><rect x={x} y={base-jobH-adminH} width={graphBarWidth} height={adminH} fill="#f59e0b"/><text x={x+graphBarWidth/2} y={base+19} textAnchor="middle" fontSize="10" fill="#667085">{item.label==="Outstanding"?"Outstanding":item.label==="No due date"?"No date":item.label.slice(0,6)}</text></g>;})}
-          <line x1="58" x2={Math.max(730,expectedPaymentBars.length*62+35)} y1={graphHeight+8} y2={graphHeight+8} stroke="#cbd5e1"/>
+      {expectedPaymentBars.length ? <div style={{width:"100%",overflow:"hidden"}}>
+        <svg viewBox={`0 0 ${graphWidth} 250`} role="img" aria-label="Expected payments by due date, split between job balances and admin fees" style={{width:"100%",height:250,display:"block"}}>
+          {[0,1,2,3,4].map(tick=>{const y=graphHeight+8-(tick*graphHeight/4);return <g key={tick}><line x1={graphLeft} x2={graphWidth-graphRight} y1={y} y2={y} stroke="#e5e7eb" strokeWidth="1"/><text x={graphLeft-9} y={y+4} textAnchor="end" fontSize="11" fill="#8a929e">{money(graphTop*tick/4).replace(".00","")}</text></g>;})}
+          {expectedPaymentBars.map((item,index)=>{const x=graphLeft+index*graphStep+(graphStep-graphBarWidth)/2;const jobH=item.jobs/graphTop*graphHeight;const adminH=item.admin/graphTop*graphHeight;const base=graphHeight+8;return <g key={item.label}><title>{item.label}: Job balances {money(item.jobs)}, Admin fees {money(item.admin)}</title><rect x={x} y={base-jobH} width={graphBarWidth} height={jobH} fill="#8124c9"/><rect x={x} y={base-jobH-adminH} width={graphBarWidth} height={adminH} fill="#f59e0b"/><text x={x+graphBarWidth/2} y={base+19} textAnchor="middle" fontSize={Math.min(10,Math.max(6,graphStep*0.22))} fill="#667085">{item.label==="Outstanding"?"Outstanding":item.label==="No due date"?"No date":item.label.slice(0,6)}</text></g>;})}
+          <line x1={graphLeft} x2={graphWidth-graphRight} y1={graphHeight+8} y2={graphHeight+8} stroke="#cbd5e1"/>
         </svg>
         <div style={{display:"flex",justifyContent:"center",gap:18,fontSize:12,marginTop:2,flexWrap:"wrap"}}><span style={{color:"#f59e0b"}}>■ Admin fees</span><span style={{color:"#8124c9"}}>■ Job balances</span></div>
       </div> : <p className="xr-muted">No outstanding balances to chart.</p>}
