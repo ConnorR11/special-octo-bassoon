@@ -484,10 +484,10 @@ function Table({
         <table className="sales-mi-table">
           <colgroup>
             <col style={{ width: "15%" }} />
-            {columns.map((column) => (
+            {columns.map((column, index) => (
               <col
                 key={column}
-                style={{ width: "8.666%" }}
+                style={{ width: index < 3 ? "4%" : "8.666%" }}
               />
             ))}
           </colgroup>
