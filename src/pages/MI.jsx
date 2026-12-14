@@ -64,6 +64,7 @@ export default function MI() {
         .mi-section-header:hover { background: #edf2f5; }
         .mi-section-title { display: flex; align-items: center; gap: 9px; }
         .mi-section-body { min-height: 130px; border-top: 1px solid #dce4ea; padding: 16px; }
+        .mi-section-print-title { display: none; }
         @media print {
           @page { size: A4 portrait; margin: 10mm; }
           html, body { background: #fff !important; border: 0 !important; box-shadow: none !important; }
@@ -72,6 +73,7 @@ export default function MI() {
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .mi-page { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
           .mi-export-controls, .mi-section-header { display: none !important; }
+          .mi-section-print-title { display: block !important; font-size: 22px !important; font-weight: 800 !important; color: #263645 !important; margin: 0 0 14px !important; padding: 0 0 8px !important; border-bottom: 2px solid #0877bd !important; }
           .mi-section .sales-mi-refresh { display: none !important; }
           .mi-sections { display: block !important; }
           .mi-section { display: block !important; border: 0 !important; border-radius: 0 !important; overflow: visible !important; break-before: page; page-break-before: always; }
