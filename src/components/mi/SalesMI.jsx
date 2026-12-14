@@ -483,11 +483,11 @@ function Table({
       <div className="sales-mi-scroll">
         <table className="sales-mi-table">
           <colgroup>
-            <col style={{ width: "22%" }} />
+            <col style={{ width: "15%" }} />
             {columns.map((column) => (
               <col
                 key={column}
-                style={{ width: "8.666%" }}
+                style={{ width: "9.444%" }}
               />
             ))}
           </colgroup>
