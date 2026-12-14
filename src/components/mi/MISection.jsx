@@ -15,6 +15,7 @@ export default function MISection({ title, open, onToggle, children }) {
           {title}
         </span>
       </button>
+      <h2 className="mi-section-print-title">{title}</h2>
       {open && <div className="mi-section-body">{children}</div>}
     </div>
   )
