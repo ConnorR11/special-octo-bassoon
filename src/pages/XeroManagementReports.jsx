@@ -34,6 +34,7 @@ export default function XeroManagementReports({onSelectDeal}) {
   const [refresh,setRefresh]=useState(0);
 
   const [profitLossRows,setProfitLossRows]=useState([]);
+  const [expandedProfitLoss,setExpandedProfitLoss]=useState({});
   const [fullDataLoaded,setFullDataLoaded]=useState(false);
   const [lastFullRefresh,setLastFullRefresh]=useState(-1);
 
@@ -44,7 +45,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       if(nominalError) throw nominalError;
       if(live){setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));setNominalRows(nominalRows||[]);}
       if(section==="profit-loss"){
-        const {data,error}=await supabase.from("xero_profit_loss_yearly").select("financial_year,section_key,category,amount,line_count").order("financial_year").order("section_key").order("category");
+        const {data,error}=await supabase.from("xero_profit_loss_yearly").select("financial_year,section_key,category,amount,line_count,nominal_code,nominal_name").order("financial_year").order("section_key").order("category");
         if(error) throw error;
         if(live){setProfitLossRows(data||[]);}
       } else if(!fullDataLoaded || lastFullRefresh!==refresh){
@@ -84,8 +85,13 @@ export default function XeroManagementReports({onSelectDeal}) {
       const year=Number(row.financial_year);
       if(!years.includes(year)||!totals[row.section_key])return;
       const amount=Number(row.amount||0);
-      const group=totals[row.section_key].get(row.category)||{category:row.category,byYear:{2024:0,2025:0,2026:0}};
-      group.byYear[year]+=amount; totals[row.section_key].set(row.category,group);
+      const group=totals[row.section_key].get(row.category)||{category:row.category,byYear:{2024:0,2025:0,2026:0},nominals:new Map()};
+      group.byYear[year]+=amount;
+      const nominalKey=String(row.nominal_code||"Unassigned")+"|"+String(row.nominal_name||"Unknown nominal account");
+      const nominal=group.nominals.get(nominalKey)||{code:row.nominal_code||"—",name:row.nominal_name||"Unknown nominal account",byYear:{2024:0,2025:0,2026:0}};
+      nominal.byYear[year]+=amount;
+      group.nominals.set(nominalKey,nominal);
+      totals[row.section_key].set(row.category,group);
       sums[year][row.section_key]+=amount;
     });
     years.forEach(year=>{sums[year].grossProfit=sums[year].turnover-sums[year].costOfSales;sums[year].operatingProfit=sums[year].grossProfit-sums[year].adminCosts;});
@@ -364,9 +370,27 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {title:"Other Income",key:"otherIncome"}
               ].map(sectionRow=><React.Fragment key={sectionRow.title}>
                 <tr><td colSpan="7" style={{fontWeight:700,borderTop:"1px solid #b8b8b8",paddingTop:sectionRow.subtotal?10:8}}>{sectionRow.title}</td></tr>
-                {sectionRow.key in profitLoss.totals&&[...profitLoss.totals[sectionRow.key].values()].sort((a,b)=>a.category.localeCompare(b.category)).map(row=><tr key={sectionRow.key+row.category}>
-                  <td style={{paddingLeft:24}}>{row.category}</td>{profitLoss.years.map(year=>{const amount=row.byYear[year]||0;const turnover=profitLoss.sums[year].turnover;return <React.Fragment key={year}><td style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{money(amount)}</td><td style={{textAlign:"right",color:"#64748b",fontVariantNumeric:"tabular-nums"}}>{turnover?((amount/turnover)*100).toFixed(1)+"%":"—"}</td></React.Fragment>;})}
-                </tr>)}
+                {sectionRow.key in profitLoss.totals&&[...profitLoss.totals[sectionRow.key].values()].sort((a,b)=>a.category.localeCompare(b.category)).map(row=>{
+                  const expandKey=sectionRow.key+"|"+row.category;
+                  const isExpanded=!!expandedProfitLoss[expandKey];
+                  const nominalRows=[...row.nominals.values()].sort((a,b)=>String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
+                  return <React.Fragment key={expandKey}>
+                    <tr>
+                      <td style={{paddingLeft:24}}>
+                        <button type="button" onClick={()=>setExpandedProfitLoss(current=>({...current,[expandKey]:!current[expandKey]}))} aria-expanded={isExpanded} style={{display:"inline-flex",alignItems:"center",gap:7,border:0,background:"transparent",padding:0,cursor:"pointer",font:"inherit",color:"inherit",textAlign:"left"}}>
+                          <span style={{display:"inline-flex",width:14,justifyContent:"center",fontSize:12,color:"#64748b"}}>{isExpanded?"▼":"▶"}</span>
+                          <span>{row.category}</span>
+                          <span style={{fontSize:11,color:"#64748b"}}>({nominalRows.length} nominal codes)</span>
+                        </button>
+                      </td>
+                      {profitLoss.years.map(year=>{const amount=row.byYear[year]||0;const turnover=profitLoss.sums[year].turnover;return <React.Fragment key={year}><td style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{money(amount)}</td><td style={{textAlign:"right",color:"#64748b",fontVariantNumeric:"tabular-nums"}}>{turnover?((amount/turnover)*100).toFixed(1)+"%":"—"}</td></React.Fragment>;})}
+                    </tr>
+                    {isExpanded&&nominalRows.map(nominal=><tr key={expandKey+"|"+nominal.code+"|"+nominal.name} style={{background:"#f8fafc"}}>
+                      <td style={{paddingLeft:58,color:"#475569"}}><span style={{fontVariantNumeric:"tabular-nums",marginRight:8}}>{nominal.code}</span>{nominal.name}</td>
+                      {profitLoss.years.map(year=>{const amount=nominal.byYear[year]||0;const turnover=profitLoss.sums[year].turnover;return <React.Fragment key={year}><td style={{textAlign:"right",fontVariantNumeric:"tabular-nums",color:"#475569"}}>{money(amount)}</td><td style={{textAlign:"right",color:"#94a3b8",fontVariantNumeric:"tabular-nums"}}>{turnover?((amount/turnover)*100).toFixed(1)+"%":"—"}</td></React.Fragment>;})}
+                    </tr>)}
+                  </React.Fragment>;
+                })}
                 <tr><td style={{fontWeight:700,paddingLeft:24}}>Total {sectionRow.title}</td>{profitLoss.years.map(year=>{const amount=profitLoss.sums[year][sectionRow.key]||0;const turnover=profitLoss.sums[year].turnover;return <React.Fragment key={year}><td style={{textAlign:"right",fontWeight:700}}>{money(amount)}</td><td style={{textAlign:"right",fontWeight:700,color:"#64748b"}}>{turnover?((amount/turnover)*100).toFixed(1)+"%":"—"}</td></React.Fragment>;})}</tr>
               </React.Fragment>)}
             </tbody>
