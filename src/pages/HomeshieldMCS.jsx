@@ -600,7 +600,7 @@ function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:t
               </td>
               <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : "—"}</span></td>
               <td style={cellStyle}>
-                {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid "+(invoice.status==="PAID"?"#abefc6":"#d0d5dd"),borderRadius:5,background:invoice.status==="PAID"?"#ecfdf3":"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid "+(invoice.status==="PAID"?"#abefc6":"#d0d5dd"),borderRadius:5,background:invoice.status==="PAID"?"#ecfdf3":"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}{invoice.status === "PAID" && invoice.paidDate ? " · "+new Date(invoice.paidDate+"T00:00:00").toLocaleDateString("en-GB") : ""}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
                 </select>}
               </td>
@@ -663,7 +663,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
           for (let i = 0; i < documentIds.length; i += 100) {
             const { data, error } = await supabase
               .from("xero_documents")
-              .select("id,document_number,reference,status,document_date,document_type")
+              .select("id,document_number,reference,status,document_date,document_type,fully_paid_on_date")
               .in("id", documentIds.slice(i, i + 100))
               .eq("document_type", "ACCREC")
             if (error) throw error
@@ -676,7 +676,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
           .map(invoice => {
             const status = String(invoice.status || "UNKNOWN").toUpperCase()
             const statusLabel = status === "PAID" ? "Paid" : status === "AUTHORISED" ? "Authorised" : status === "SUBMITTED" ? "Submitted" : status.charAt(0) + status.slice(1).toLowerCase()
-            return { id:invoice.id, number:invoice.document_number || invoice.reference || "", status, statusLabel }
+            return { id:invoice.id, number:invoice.document_number || invoice.reference || "", status, statusLabel, paidDate:invoice.fully_paid_on_date || null }
           })
         if (active) {
           setPaidInvoiceStatus({ loading:false, invoices:normalized })
@@ -686,7 +686,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
             ...currentStatus,
             _automatic: {
               ...(currentStatus._automatic || {}),
-              CC13: { status: paidInvoice ? "PAID" : (normalized[0]?.status || "NOT_FOUND"), invoice_id: paidInvoice?.id || normalized[0]?.id || null, checked_at: new Date().toISOString() }
+              CC13: { status: paidInvoice ? "PAID" : (normalized[0]?.status || "NOT_FOUND"), invoice_id: paidInvoice?.id || normalized[0]?.id || null, paid_date: paidInvoice?.paidDate || null, checked_at: new Date().toISOString() }
             }
           }
           const { error: saveError } = await supabase
