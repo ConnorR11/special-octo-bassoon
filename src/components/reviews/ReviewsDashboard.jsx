@@ -277,19 +277,19 @@ export default function Reviews({ setMobile, embedded = false }) {
         .reviews-total-footer{margin-top:8px;font-size:11px;color:#667085;line-height:1.3}
         .reviews-total-footer strong{color:#344054}
         .reviews-source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch;margin:0 0 24px}.reviews-source-column{display:grid;grid-template-rows:auto 1fr;gap:14px;min-width:0;min-height:100%}.reviews-source-column > .trustpilot-card,.reviews-source-column > .google-review-card,.reviews-source-column > .trustpilot-breakdown-card,.reviews-source-column > .google-breakdown-card{height:100%;box-sizing:border-box}.reviews-total-card{min-height:128px}.reviews-top-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(360px,.85fr);gap:18px;align-items:start;margin:0 0 24px}.trustpilot-dashboard{margin:0}.reviews-google-column{display:flex;flex-direction:column;gap:14px;min-width:0}.google-review-card{box-sizing:border-box;background:#fff;border:1px solid #dadce0;border-radius:14px;padding:22px;min-width:0;box-shadow:0 1px 2px rgba(60,64,67,.08);align-self:start}.google-review-header{display:flex;align-items:center;justify-content:space-between;gap:12px}.google-review-brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600;color:#202124}.google-logo{font-size:24px;font-weight:700;font-family:Arial,sans-serif;background:linear-gradient(90deg,#4285f4 0 25%,#34a853 25% 50%,#fbbc05 50% 75%,#ea4335 75%);-webkit-background-clip:text;background-clip:text;color:transparent}.google-review-label{font-size:12px;color:#5f6368}.google-review-rating-row{display:flex;align-items:center;gap:10px;margin-top:18px}.google-review-rating{font-size:32px;line-height:1;font-weight:500;color:#202124}.google-review-stars{display:flex;gap:2px;color:#fbbc04;font-size:21px;line-height:1}.google-review-count{margin-top:7px;font-size:12px;color:#5f6368}.google-review-divider{height:1px;background:#e8eaed;margin:17px 0 15px}.google-review-summary{display:flex;align-items:center;gap:14px}.google-review-summary-rating{font-size:34px;line-height:1;font-weight:500;color:#202124}.google-review-summary-details{display:flex;flex-direction:column;gap:6px}.google-review-summary-stars{display:flex;gap:2px;color:#fbbc04;font-size:22px;line-height:1}.google-review-summary-count{font-size:12px;color:#5f6368}.google-review-footer{margin-top:16px;font-size:11px;color:#5f6368}.google-review-footer strong{color:#202124}.trustpilot-dashboard-title{margin:0 0 10px;font-size:16px;font-weight:600;color:#101828}.trustpilot-dashboard-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(210px,.7fr) minmax(210px,.7fr);gap:14px}.trustpilot-card{box-sizing:border-box;background:#fff;border:1px solid #ddd9d4;border-radius:14px;padding:22px;min-height:128px}.trustpilot-score-card{position:relative}.trustpilot-card-title{font-size:13px;color:#344054;display:flex;align-items:center;gap:6px}.trustpilot-info{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:#667085;color:#fff;font-size:9px;font-weight:700}.trustpilot-score-row{display:flex;align-items:center;gap:9px;margin-top:7px}.trustpilot-score{font-size:28px;line-height:1;font-weight:700;color:#101828}.trustpilot-stars{display:flex;gap:2px}.trustpilot-star-box{display:flex;align-items:center;justify-content:center;width:22px;height:22px;background:#00b67a;color:#fff;font-size:15px;line-height:1}.trustpilot-card-subtitle{margin-top:9px;font-size:12px;color:#475467}.trustpilot-new-value{margin-top:8px;font-size:25px;line-height:1;font-weight:700;color:#101828}.trustpilot-new-date{margin-top:9px;font-size:11px;color:#667085}.trustpilot-new-date:before{content:"▣";margin-right:7px;color:#98a2b3}.trustpilot-awaiting{margin-top:9px;font-size:13px;color:#475467;line-height:1.45}.trustpilot-awaiting strong{color:#101828}.trustpilot-breakdown{margin-top:14px}.trustpilot-breakdown-card{padding:18px 22px}.google-breakdown-card{box-sizing:border-box;background:#fff;border:1px solid #dadce0;border-radius:14px;padding:18px 22px}.google-breakdown-title{font-size:13px;color:#3c4043;margin-bottom:16px}.google-breakdown-row{display:grid;grid-template-columns:60px minmax(80px,1fr) 45px;align-items:center;gap:10px;margin:10px 0}.google-breakdown-label{font-size:13px;color:#202124}.google-bar-track{height:9px;background:#e8eaed;border-radius:4px;overflow:hidden}.google-bar-fill{height:100%;background:#4285f4;border-radius:4px;min-width:0}.google-breakdown-percent{text-align:right;font-size:13px;color:#202124}.google-dashboard-note{margin-top:8px;font-size:11px;color:#5f6368}.reviews-trend-card{box-sizing:border-box;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:22px 24px;margin:0 0 20px}.reviews-trend-header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:18px}.reviews-trend-title{margin:0;font-size:17px;line-height:1.3;color:#101828}.reviews-trend-subtitle{margin:5px 0 0;font-size:12px;color:#667085}.reviews-trend-legend{display:flex;gap:18px;flex-wrap:wrap;justify-content:flex-end;font-size:12px;color:#475467;padding-top:2px}.reviews-trend-chart{width:100%;overflow:hidden}.reviews-trend-svg{display:block;width:100%;height:380px}.reviews-trend-empty{height:320px;display:flex;align-items:center;justify-content:center;color:#667085;font-size:13px}.reviews-trend-legend-item{display:flex;align-items:center;gap:6px}.reviews-trend-legend-dot{width:9px;height:9px;border-radius:50%;display:inline-block}.reviews-trend-trustpilot-dot{background:#00b67a}.reviews-trend-google-dot{background:#4285f4}.reviews-trend-average-dot{background:#fbbc04}.reviews-trend-trustpilot-bar{fill:#00b67a}.reviews-trend-google-bar{fill:#4285f4}.reviews-trend-axis{font-size:10px;fill:#667085}.reviews-trend-gridline{stroke:#eef0f2;stroke-width:1}.reviews-trend-count-line{fill:none;stroke:#4285f4;stroke-width:2.5}.reviews-trend-average-line{fill:none;stroke:#fbbc04;stroke-width:3}.reviews-trend-trustpilot-trend{stroke:#00b67a;stroke-width:2;stroke-dasharray:5 5;opacity:.75}.reviews-trend-google-trend{stroke:#4285f4;stroke-width:2;stroke-dasharray:5 5;opacity:.75}.reviews-trend-count-point{fill:#4285f4}.reviews-trend-average-point{fill:#00b67a}.reviews-trend-tooltip{font-size:10px;fill:#101828;font-weight:600}.reviews-trend-note{margin-top:8px;font-size:11px;color:#667085}.trustpilot-breakdown-title{font-size:13px;color:#344054;margin-bottom:16px}.trustpilot-breakdown-row{display:grid;grid-template-columns:60px minmax(80px,1fr) 45px;align-items:center;gap:10px;margin:10px 0}.trustpilot-breakdown-label{font-size:13px;color:#101828}.trustpilot-bar-track{height:9px;background:#eeeae6;border-radius:4px;overflow:hidden}.trustpilot-bar-fill{height:100%;background:#00b67a;border-radius:4px;min-width:0}.trustpilot-breakdown-percent{text-align:right;font-size:13px;color:#101828}.trustpilot-dashboard-note{margin-top:8px;font-size:11px;color:#667085}
-        .reviews-weekly-list{margin-top:14px;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fff}
-        .reviews-weekly-heading{font-size:14px;font-weight:700;color:#263645;margin:0 0 3px}
-        .reviews-weekly-period{font-size:10px;color:#667085;margin-bottom:9px}
-        .reviews-weekly-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-        .reviews-weekly-source{min-width:0}
-        .reviews-weekly-source-title{font-size:11px;font-weight:700;margin:0 0 6px;padding-bottom:4px;border-bottom:2px solid #00b67a}
-        .reviews-weekly-source.google .reviews-weekly-source-title{border-color:#4285f4}
-        .reviews-weekly-item{padding:6px 0;border-bottom:1px solid #edf0f2;break-inside:avoid}
-        .reviews-weekly-meta{display:flex;justify-content:space-between;gap:8px;font-size:9px;color:#667085;margin-bottom:2px}
-        .reviews-weekly-name{font-weight:700;color:#344054}
-        .reviews-weekly-stars{color:#e5a900;white-space:nowrap}
-        .reviews-weekly-text{font-size:9px;line-height:1.3;color:#344054;overflow-wrap:anywhere;white-space:pre-wrap}
-        .reviews-weekly-empty{font-size:10px;color:#667085;padding:5px 0}
+        .reviews-weekly-list{margin-top:8px;border:1px solid #e5e7eb;border-radius:8px;padding:7px 9px;background:#fff}
+        .reviews-weekly-heading{font-size:12px;font-weight:700;color:#263645;margin:0 0 2px}
+        .reviews-weekly-period{font-size:8px;color:#667085;margin-bottom:4px}
+        .reviews-weekly-columns{display:block}
+        .reviews-weekly-source{display:contents}
+        .reviews-weekly-source-title{display:none}
+        .reviews-weekly-item{display:grid;grid-template-columns: minmax(105px, 18%) 48px minmax(0,1fr);align-items:center;gap:6px;padding:2px 0;border-bottom:1px solid #edf0f2;break-inside:avoid;min-height:15px}
+        .reviews-weekly-meta{display:contents;font-size:8px;color:#667085}
+        .reviews-weekly-name{font-weight:700;color:#344054;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .reviews-weekly-meta span:last-child{grid-column:2;font-size:7px;white-space:nowrap}
+        .reviews-weekly-stars{grid-column:1;grid-row:2;color:#e5a900;white-space:nowrap;font-size:7px;line-height:1}
+        .reviews-weekly-text{grid-column:3;grid-row:1 / span 2;font-size:7.5px;line-height:1.15;color:#344054;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .reviews-weekly-empty{font-size:9px;color:#667085;padding:3px 0}
         .reviews-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 22px}.reviews-stat{min-width:0;box-sizing:border-box;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px}.reviews-stat-title{font-size:13px;color:#667085}.reviews-stat-value{margin-top:6px;font-size:26px;line-height:1.2;font-weight:700}.reviews-stat-subtitle{margin-top:5px;font-size:12px;color:#667085}.reviews-stat-trustpilot{border-left:4px solid #00b67a}.reviews-stat-google{border-left:4px solid #4285f4}.reviews-stat-real{border-left:4px solid #667085}.reviews-panel{box-sizing:border-box;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px}.reviews-panel-header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}.reviews-panel-title{margin:0;font-size:18px}.reviews-panel-description{margin:4px 0 0;color:#667085;font-size:13px}.reviews-filter{flex:0 0 auto;box-sizing:border-box;min-height:38px;padding:8px 12px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#101828}.reviews-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}.reviews-table{width:100%;min-width:850px;border-collapse:collapse;table-layout:fixed}.reviews-col-source{width:12%}.reviews-col-customer{width:17%}.reviews-col-body{width:57%}.reviews-col-status{width:14%}.reviews-table th{text-align:left;padding:11px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;color:#667085;font-weight:600}.reviews-table td{padding:13px 10px;border-bottom:1px solid #f2f4f7;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}.reviews-source{font-weight:600;text-transform:capitalize}.reviews-source-rating{min-width:0}.reviews-rating{white-space:nowrap;letter-spacing:1px;margin-top:5px;color:#111827}.reviews-review{max-width:none;line-height:1.5;white-space:pre-wrap}.reviews-date,.reviews-status{white-space:normal}.reviews-empty{padding:50px 20px;text-align:center;color:#667085}
         @media print {
           .reviews-embedded { padding: 0 !important; }
@@ -311,9 +311,11 @@ export default function Reviews({ setMobile, embedded = false }) {
           .reviews-embedded .reviews-source-grid,
           .reviews-embedded .reviews-trend-card { break-inside: avoid !important; page-break-inside: avoid !important; }
           .reviews-embedded .reviews-weekly-list { margin-top: 8px !important; padding: 8px !important; }
-          .reviews-embedded .reviews-weekly-columns { gap: 10px !important; }
-          .reviews-embedded .reviews-weekly-item { padding: 4px 0 !important; }
-          .reviews-embedded .reviews-weekly-text { font-size: 8px !important; line-height: 1.2 !important; }
+          .reviews-embedded .reviews-weekly-list { margin-top: 6px !important; padding: 6px 8px !important; }
+          .reviews-embedded .reviews-weekly-item { padding: 1px 0 !important; min-height: 13px !important; grid-template-columns: minmax(95px, 18%) 43px minmax(0,1fr) !important; gap: 5px !important; }
+          .reviews-embedded .reviews-weekly-text { font-size: 7px !important; line-height: 1.1 !important; }
+          .reviews-embedded .reviews-weekly-meta, .reviews-embedded .reviews-weekly-name { font-size: 7px !important; }
+          .reviews-embedded .reviews-weekly-stars { font-size: 6px !important; }
         }
         @media(max-width:1100px){.reviews-top-grid{grid-template-columns:1fr}.reviews-source-grid{grid-template-columns:1fr}.trustpilot-dashboard-grid{grid-template-columns:1fr 1fr}.trustpilot-breakdown-card{grid-column:1/-1}}
         @media(max-width:900px){.reviews-page{padding:20px}.reviews-header{flex-direction:column;gap:16px}.reviews-actions{width:100%;justify-content:flex-start}.reviews-button{flex:1 1 220px}.reviews-mobile-menu{display:flex}.trustpilot-dashboard-grid{grid-template-columns:1fr 1fr}}
@@ -350,24 +352,22 @@ export default function Reviews({ setMobile, embedded = false }) {
             <h3 className="reviews-weekly-heading">Reviews received last week</h3>
             <div className="reviews-weekly-period">{reportWeek.start} to {reportWeek.end} (Monday–Sunday)</div>
             <div className="reviews-weekly-columns">
-              {[
-                { key: "trustpilot", title: "Trustpilot", items: trustpilotWeekReviews },
-                { key: "google", title: "Google", items: googleWeekReviews },
-              ].map((group) => (
-                <div className={`reviews-weekly-source ${group.key}`} key={group.key}>
-                  <h4 className="reviews-weekly-source-title">{group.title} ({group.items.length})</h4>
-                  {group.items.length ? group.items.map((review) => (
-                    <article className="reviews-weekly-item" key={review.id}>
-                      <div className="reviews-weekly-meta">
-                        <span className="reviews-weekly-name">{review.reviewer_name || "Anonymous"}</span>
-                        <span>{review.review_date ? new Date(review.review_date).toLocaleDateString("en-GB") : "—"}</span>
-                      </div>
-                      <div className="reviews-weekly-stars">{"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</div>
-                      <div className="reviews-weekly-text">{review.review_text || "No written comment."}</div>
-                    </article>
-                  )) : <div className="reviews-weekly-empty">No reviews received during this period.</div>}
-                </div>
-              ))}
+              {(() => {
+                const combined = [
+                  ...trustpilotWeekReviews.map((review) => ({ ...review, reportSource: "Trustpilot" })),
+                  ...googleWeekReviews.map((review) => ({ ...review, reportSource: "Google" })),
+                ].sort((a, b) => String(b.review_date || b.created_at || "").localeCompare(String(a.review_date || a.created_at || "")))
+                return combined.length ? combined.map((review) => (
+                  <article className="reviews-weekly-item" key={`${review.source}-${review.id}`}>
+                    <div className="reviews-weekly-meta">
+                      <span className="reviews-weekly-name">{review.reviewer_name || "Anonymous"} · {review.reportSource}</span>
+                      <span>{review.review_date ? new Date(review.review_date).toLocaleDateString("en-GB") : "—"}</span>
+                    </div>
+                    <div className="reviews-weekly-stars">{"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</div>
+                    <div className="reviews-weekly-text" title={review.review_text || ""}>{review.review_text || "No written comment."}</div>
+                  </article>
+                )) : <div className="reviews-weekly-empty">No reviews received during this period.</div>
+              })()}
             </div>
           </section>
         )}
