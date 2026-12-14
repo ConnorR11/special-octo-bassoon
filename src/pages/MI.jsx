@@ -94,8 +94,8 @@ export default function MI() {
           .mi-section .sales-mi-report { margin-top: 4px !important; }
           .mi-section .sales-mi-report-title { font-size: 11px !important; padding: 3px 6px !important; line-height: 1 !important; }
           .mi-section .sales-mi-spacer { height: 3px !important; }
-          .mi-section .sales-mi-table { font-size: 8.5px !important; }
-          .mi-section .sales-mi-table th, .mi-section .sales-mi-table td { white-space: nowrap !important; padding: 2.5px 3px !important; font-size: 8.5px !important; border-width: 0.5px !important; line-height: 1.15 !important; }
+          .mi-section .sales-mi-table { font-size: 10px !important; }
+          .mi-section .sales-mi-table th, .mi-section .sales-mi-table td { white-space: nowrap !important; padding: 2.5px 3px !important; font-size: 10px !important; border-width: 0.5px !important; line-height: 1.15 !important; }
           .mi-section .sales-mi-table th:nth-child(2), .mi-section .sales-mi-table td:nth-child(2), .mi-section .sales-mi-table th:nth-child(3), .mi-section .sales-mi-table td:nth-child(3), .mi-section .sales-mi-table th:nth-child(4), .mi-section .sales-mi-table td:nth-child(4) { width: 5% !important; padding-left: 1px !important; padding-right: 1px !important; text-align: center !important; }
           .mi-section button, .mi-section input, .mi-section select { }
           .mi-section, .mi-section-body { break-inside: auto; page-break-inside: auto; }
