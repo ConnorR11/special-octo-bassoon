@@ -455,7 +455,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         <>
           <div className="xr-search-row">
             <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search job type" className="xr-search"/>
-            <span className="xr-muted">Average per job · ${filteredJobTypes.reduce((sum,row)=>sum+row.count,0).toLocaleString("en-GB")} jobs in selected period</span>
+            <span className="xr-muted">Average per job · {filteredJobTypes.reduce((sum,row)=>sum+row.count,0).toLocaleString("en-GB")} jobs in selected period</span>
           </div>
           <div className="xr-panel xr-table-panel">
             {table(
@@ -471,8 +471,6 @@ export default function XeroManagementReports({onSelectDeal}) {
             )}
             <p className="xr-muted xr-note">Each figure is the arithmetic average per job of the jobs with allocated Turnover in the selected date range. Direct costs use allocated supplier bill lines; Fixed and Marketing overhead pools are allocated by each job's share of Turnover before averaging. Admin fee lines and purchase orders are excluded.</p>
           </div>
-        </>
-      )}
         </>
       )}
       {section==="invoices-missing"&&<>
