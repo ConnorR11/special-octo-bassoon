@@ -48,6 +48,39 @@ export default function XeroManagementReports({onSelectDeal}) {
         const {data,error}=await supabase.from("xero_profit_loss_yearly").select("financial_year,section_key,category,amount,line_count,nominal_code,nominal_name").order("financial_year").order("section_key").order("category");
         if(error) throw error;
         if(live){setProfitLossRows(data||[]);}
+      } else if(section==="jobs"){
+        // Job profitability only needs documents in the selected period and the deals
+        // referenced by their invoice/bill lines. Avoid downloading the entire Xero history.
+        const {data:periodDocuments,error:periodError}=await supabase
+          .from("xero_documents")
+          .select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data")
+          .in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY"])
+          .gte("document_date",from).lte("document_date",to)
+          .not("status","in","(DELETED,VOIDED,DRAFT)");
+        if(periodError) throw periodError;
+        const periodIds=(periodDocuments||[]).map(doc=>doc.id);
+        const periodLines=[];
+        for(let i=0;i<periodIds.length;i+=100){
+          const {data,error}=await supabase.from("xero_document_lines")
+            .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,account_code,tax_amount,tracking_categories")
+            .in("document_id",periodIds.slice(i,i+100));
+          if(error) throw error; periodLines.push(...(data||[]));
+        }
+        const linkedDealIds=[...new Set(periodLines.map(line=>line.deal_id).filter(Boolean))];
+        const creditReferences=[...new Set((periodDocuments||[]).filter(doc=>doc.document_type==="ACCRECCREDIT").map(doc=>String(doc.reference||"").trim()).filter(Boolean))];
+        const dealRows=[];
+        for(let i=0;i<linkedDealIds.length;i+=200){
+          const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date").in("id",linkedDealIds.slice(i,i+200));
+          if(error) throw error; dealRows.push(...(data||[]));
+        }
+        if(creditReferences.length){
+          for(let i=0;i<creditReferences.length;i+=200){
+            const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date").in("contract_number",creditReferences.slice(i,i+200));
+            if(error) throw error;
+            for(const deal of data||[]) if(!dealRows.some(existing=>existing.id===deal.id)) dealRows.push(deal);
+          }
+        }
+        if(live){setDocs(periodDocuments||[]);setLines(periodLines);setDeals(dealRows);}
       } else if(!fullDataLoaded || lastFullRefresh!==refresh){
         const allDocs=[]; const size=1000;
         for(let offset=0;;offset+=size){
@@ -153,6 +186,25 @@ export default function XeroManagementReports({onSelectDeal}) {
       return {...deal,categoryCosts,fixedCostPool,marketingCostPool,revenueShare,fixedAllocation,marketingAllocation,billedCosts,profit,margin:deal.revenue?(profit/deal.revenue)*100:null};
     }).sort((a,b)=>b.profit-a.profit);
   },[deals,lines,docMap,nominalRows,from,to]);
+  const jobTypeRows=useMemo(()=>{
+    const grouped=new Map();
+    dealRows.forEach(deal=>{
+      const type=String(deal.product||"Unspecified").trim()||"Unspecified";
+      const row=grouped.get(type)||{type,count:0,revenue:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0])),profit:0};
+      row.count++;
+      row.revenue+=deal.revenue||0;
+      jobCostCategories.forEach(category=>{row.categoryCosts[category]+=deal.categoryCosts?.[category]||0;});
+      row.profit+=deal.profit||0;
+      grouped.set(type,row);
+    });
+    return [...grouped.values()].map(row=>({
+      ...row,
+      revenue:row.revenue/row.count,
+      categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,row.categoryCosts[category]/row.count])),
+      profit:row.profit/row.count
+    })).sort((a,b)=>b.count-a.count);
+  },[dealRows]);
+  const filteredJobTypes=jobTypeRows.filter(row=>row.type.toLowerCase().includes(search.toLowerCase()));
   const filteredDeals=dealRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
   const chosenDeal=dealRows.find(d=>d.id===selectedDeal)||filteredDeals[0];
   const supplierRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const name=docMap.get(l.document_id)?.contact_name||"Unknown supplier";const r=m.get(name)||{name,spend:0,lines:0};r.spend+=Number(l.line_amount||0);r.lines++;m.set(name,r)});return [...m.values()].sort((a,b)=>b.spend-a.spend)},[periodLines,docMap]);
@@ -402,38 +454,25 @@ export default function XeroManagementReports({onSelectDeal}) {
       {section==="jobs"&&(
         <>
           <div className="xr-search-row">
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract or postcode" className="xr-search"/>
-            <span className="xr-muted">{filteredDeals.length} jobs with allocated invoice or bill lines</span>
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search job type" className="xr-search"/>
+            <span className="xr-muted">Average per job · ${filteredJobTypes.reduce((sum,row)=>sum+row.count,0).toLocaleString("en-GB")} jobs in selected period</span>
           </div>
           <div className="xr-panel xr-table-panel">
             {table(
-              ["Job","Revenue","Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed","Profit"],
-              filteredDeals.map(d=>[
-                <button className="xr-link-button" onClick={()=>setSelectedDeal(d.id)}>{d.contract_number||d.customer_name||"View job"}</button>,
-                money(d.revenue),
-                ...jobCostCategories.filter(category=>category!=="Fixed").map(category=>money(d.categoryCosts?.[category]||0)),
-                money(d.categoryCosts?.Fixed||0),
-                money(d.profit)
+              ["Job Type","Jobs","Avg Turnover","Avg Survey","Avg Product","Avg Plastics","Avg Fitter","Avg Paperwork","Avg Finance","Avg Hotel","Avg Sales","Avg Marketing","Avg Fixed","Avg Profit"],
+              filteredJobTypes.map(row=>[
+                row.type,
+                row.count.toLocaleString("en-GB"),
+                money(row.revenue),
+                ...jobCostCategories.filter(category=>category!=="Fixed").map(category=>money(row.categoryCosts?.[category]||0)),
+                money(row.categoryCosts?.Fixed||0),
+                money(row.profit)
               ])
             )}
+            <p className="xr-muted xr-note">Each figure is the arithmetic average per job of the jobs with allocated Turnover in the selected date range. Direct costs use allocated supplier bill lines; Fixed and Marketing overhead pools are allocated by each job's share of Turnover before averaging. Admin fee lines and purchase orders are excluded.</p>
           </div>
-          {chosenDeal&&(
-            <div className="xr-panel xr-job-detail">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="font-semibold">{chosenDeal.customer_name} · {chosenDeal.contract_number}</h3>
-                  <p className="xr-muted">{chosenDeal.postcode} · {chosenDeal.product||"Product not specified"}</p>
-                </div>
-                {onSelectDeal&&<button className="xr-link-button" onClick={()=>onSelectDeal(chosenDeal)}>Open CRM deal</button>}
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {card("Revenue",chosenDeal.revenue)}
-                {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
-                {card("Profit",chosenDeal.profit)}
-              </div>
-              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Turnover within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines. Each overhead pool is allocated to qualifying deals in proportion to each deal's share of total Turnover in the selected period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
-            </div>
-          )}
+        </>
+      )}
         </>
       )}
       {section==="invoices-missing"&&<>
