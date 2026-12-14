@@ -154,6 +154,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
             <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
             <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
+            <NavItem icon={Phone} label="Softphone" active={false} onClick={() => { setShowPhoneDialer(true); setMobile(false) }}/>
             <NavItem icon={CalendarDays} label="Booked Leads" disabled/>
             <NavItem icon={Handshake} label="Commissions" disabled/>
             </Folder>
@@ -217,7 +218,6 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
 
             {isAdministrator && <>
-            <NavItem icon={Phone} label="Softphone" active={false} onClick={() => { setShowPhoneDialer(true); setMobile(false) }}/>
             <NavItem icon={BarChart3} label="Xero Management Reports" active={isActive("xero-management-reports")} onClick={() => navigate("xero-management-reports")}/>
             <NavItem icon={RefreshCw} label="Xero Sync Status" active={isActive("xero-sync-status")} onClick={() => navigate("xero-sync-status")}/>
             <NavItem icon={Receipt} label="Unallocated Lines" active={isActive("unallocated-lines")} onClick={() => navigate("unallocated-lines")}/>
