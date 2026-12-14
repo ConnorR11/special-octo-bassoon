@@ -83,7 +83,9 @@ export default function MI() {
           .mi-section [class*="scroll"], .mi-section [class*="Scroll"], .mi-section [style*="overflow-x"], .mi-section [style*="overflow: auto"] { overflow: visible !important; max-width: 100% !important; }
           .mi-section .sales-mi-scroll { width: 100% !important; overflow: visible !important; }
           .mi-section .sales-mi-table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 8px !important; }
-          .mi-section .sales-mi-table th, .mi-section .sales-mi-table td { white-space: normal !important; padding: 3px 2px !important; font-size: 8px !important; }
+          .mi-section .sales-mi-table th:first-child, .mi-section .sales-mi-table td:first-child { width: 15% !important; }
+          .mi-section .sales-mi-table th:not(:first-child), .mi-section .sales-mi-table td:not(:first-child) { width: 8.666% !important; }
+          .mi-section .sales-mi-table th, .mi-section .sales-mi-table td { white-space: normal !important; padding: 5px 3px !important; font-size: 9px !important; border-width: 0.5px !important; line-height: 1.25 !important; }
           .mi-section button, .mi-section input, .mi-section select { }
           .mi-section, .mi-section-body { break-inside: auto; page-break-inside: auto; }
         }
