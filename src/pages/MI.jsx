@@ -75,7 +75,12 @@ export default function MI() {
           .mi-section:first-child { break-before: auto; page-break-before: auto; }
           .mi-section-body { display: block !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; }
           .mi-section-body > * { max-width: 100% !important; }
-          .mi-section table { max-width: 100% !important; }
+          .mi-section table { width: 100% !important; max-width: 100% !important; min-width: 0 !important; table-layout: fixed !important; }
+          .mi-section th, .mi-section td { white-space: normal !important; overflow-wrap: anywhere !important; word-break: normal !important; padding: 3px 4px !important; font-size: 8px !important; }
+          .mi-section [class*="scroll"], .mi-section [class*="Scroll"], .mi-section [style*="overflow-x"], .mi-section [style*="overflow: auto"] { overflow: visible !important; max-width: 100% !important; }
+          .mi-section .sales-mi-scroll { width: 100% !important; overflow: visible !important; }
+          .mi-section .sales-mi-table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 8px !important; }
+          .mi-section .sales-mi-table th, .mi-section .sales-mi-table td { white-space: normal !important; padding: 3px 2px !important; font-size: 8px !important; }
           .mi-section button, .mi-section input, .mi-section select { }
           .mi-section, .mi-section-body { break-inside: auto; page-break-inside: auto; }
         }
