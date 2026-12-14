@@ -431,7 +431,7 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
                 {card("Profit",chosenDeal.profit)}
               </div>
-              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines. Each overhead pool is allocated to qualifying deals in proportion to each deal's share of total Revenue in the selected period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
+              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines. Each overhead pool is allocated to qualifying deals in proportion to each deal's share of total Turnover in the selected period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
             </div>
           )}
         </>
@@ -455,7 +455,7 @@ export default function XeroManagementReports({onSelectDeal}) {
               missingType==="invoices"?deal.invoiceIssues.map(issue=>issue.status==="Unpaid"?`${issue.category} (Unpaid)`:issue.category).join(", "):deal.missingBills.join(", ")
             ])
           )}
-          <p className="xr-muted xr-note">Invoices shows categories with no allocated sales invoice as Missing, and categories with an outstanding balance on an allocated sales invoice as Unpaid. An invoice is treated as unpaid when its Xero status is not PAID and amount due is greater than 1p. Revenue and Admin Fees are checked separately. Bills checks the ten Job Profitability cost categories against allocated supplier bill lines. This includes all deals regardless of the report date range; purchase orders do not count as bills.</p>
+          <p className="xr-muted xr-note">Invoices shows categories with no allocated sales invoice as Missing, and categories with an outstanding balance on an allocated sales invoice as Unpaid. An invoice is treated as unpaid when its Xero status is not PAID and amount due is greater than 1p. Turnover and Admin Fees are checked separately. Bills checks the ten Job Profitability cost categories against allocated supplier bill lines. This includes all deals regardless of the report date range; purchase orders do not count as bills.</p>
         </div>
       </>}
       {section==="invoice-check"&&<>
@@ -477,7 +477,7 @@ export default function XeroManagementReports({onSelectDeal}) {
               deal.invoiceNumbers||"—"
             ])
           )}
-          <p className="xr-muted xr-note">Compares each deal's net_value with allocated ACCREC Revenue lines, less sales credit note Revenue lines matched to the deal by exact contract reference (or existing line allocation). Admin Fees and all other categories are excluded. Multiple invoices and credit notes are netted together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
+          <p className="xr-muted xr-note">Compares each deal's net_value with allocated ACCREC Revenue lines, less sales credit note Turnover lines matched to the deal by exact contract reference (or existing line allocation). Admin Fees and all other categories are excluded. Multiple invoices and credit notes are netted together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
         </div>
       </>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
