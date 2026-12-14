@@ -131,12 +131,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           </Folder>
 
 
-          <Folder visible={canSeeFolder("procurement")} title="Procurement" icon={Clipboard} open={openFolders.procurement} onClick={() => toggleFolder("procurement")}>
-            <NavItem icon={ClipboardCheck} label="Surveys" disabled/>
-            <NavItem icon={CalendarDays} label="Cover Calls" disabled/>
-            <NavItem icon={Calculator} label="Costing" disabled/>
-            <NavItem icon={ShoppingCart} label="Ordering" disabled/>
-          </Folder>
+
 
           <Folder visible={canSeeFolder("installation")} title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")}>
             <NavItem icon={ClipboardCheck} label="Fit Sheet" active={isActive("fitsheet")} onClick={() => navigate("fitsheet")}/>
@@ -145,29 +140,11 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             {canSeeFolder("installation") && <NavItem icon={Link2} label="EPVS Applications" active={isActive("epvs-applications")} onClick={() => navigate("epvs-applications")}/>}
           </Folder>
 
-          <Folder visible={canSeeFolder("customerService")} title="Remedials" icon={Headphones} open={openFolders.customerService} onClick={() => toggleFolder("customerService")}>
-            <NavItem icon={UserRound} label="Customers" disabled/>
-            <NavItem icon={MessageCircle} label="Follow-ups" disabled/>
-            <NavItem icon={AlertTriangle} label="Complaints" disabled/>
-          </Folder>
 
-          <Folder visible={canSeeFolder("finance")} title="Accounts" icon={PoundSterling} open={openFolders.finance} onClick={() => toggleFolder("finance")}>
-            <NavItem icon={PoundSterling} label="Revenue" disabled/>
-            <NavItem icon={CreditCard} label="Job Balances" active={isActive("job-balances")} onClick={() => navigate("job-balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
-            <NavItem icon={CreditCard} label="Payments" disabled/>
-            <NavItem icon={Receipt} label="Invoices" disabled/>\n
-          </Folder>
 
-          <Folder visible={canSeeFolder("headOffice")} title="Head Office" icon={Building2} open={openFolders.headOffice} onClick={() => toggleFolder("headOffice")}>
-            <NavItem icon={BarChart3} label="MI" active={isActive("mi")} onClick={() => navigate("mi")}/>
-            <NavItem icon={Star} label="Reviews" active={isActive("reviews")} onClick={() => navigate("reviews")}/>
-            <NavItem icon={FileText} label="Daily Reports" active={isActive("daily-reports")} onClick={() => navigate("daily-reports")} disabled={!isAdministrator} locked={!isAdministrator}/>
-            <NavItem icon={Building2} label="Fleet" disabled/>
-            <NavItem icon={Handshake} label="Agency Agreements" disabled/>
-            <NavItem icon={ClipboardList} label="Training Log" disabled/>
-            <NavItem icon={CalendarDays} label="Holidays / RTO" disabled/>
-            <NavItem icon={FileText} label="Documents / Brochures" disabled/>
-          </Folder>
+
+
+
 
           <Folder visible={canSeeFolder("digitalTeam")} title="Digital Team" icon={Search} open={openFolders.digitalTeam} onClick={() => toggleFolder("digitalTeam")}>
             <NavItem icon={MessageCircle} label="Email/SMS Campaigns" active={isActive("email-sms-campaigns")} onClick={() => navigate("email-sms-campaigns")}/>
@@ -184,7 +161,38 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           <div className="sidebar-divider" />
 
           {canAccessWorkInProgress && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
-            <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
+              <Folder visible={canSeeFolder("procurement")} title="Procurement" icon={Clipboard} open={openFolders.procurement} onClick={() => toggleFolder("procurement")}>
+              <NavItem icon={ClipboardCheck} label="Surveys" disabled/>
+              <NavItem icon={CalendarDays} label="Cover Calls" disabled/>
+              <NavItem icon={Calculator} label="Costing" disabled/>
+              <NavItem icon={ShoppingCart} label="Ordering" disabled/>
+            </Folder>
+
+            <Folder visible={canSeeFolder("customerService")} title="Remedials" icon={Headphones} open={openFolders.customerService} onClick={() => toggleFolder("customerService")}>
+              <NavItem icon={UserRound} label="Customers" disabled/>
+              <NavItem icon={MessageCircle} label="Follow-ups" disabled/>
+              <NavItem icon={AlertTriangle} label="Complaints" disabled/>
+            </Folder>
+
+            <Folder visible={canSeeFolder("finance")} title="Accounts" icon={PoundSterling} open={openFolders.finance} onClick={() => toggleFolder("finance")}>
+              <NavItem icon={PoundSterling} label="Revenue" disabled/>
+              <NavItem icon={CreditCard} label="Job Balances" active={isActive("job-balances")} onClick={() => navigate("job-balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
+              <NavItem icon={CreditCard} label="Payments" disabled/>
+              <NavItem icon={Receipt} label="Invoices" disabled/>\n
+            </Folder>
+
+            <Folder visible={canSeeFolder("headOffice")} title="Head Office" icon={Building2} open={openFolders.headOffice} onClick={() => toggleFolder("headOffice")}>
+              <NavItem icon={BarChart3} label="MI" active={isActive("mi")} onClick={() => navigate("mi")}/>
+              <NavItem icon={Star} label="Reviews" active={isActive("reviews")} onClick={() => navigate("reviews")}/>
+              <NavItem icon={FileText} label="Daily Reports" active={isActive("daily-reports")} onClick={() => navigate("daily-reports")} disabled={!isAdministrator} locked={!isAdministrator}/>
+              <NavItem icon={Building2} label="Fleet" disabled/>
+              <NavItem icon={Handshake} label="Agency Agreements" disabled/>
+              <NavItem icon={ClipboardList} label="Training Log" disabled/>
+              <NavItem icon={CalendarDays} label="Holidays / RTO" disabled/>
+              <NavItem icon={FileText} label="Documents / Brochures" disabled/>
+            </Folder>
+
+          <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
             <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
             <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
             <NavItem icon={CalendarDays} label="Booked Leads" disabled/>
