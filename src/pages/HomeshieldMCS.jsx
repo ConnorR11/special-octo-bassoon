@@ -551,6 +551,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   const saved = buildDocumentStatuses(project?.homeshield_mcs_document_status)
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
     if (section === "Handover" && doc.ref === "CC4") return true
+    if (section === "Handover" && doc.ref === "CC13") return project?.xero_paid_invoice_status === "PAID"
     if (section === "In-House" && doc.ref === "F02H" && saved[section]?.[doc.ref] === "N/A") return true
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
     if (section === "Proposal" && doc.ref === "CC6") return datasheetStatus === "Complete"
@@ -599,7 +600,7 @@ function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:t
               </td>
               <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : "—"}</span></td>
               <td style={cellStyle}>
-                {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid "+(invoice.status==="PAID"?"#abefc6":"#d0d5dd"),borderRadius:5,background:invoice.status==="PAID"?"#ecfdf3":"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
                 </select>}
               </td>
@@ -669,17 +670,6 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
             invoices.push(...(data || []))
           }
         }
-        if (!invoices.length && project.contract_number) {
-          const contract = String(project.contract_number).trim()
-          const { data, error } = await supabase
-            .from("xero_documents")
-            .select("id,document_number,reference,status,document_date,document_type")
-            .eq("document_type", "ACCREC")
-            .eq("reference", contract)
-            .order("document_date", { ascending:false })
-          if (error) throw error
-          invoices = data || []
-        }
         const normalized = invoices
           .filter(invoice => !["DELETED","VOIDED","DRAFT"].includes(String(invoice.status || "").toUpperCase()))
           .sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
@@ -688,7 +678,11 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
             const statusLabel = status === "PAID" ? "Paid" : status === "AUTHORISED" ? "Authorised" : status === "SUBMITTED" ? "Submitted" : status.charAt(0) + status.slice(1).toLowerCase()
             return { id:invoice.id, number:invoice.document_number || invoice.reference || "", status, statusLabel }
           })
-        if (active) setPaidInvoiceStatus({ loading:false, invoices:normalized })
+        if (active) {
+          setPaidInvoiceStatus({ loading:false, invoices:normalized })
+          const paid = normalized.some(invoice => invoice.status === "PAID")
+          onProjectUpdate?.(project.id, { xero_paid_invoice_status: paid ? "PAID" : (normalized[0]?.status || null) })
+        }
       } catch (error) {
         console.error("Unable to check Xero paid invoice:", error)
         if (active) setPaidInvoiceStatus({ loading:false, invoices:[], error:error.message || "Unable to check Xero" })
