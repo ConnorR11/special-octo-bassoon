@@ -168,7 +168,7 @@ export default function XeroSyncStatus() {
     try {
       const { data, error } = await supabase.functions.invoke("xero-nominal-reconciliation", { body: { action: "run" } });
       if (error) throw error;
-      if (data?.error) throw new Error(data.error + (data.details ? " " + JSON.stringify(data.details) : ""));
+      if (data?.error) throw new Error(data.error + (data.details ? " " + JSON.stringify(data.details) : "") + (data.httpStatus ? " (HTTP " + data.httpStatus + ")" : ""));
       await loadNominalReconciliation();
     } catch (e) {
       setNominalError(e?.message || "Unable to compare CRM and Xero nominal codes.");
