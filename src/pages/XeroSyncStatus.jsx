@@ -146,16 +146,36 @@ export default function XeroSyncStatus() {
     setNominalLoading(true);
     setNominalError("");
     try {
-      const { data, error } = await supabase.from("xero_nominal_reconciliation_crm")
-        .select("nominal_code,nominal_name,crm_total,line_count").order("nominal_code", { ascending: true });
+      const { data, error } = await supabase.from("xero_nominal_reconciliation")
+        .select("nominal_code,nominal_name,crm_total,xero_total,difference,line_count,period_end,refreshed_at")
+        .order("nominal_code", { ascending: true });
       if (error) throw error;
-      setNominalRows(data || []);
+      if (data?.length) { setNominalRows(data); return; }
+      const { data: crm, error: crmError } = await supabase.from("xero_nominal_reconciliation_crm")
+        .select("nominal_code,nominal_name,crm_total,line_count").order("nominal_code", { ascending: true });
+      if (crmError) throw crmError;
+      setNominalRows((crm || []).map(row => ({ ...row, xero_total: null, difference: null })));
     } catch (e) {
       setNominalError(e?.message || "Unable to load nominal code totals.");
     } finally {
       setNominalLoading(false);
     }
   }, []);
+
+  const runNominalReconciliation = async () => {
+    setNominalLoading(true);
+    setNominalError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("xero-nominal-reconciliation", { body: { action: "run" } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error + (data.details ? " " + JSON.stringify(data.details) : ""));
+      await loadNominalReconciliation();
+    } catch (e) {
+      setNominalError(e?.message || "Unable to compare CRM and Xero nominal codes.");
+    } finally {
+      setNominalLoading(false);
+    }
+  };
 
   useEffect(() => { loadNominalReconciliation(); }, [loadNominalReconciliation]);
 
@@ -224,7 +244,7 @@ export default function XeroSyncStatus() {
       <section className="card" style={{ marginTop: 24, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
           <div><h2 style={{ margin: 0, fontSize: 19 }}>Nominal code reconciliation</h2><p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>All imported financial lines dated 1 January 2024 onwards. Credit notes reduce their nominal code. Lines without an account code are grouped as unallocated.</p></div>
-          <button className="btn btn-secondary" onClick={loadNominalReconciliation} disabled={nominalLoading}>{nominalLoading ? "Refreshing…" : "Refresh nominal codes"}</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="btn btn-secondary" onClick={loadNominalReconciliation} disabled={nominalLoading}>Refresh table</button><button className="btn btn-primary" onClick={runNominalReconciliation} disabled={nominalLoading || !connection?.connected}>{nominalLoading ? "Comparing…" : "Compare with Xero"}</button></div>
         </div>
         {nominalError && <div style={{ color: "#991b1b", background: "#fef2f2", padding: 10, borderRadius: 8, marginBottom: 12 }}>{nominalError}</div>}
         <div style={{ overflowX: "auto" }}>
@@ -238,14 +258,14 @@ export default function XeroSyncStatus() {
                 <td style={{ padding: "10px 8px" }}>{row.nominal_name}</td>
                 <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>£{number(row.crm_total)}</td>
                 <td style={{ padding: "10px 8px", textAlign: "right" }}>{number(row.line_count)}</td>
-                <td style={{ padding: "10px 8px", textAlign: "right", color: "#64748b" }}>—</td>
-                <td style={{ padding: "10px 8px", textAlign: "right", color: "#64748b" }}>—</td>
+                <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{row.xero_total == null ? "—" : "£" + number(row.xero_total)}</td>
+                <td style={{ padding: "10px 8px", textAlign: "right", fontWeight: 600, color: row.difference == null ? "#64748b" : Math.abs(Number(row.difference)) < 0.01 ? "#15803d" : "#b91c1c" }}>{row.difference == null ? "—" : "£" + number(row.difference)}</td>
               </tr>)}
               {!nominalLoading && !nominalRows.length && !nominalError && <tr><td colSpan="6" style={{ padding: 18, color: "#64748b" }}>No nominal code lines found for this period.</td></tr>}
             </tbody>
           </table>
         </div>
-        <p style={{ color: "#64748b", fontSize: 12, margin: "12px 0 0" }}>Xero totals and differences are not yet connected to a direct Xero report feed. CRM totals are shown separately; unallocated lines remain visible rather than being omitted.</p>
+        <p style={{ color: "#64748b", fontSize: 12, margin: "12px 0 0" }}>Comparison uses Xero's Profit and Loss report from 1 January 2024 to today. A positive difference means CRM is higher than Xero. Unallocated CRM lines remain visible but cannot be matched to a Xero nominal code.</p>
       </section>
     </div>
   );
