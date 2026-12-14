@@ -147,6 +147,32 @@ export default function XeroBalances({ onSelectDeal, overdueOnly = false }) {
   const graphPlotWidth = graphWidth - graphLeft - graphRight;
   const graphStep = graphPlotWidth / Math.max(expectedPaymentBars.length, 1);
   const graphBarWidth = Math.max(7, Math.min(38, graphStep * 0.58));
+  const outstandingByNominalCode = useMemo(() => {
+    const lineGroups = new Map();
+    lines.forEach(line => {
+      const group = lineGroups.get(line.document_id) || [];
+      group.push(line);
+      lineGroups.set(line.document_id, group);
+    });
+    const totals = new Map();
+    rows.filter(row => row.overdue).forEach(row => {
+      const invoiceLines = lineGroups.get(row.id) || [];
+      const weights = invoiceLines.map(line => Math.abs(Number(line.line_amount || 0)));
+      const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+      if (!invoiceLines.length || totalWeight <= 0) {
+        totals.set("Unallocated", (totals.get("Unallocated") || 0) + row.outstanding);
+        return;
+      }
+      invoiceLines.forEach((line, index) => {
+        const code = String(line.account_code || "").trim() || "Unallocated";
+        const allocated = row.outstanding * (weights[index] / totalWeight);
+        totals.set(code, (totals.get(code) || 0) + allocated);
+      });
+    });
+    return [...totals.entries()]
+      .map(([code, amount]) => ({ code, amount }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [rows, lines]);
   const filteredRows = rows.filter(row => {
     const matchesSearch = [row.document_number, row.reference, row.contact_name, ...row.invoiceDeals.map(deal => deal.contract_number), ...row.invoiceDeals.map(deal => deal.customer_name)]
       .join(" ").toLowerCase().includes(search.trim().toLowerCase());
@@ -159,6 +185,19 @@ export default function XeroBalances({ onSelectDeal, overdueOnly = false }) {
   return <section>
     {!overdueOnly && <DigitalPageHeader title="Balances" subtitle="All unpaid and partially paid Xero sales invoices, including their outstanding balances." />}
     {error && <div style={{ margin: "12px 0", padding: 12, borderRadius: 8, background: "#fef3f2", color: "#b42318" }}>{error}</div>}
+    {overdueOnly && <div className="xr-panel" style={{ marginBottom: 14 }}>
+      <h3 style={{ fontWeight: 700, marginBottom: 10 }}>Overdue balance by nominal code</h3>
+      <div className="xr-table-wrap"><table className="xr-table">
+        <thead><tr><th>Nominal code</th><th style={{ textAlign: "right" }}>Outstanding</th></tr></thead>
+        <tbody>
+          {loading ? <tr><td colSpan="2" className="xr-empty">Calculating nominal balances…</td></tr>
+            : outstandingByNominalCode.length ? <>
+              {outstandingByNominalCode.map(item => <tr key={item.code}><td>{item.code}</td><td style={{ textAlign: "right", fontWeight: 600 }}>{money(item.amount)}</td></tr>)}
+              <tr><td style={{ fontWeight: 700 }}>Total overdue</td><td style={{ textAlign: "right", fontWeight: 700 }}>{money(outstandingByNominalCode.reduce((sum, item) => sum + item.amount, 0))}</td></tr>
+            </> : <tr><td colSpan="2" className="xr-empty">No overdue balances to summarise.</td></tr>}
+        </tbody>
+      </table></div>
+    </div>}
     {!overdueOnly && <div className="xr-kpis" style={{ marginBottom: 16 }}>
       <div className="xr-panel"><div className="xr-muted">Unpaid invoices</div><div className="text-2xl font-semibold">{filteredRows.length.toLocaleString("en-GB")}</div></div>
       <div className="xr-panel"><div className="xr-muted">Outstanding balance</div><div className="text-2xl font-semibold">{money(totalOutstanding)}</div></div>
