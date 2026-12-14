@@ -65,7 +65,7 @@ export default function MI() {
         .mi-section-title { display: flex; align-items: center; gap: 9px; }
         .mi-section-body { min-height: 130px; border-top: 1px solid #dce4ea; padding: 16px; }
         @media print {
-          @page { size: A4 landscape; margin: 10mm; }
+          @page { size: A4 portrait; margin: 10mm; }
           html, body { background: #fff !important; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .mi-page { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
