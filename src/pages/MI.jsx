@@ -26,6 +26,7 @@ const SECTIONS = [
 
 export default function MI() {
   const [openSections, setOpenSections] = useState({})
+  const [selectedSections, setSelectedSections] = useState(Object.fromEntries(SECTIONS.map(([title]) => [title, true])))
   const [preparePdf, setPreparePdf] = useState(false)
 
   useEffect(() => {
@@ -115,33 +116,46 @@ export default function MI() {
           Senior management information
         </p>
       </div>
-      <div className="mi-export-controls" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 14 }}>
-        <button
-          type="button"
-          onClick={() => {
-            setOpenSections(Object.fromEntries(SECTIONS.map(([title]) => [title, true])))
+      <div className="mi-export-panel" style={{ background: "#fff", border: "1px solid #dce4ea", borderRadius: 12, padding: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 15, color: "#263645" }}>Report sections</h2>
+            <p style={{ margin: "4px 0 0", color: "#74808a", fontSize: 11 }}>Choose which existing CRM reports to include in the management information PDF.</p>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" onClick={() => setSelectedSections(Object.fromEntries(SECTIONS.map(([title]) => [title, true])))} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "7px 10px", fontSize: 11, cursor: "pointer" }}>Select all</button>
+            <button type="button" onClick={() => setSelectedSections(Object.fromEntries(SECTIONS.map(([title]) => [title, false])))} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "7px 10px", fontSize: 11, cursor: "pointer" }}>Clear all</button>
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {SECTIONS.map(([title]) => (
+            <div key={title} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 2px", borderTop: "1px solid #edf0f2" }}>
+              <input type="checkbox" checked={Boolean(selectedSections[title])} onChange={event => setSelectedSections(current => ({ ...current, [title]: event.target.checked }))} aria-label={`Include ${title}`} style={{ width: 16, height: 16, cursor: "pointer" }}/>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#263645" }}>{title}</div>
+                <div style={{ fontSize: 10, color: "#74808a", marginTop: 2 }}>Existing CRM report</div>
+              </div>
+              <button type="button" onClick={() => toggleSection(title)} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "6px 9px", fontSize: 10, cursor: "pointer" }}>{openSections[title] ? "Hide preview" : "Preview"}</button>
+            </div>
+          ))}
+        </div>
+        <div style={{ borderTop: "1px solid #dce4ea", marginTop: 4, paddingTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 11, color: "#667085" }}>{SECTIONS.filter(([title]) => selectedSections[title]).length} of {SECTIONS.length} sections selected</span>
+          <button type="button" disabled={preparePdf || !SECTIONS.some(([title]) => selectedSections[title])} onClick={() => {
+            setOpenSections(Object.fromEntries(SECTIONS.filter(([title]) => selectedSections[title]).map(([title]) => [title, true])))
             setPreparePdf(true)
-          }}
-          style={{ border: 0, borderRadius: 8, padding: "10px 15px", background: "#175cd3", color: "#fff", fontSize: 12, fontWeight: 750, cursor: "pointer" }}
-        >
-          {preparePdf ? "Preparing PDF…" : "Export PDF"}
-        </button>
+          }} style={{ border: 0, borderRadius: 8, padding: "10px 16px", background: "#175cd3", color: "#fff", fontSize: 12, fontWeight: 750, cursor: "pointer", opacity: preparePdf || !SECTIONS.some(([title]) => selectedSections[title]) ? 0.55 : 1 }}>
+            {preparePdf ? "Preparing PDF…" : "Export MI report"}
+          </button>
+        </div>
       </div>
 
-      <div className="mi-sections">
-        {SECTIONS.map(([title, Component]) => {
-          const isOpen = Boolean(openSections[title])
-          return (
-            <MISection
-              key={title}
-              title={title}
-              open={isOpen}
-              onToggle={() => toggleSection(title)}
-            >
-              <Component />
-            </MISection>
-          )
-        })}
+      <div className="mi-sections" style={{ marginTop: 14 }}>
+        {SECTIONS.filter(([title]) => openSections[title]).map(([title, Component]) => (
+          <MISection key={title} title={title} open={true} onToggle={() => toggleSection(title)}>
+            <Component />
+          </MISection>
+        ))}
       </div>
     </section>
   )
