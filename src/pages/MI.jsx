@@ -66,7 +66,9 @@ export default function MI() {
         .mi-section-body { min-height: 130px; border-top: 1px solid #dce4ea; padding: 16px; }
         @media print {
           @page { size: A4 portrait; margin: 10mm; }
-          html, body { background: #fff !important; }
+          html, body { background: #fff !important; border: 0 !important; box-shadow: none !important; }
+          #root, #root > div, main, .main-content, .app-content, .page-content { border-left: 0 !important; box-shadow: none !important; outline: 0 !important; }
+          .mi-page, .mi-sections, .mi-section, .mi-section-body { border-left: 0 !important; box-shadow: none !important; outline: 0 !important; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .mi-page { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
           .mi-export-controls, .mi-section-header { display: none !important; }
