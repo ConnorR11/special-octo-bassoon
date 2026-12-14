@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import MISection from "../components/mi/MISection"
 import MarketingMI from "../components/mi/MarketingMI"
 import SalesMI from "../components/mi/SalesMI"
@@ -26,6 +26,22 @@ const SECTIONS = [
 
 export default function MI() {
   const [openSections, setOpenSections] = useState({})
+  const [preparePdf, setPreparePdf] = useState(false)
+
+  useEffect(() => {
+    if (!preparePdf) return
+    const timer = window.setTimeout(() => {
+      window.print()
+      setPreparePdf(false)
+    }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [preparePdf])
+
+  useEffect(() => {
+    const afterPrint = () => setPreparePdf(false)
+    window.addEventListener("afterprint", afterPrint)
+    return () => window.removeEventListener("afterprint", afterPrint)
+  }, [])
 
   const toggleSection = (section) => {
     setOpenSections((current) => ({
@@ -48,6 +64,21 @@ export default function MI() {
         .mi-section-header:hover { background: #edf2f5; }
         .mi-section-title { display: flex; align-items: center; gap: 9px; }
         .mi-section-body { min-height: 130px; border-top: 1px solid #dce4ea; padding: 16px; }
+        @media print {
+          @page { size: A4 landscape; margin: 10mm; }
+          html, body { background: #fff !important; }
+          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .mi-page { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+          .mi-export-controls, .mi-section-header { display: none !important; }
+          .mi-sections { display: block !important; }
+          .mi-section { display: block !important; border: 0 !important; border-radius: 0 !important; overflow: visible !important; break-before: page; page-break-before: always; }
+          .mi-section:first-child { break-before: auto; page-break-before: auto; }
+          .mi-section-body { display: block !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; }
+          .mi-section-body > * { max-width: 100% !important; }
+          .mi-section table { max-width: 100% !important; }
+          .mi-section button, .mi-section input, .mi-section select { }
+          .mi-section, .mi-section-body { break-inside: auto; page-break-inside: auto; }
+        }
         @media (max-width: 900px) {
           .mi-page { padding: 4px 0 28px !important; }
           .mi-sections { gap: 8px; }
@@ -62,6 +93,18 @@ export default function MI() {
         <p style={{ margin: "7px 0 0", color: "#74808a", fontSize: 12 }}>
           Senior management information
         </p>
+      </div>
+      <div className="mi-export-controls" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 14 }}>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenSections(Object.fromEntries(SECTIONS.map(([title]) => [title, true])))
+            setPreparePdf(true)
+          }}
+          style={{ border: 0, borderRadius: 8, padding: "10px 15px", background: "#175cd3", color: "#fff", fontSize: 12, fontWeight: 750, cursor: "pointer" }}
+        >
+          {preparePdf ? "Preparing PDF…" : "Export PDF"}
+        </button>
       </div>
 
       <div className="mi-sections">
