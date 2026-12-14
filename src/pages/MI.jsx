@@ -70,6 +70,7 @@ export default function MI() {
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .mi-page { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
           .mi-export-controls, .mi-section-header { display: none !important; }
+          .mi-section .sales-mi-refresh { display: none !important; }
           .mi-sections { display: block !important; }
           .mi-section { display: block !important; border: 0 !important; border-radius: 0 !important; overflow: visible !important; break-before: page; page-break-before: always; }
           .mi-section:first-child { break-before: auto; page-break-before: auto; }
