@@ -98,6 +98,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
   const [openTypeFilter,setOpenTypeFilter] = useState("All types")
   const [completeSearch,setCompleteSearch] = useState("")
+  const [hideMcsHandoverSent,setHideMcsHandoverSent] = useState(false)
   const [missingSearch,setMissingSearch] = useState("")
   const [approvedTypeFilter,setApprovedTypeFilter] = useState("All types")
   const [approvedSubmittedByFilter,setApprovedSubmittedByFilter] = useState("All submitters")
@@ -333,7 +334,7 @@ export default function DNOApplications({ onSelectDeal }) {
       let linkedDeals = []
       if (dealIds.length) {
         const { data, error: dealsError } = await supabase.from("deals")
-          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value")
+          .select("id,contract_number,customer_name,address,postcode,product,pipedrive_stage,sale_date,mpan,dno_provider,dno_application_type,net_value,mcs_handover_pack_sent_date")
           .in("id",dealIds)
         if (dealsError) throw dealsError
         linkedDeals = data || []
@@ -390,12 +391,12 @@ export default function DNOApplications({ onSelectDeal }) {
 
   const filteredComplete = useMemo(()=>{
     const term=completeSearch.trim().toLowerCase()
-    if(!term) return completeRows
     return completeRows.filter(row=>{
       const d=row.deals || {}
-      return [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,row.status].some(v=>clean(v).toLowerCase().includes(term))
+      if(hideMcsHandoverSent && d.mcs_handover_pack_sent_date) return false
+      return !term || [d.customer_name,d.postcode,d.contract_number,row.dno_reference,row.dno_provider,row.application_type,row.status].some(v=>clean(v).toLowerCase().includes(term))
     })
-  },[completeRows,completeSearch])
+  },[completeRows,completeSearch,hideMcsHandoverSent])
 
   const filteredMissing = useMemo(()=>{
     let eligible = missingRows
@@ -931,6 +932,10 @@ export default function DNOApplications({ onSelectDeal }) {
           {dnoProviderUpdateMessage && <span style={{fontSize:11,color:dnoProviderUpdateMessage.startsWith("Update stopped")?"#b42318":"#167443"}}>{dnoProviderUpdateMessage}</span>}
           </div>
         </>}
+        {tab==="complete" && <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
+          <input type="checkbox" checked={hideMcsHandoverSent} onChange={e=>{setHideMcsHandoverSent(e.target.checked);setCompletePage(0)}}/>
+          Hide jobs with MCS handover sent dates
+        </label>}
         {tab==="missing" && <div style={{display:"flex",alignItems:"center",gap:18,flexWrap:"wrap"}}>
           <label style={{display:"inline-flex",alignItems:"center",gap:8,fontSize:12,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}>
             <input type="checkbox" checked={includeCompletedDeals} onChange={e=>{setIncludeCompletedDeals(e.target.checked);setMissingPage(0)}}/>
