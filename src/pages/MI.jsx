@@ -1,40 +1,65 @@
 import React, { useEffect, useState } from "react"
 import MISection from "../components/mi/MISection"
-import MarketingMI from "../components/mi/MarketingMI"
-import SalesMI from "../components/mi/SalesMI"
-import ProcurementMI from "../components/mi/ProcurementMI"
-import WindowInstallationsMI from "../components/mi/WindowInstallationsMI"
-import RenewableInstallationsMI from "../components/mi/RenewableInstallationsMI"
-import ECO4MI from "../components/mi/ECO4MI"
-import RemedialsMI from "../components/mi/RemedialsMI"
-import AccountsMI from "../components/mi/AccountsMI"
-import HeadOfficeMI from "../components/mi/HeadOfficeMI"
-import ReviewsMI from "../components/mi/ReviewsMI"
+import DataResults from "./DataResults"
+import CanvasserKPI from "./CanvasserKPI"
+import SalesKPI from "./SalesKPI"
+import Balances from "./XeroBalances"
+import Reviews from "./Reviews"
 
-const SECTIONS = [
-  ["Marketing", MarketingMI],
-  ["Sales", SalesMI],
-  ["Procurement", ProcurementMI],
-  ["Window Installations", WindowInstallationsMI],
-  ["Renewable Installations", RenewableInstallationsMI],
-  ["ECO4", ECO4MI],
-  ["Remedials", RemedialsMI],
-  ["Accounts", AccountsMI],
-  ["Head Office", HeadOfficeMI],
-  ["Reviews", ReviewsMI],
+const DEPARTMENTS = [
+  { name: "Marketing", reports: [
+    { name: "Date Results", component: () => <DataResults embedded reportTitle="Date Results" /> },
+    { name: "Canvasser KPI", component: () => <CanvasserKPI /> },
+    { name: "General Reports" },
+  ]},
+  { name: "Sales", reports: [
+    { name: "Sales KPI", component: () => <SalesKPI /> },
+    { name: "Late Rep Report" },
+    { name: "General Reports" },
+  ]},
+  { name: "Procurement", reports: [
+    { name: "Cover Calls" },
+    { name: "Surveyors KPI" },
+    { name: "Not Ordered" },
+    { name: "Ordered Last Week" },
+  ]},
+  { name: "Windows Installations", reports: [
+    { name: "Fitter KPI" },
+    { name: "Revisits" },
+  ]},
+  { name: "Renewable Installations", reports: [
+    { name: "Deals Missing EPVS" },
+    { name: "Deals Missing DNO" },
+    { name: "Deals Missing Export MPAN" },
+  ]},
+  { name: "ECO4", reports: [{ name: "TBC" }]},
+  { name: "Remedials", reports: [
+    { name: "General Reports" },
+    { name: "Remedials with Previous visits" },
+  ]},
+  { name: "Accounts", reports: [
+    { name: "Balances", component: () => <Balances overdueOnly /> },
+  ]},
+  { name: "Head Office", reports: [
+    { name: "IWA / Warranties to Send" },
+    { name: "Open Complaints" },
+    { name: "Vulnerable Customers" },
+    { name: "ECOFS" },
+  ]},
+  { name: "Survey QA", reports: [
+    { name: "Post Appointment Surveys" },
+    { name: "Post Survey Questionaire" },
+    { name: "Finance Customer Survey" },
+    { name: "After Fit Survey" },
+  ]},
+  { name: "Reviews", reports: [
+    { name: "Reviews Page", component: () => <Reviews /> },
+  ]},
 ]
-
-export default function MI() {
-  const [selectedSections, setSelectedSections] = useState(Object.fromEntries(SECTIONS.map(([title]) => [title, true])))
-  const [preparePdf, setPreparePdf] = useState(false)
-
-  useEffect(() => {
-    if (!preparePdf) return
-    const timer = window.setTimeout(() => {
-      window.print()
-      setPreparePdf(false)
-    }, 1800)
-    return () => window.clearTimeout(timer)
+const REPORTS = DEPARTMENTS.flatMap(department => department.reports.map(report => ({
+  ...report, department: department.name, key: department.name + "::" + report.name, available: Boolean(report.component)
+})))
+  return () => window.clearTimeout(timer)
   }, [preparePdf])
 
   useEffect(() => {
@@ -115,35 +140,40 @@ export default function MI() {
             <p style={{ margin: "4px 0 0", color: "#74808a", fontSize: 11 }}>Choose which existing CRM reports to include in the management information PDF.</p>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" onClick={() => setSelectedSections(Object.fromEntries(SECTIONS.map(([title]) => [title, true])))} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "7px 10px", fontSize: 11, cursor: "pointer" }}>Select all</button>
-            <button type="button" onClick={() => setSelectedSections(Object.fromEntries(SECTIONS.map(([title]) => [title, false])))} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "7px 10px", fontSize: 11, cursor: "pointer" }}>Clear all</button>
+            <button type="button" onClick={() => setSelectedSections(Object.fromEntries(REPORTS.map(report => [report.key, report.available])))} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "7px 10px", fontSize: 11, cursor: "pointer" }}>Select all</button>
+            <button type="button" onClick={() => setSelectedSections(Object.fromEntries(REPORTS.map(report => [report.key, false])))} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "7px 10px", fontSize: 11, cursor: "pointer" }}>Clear all</button>
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {SECTIONS.map(([title]) => (
-            <div key={title} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 2px", borderTop: "1px solid #edf0f2" }}>
+          {DEPARTMENTS.map(department => (
+            <div key={department.name} style={{ borderTop: "1px solid #edf0f2", paddingTop: 10 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#263645", padding: "4px 2px 7px" }}>{department.name}</div>
+              {department.reports.map(report => {
+                const key = department.name + "::" + report.name
+                const available = Boolean(report.component)
+                return <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 2px" }}>
               <input type="checkbox" checked={Boolean(selectedSections[title])} onChange={event => setSelectedSections(current => ({ ...current, [title]: event.target.checked }))} aria-label={`Include ${title}`} style={{ width: 16, height: 16, cursor: "pointer" }}/>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#263645" }}>{title}</div>
-                <div style={{ fontSize: 10, color: "#74808a", marginTop: 2 }}>Existing CRM report</div>
+                <div style={{ fontSize: 11, fontWeight: 650, color: available ? "#263645" : "#98a2b3" }}>{report.name}</div>
+                {!available && <span style={{ fontSize: 9, fontWeight: 750, color: "#98a2b3", background: "#f2f4f7", borderRadius: 5, padding: "3px 6px" }}>Coming Soon</span>}
               </div>
             </div>
           ))}
         </div>
         <div style={{ borderTop: "1px solid #dce4ea", marginTop: 4, paddingTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, color: "#667085" }}>{SECTIONS.filter(([title]) => selectedSections[title]).length} of {SECTIONS.length} sections selected</span>
-          <button type="button" disabled={preparePdf || !SECTIONS.some(([title]) => selectedSections[title])} onClick={() => setPreparePdf(true)} style={{ border: 0, borderRadius: 8, padding: "10px 16px", background: "#175cd3", color: "#fff", fontSize: 12, fontWeight: 750, cursor: "pointer", opacity: preparePdf || !SECTIONS.some(([title]) => selectedSections[title]) ? 0.55 : 1 }}>
+          <span style={{ fontSize: 11, color: "#667085" }}>{REPORTS.filter(report => selectedSections[report.key]).length} of {REPORTS.filter(report => report.available).length} available reports selected</span>
+          <button type="button" disabled={preparePdf || !REPORTS.some(report => selectedSections[report.key])} onClick={() => setPreparePdf(true)} style={{ border: 0, borderRadius: 8, padding: "10px 16px", background: "#175cd3", color: "#fff", fontSize: 12, fontWeight: 750, cursor: "pointer", opacity: preparePdf || !SECTIONS.some(([title]) => selectedSections[title]) ? 0.55 : 1 }}>
             {preparePdf ? "Preparing PDF…" : "Export MI report"}
           </button>
         </div>
       </div>
 
       {preparePdf && <div className="mi-sections">
-        {SECTIONS.filter(([title]) => selectedSections[title]).map(([title, Component]) => (
-          <MISection key={title} title={title} open={true} onToggle={() => {}}>
-            <Component />
+        {DEPARTMENTS.map(department => department.reports.filter(report => selectedSections[department.name + "::" + report.name]).map(report => (
+          <MISection key={department.name + "::" + report.name} title={`${department.name} — ${report.name}`} open={true} onToggle={() => {}}>
+            {report.component ? report.component() : null}
           </MISection>
-        ))}
+        )))}
       </div>}
     </section>
   )
