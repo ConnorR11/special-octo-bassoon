@@ -8,7 +8,6 @@ const excludedStatuses = ["DELETED", "VOIDED", "DRAFT"];
 
 export default function UnallocatedLines() {
   const [lines, setLines] = useState([]);
-  const [deals, setDeals] = useState([]);
   const [nominalCodes, setNominalCodes] = useState({});
   const [categoryCodes, setCategoryCodes] = useState({});
   const [categoryTabs, setCategoryTabs] = useState([]);
@@ -55,15 +54,10 @@ export default function UnallocatedLines() {
           }
           tabs.push({ name: category, count, codes: accountCodes });
         }
-        const { data: dealRows, error: dealError } = await supabase.from("deals")
-          .select("id,contract_number,customer_name,postcode,salesperson,branch")
-          .order("sale_date", { ascending: false }).range(0,999);
-        if (dealError) throw dealError;
         if (!live) return;
         setNominalCodes(names);
         setCategoryCodes(codes);
         setCategoryTabs(tabs);
-        setDeals(dealRows || []);
         setActiveCategory(current => current && tabs.some(t => t.name === current) ? current : (tabs[0]?.name || ""));
       } catch(e) {
         if(live) setError(e?.message || "Unable to load unallocated line categories.");
@@ -83,14 +77,7 @@ export default function UnallocatedLines() {
       setError("");
       try {
         const codes = categoryCodes[activeCategory];
-        let count = 0;
-        for(let i=0;i<codes.length;i+=100) {
-          const {count: part,error: countError}=await supabase.from("xero_document_lines")
-            .select("id",{count:"exact",head:true}).in("account_code",codes.slice(i,i+100))
-            .is("deal_id",null).is("allocation_type",null);
-          if(countError) throw countError;
-          count += part || 0;
-        }
+        const count = categoryTabs.find(tab => tab.name === activeCategory)?.count || 0;
         const {data: lineRows,error: lineError}=await supabase.rpc("get_unallocated_xero_lines_page",{
           p_account_codes: codes,
           p_offset: page*pageSize,
@@ -122,7 +109,7 @@ export default function UnallocatedLines() {
     }
     loadPage();
     return ()=>{live=false;};
-  },[activeCategory,categoryCodes,nominalCodes,page,refresh]);
+  },[activeCategory,categoryCodes,categoryTabs,nominalCodes,page,refresh]);
 
   useEffect(() => { setPage(0); }, [activeCategory,search]);
 
@@ -231,7 +218,7 @@ export default function UnallocatedLines() {
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 220 }}>
                 <div style={{ display: "grid", gap: 7 }}>
                   {activeCategory.toLowerCase() === "sales" && line.doc.document_type === "ACCPAY" && <button type="button" disabled={savingLine === line.id} onClick={() => allocateAdvance(line)} style={{ width: "100%", padding: "9px 10px", border: "1px solid #93c5fd", borderRadius: 6, background: "#eff6ff", color: "#1d4ed8", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{savingLine === line.id ? "Saving…" : "Allocate to advance"}</button>}
-                  <ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} />
+                  <ContractDealSearch selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} />
                 </div>
               </td>
             </tr>) : <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>{loading ? "Loading…" : "No unallocated lines in this category."}</td></tr>}
@@ -248,14 +235,36 @@ export default function UnallocatedLines() {
   </section>;
 }
 
-function ContractDealSearch({ deals, selectedDealId, disabled, onSelect }) {
+function ContractDealSearch({ selectedDealId, disabled, onSelect }) {
   const [query, setQuery] = React.useState("");
+  const [results, setResults] = React.useState([]);
+  const [selected, setSelected] = React.useState(null);
   const [open, setOpen] = React.useState(false);
+  const [searching, setSearching] = React.useState(false);
   const [popupStyle, setPopupStyle] = React.useState({});
   const inputRef = React.useRef(null);
-  const selected = deals.find(deal => deal.id === selectedDealId);
+
+  React.useEffect(() => {
+    let live = true;
+    const term = query.trim();
+    if (!open || term.length < 2) { setResults([]); setSearching(false); return; }
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const safe = term.replace(/[,%()]/g, " ").trim();
+        const { data, error } = await supabase.from("deals")
+          .select("id,contract_number,customer_name,postcode")
+          .or("contract_number.ilike.%"+safe+"%,customer_name.ilike.%"+safe+"%,postcode.ilike.%"+safe+"%")
+          .order("sale_date", { ascending: false }).limit(30);
+        if (error) throw error;
+        if (live) setResults(data || []);
+      } catch (error) { if (live) setResults([]); }
+      finally { if (live) setSearching(false); }
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [query, open]);
+
   const label = deal => [deal.contract_number || "No contract", deal.customer_name || "Unknown customer", deal.postcode || ""].filter(Boolean).join(" · ");
-  const results = query.trim() ? deals.filter(deal => [deal.customer_name, deal.postcode, deal.contract_number].some(value => String(value || "").toLowerCase().includes(query.trim().toLowerCase()))).slice(0, 30) : [];
 
   React.useEffect(() => {
     if (!open || !query.trim() || !inputRef.current) return;
@@ -265,37 +274,23 @@ function ContractDealSearch({ deals, selectedDealId, disabled, onSelect }) {
       const maxHeight = Math.min(230, window.innerHeight - 24);
       const roomBelow = window.innerHeight - rect.bottom;
       const placeAbove = roomBelow < Math.min(230, 180) && rect.top > roomBelow;
-      setPopupStyle({
-        position: "fixed",
-        zIndex: 99999,
-        left: Math.max(8, rect.left),
-        width: rect.width,
-        maxHeight,
-        ...(placeAbove
-          ? { bottom: window.innerHeight - rect.top + 5 }
-          : { top: rect.bottom + 5 })
-      });
+      setPopupStyle({ position: "fixed", zIndex: 99999, left: Math.max(8, rect.left), width: rect.width, maxHeight, ...(placeAbove ? { bottom: window.innerHeight - rect.top + 5 } : { top: rect.bottom + 5 }) });
     };
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
+    updatePosition(); window.addEventListener("resize", updatePosition); window.addEventListener("scroll", updatePosition, true);
+    return () => { window.removeEventListener("resize", updatePosition); window.removeEventListener("scroll", updatePosition, true); };
   }, [open, query]);
 
   const popup = open && query.trim() ? createPortal(
     <div style={{ ...popupStyle, overflowY: "auto", background: "#fff", border: "1px solid #d0d5dd", borderRadius: 7, boxShadow: "0 8px 20px rgba(16,24,40,.18)" }}>
-      {results.length ? results.map(deal => <button key={deal.id} type="button" onClick={() => { onSelect(deal.id); setQuery(""); setOpen(false); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", border: 0, borderBottom: "1px solid #f0f1f3", background: "#fff", cursor: "pointer", fontSize: 12 }}><strong>{deal.contract_number || "No contract"}</strong><div>{deal.customer_name || "Unknown customer"} · {deal.postcode || "No postcode"}</div></button>) : <div style={{ padding: 10, fontSize: 12, color: "#667085" }}>No matching contracts found.</div>}
+      {searching ? <div style={{ padding: 10, fontSize: 12, color: "#667085" }}>Searching contracts…</div>
+        : results.length ? results.map(deal => <button key={deal.id} type="button" onClick={() => { setSelected(deal); onSelect(deal.id); setQuery(""); setOpen(false); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", border: 0, borderBottom: "1px solid #f0f1f3", background: "#fff", cursor: "pointer", fontSize: 12 }}><strong>{deal.contract_number || "No contract"}</strong><div>{deal.customer_name || "Unknown customer"} · {deal.postcode || "No postcode"}</div></button>)
+        : <div style={{ padding: 10, fontSize: 12, color: "#667085" }}>No matching contracts found.</div>}
       <button type="button" onClick={() => { setOpen(false); setQuery(""); }} style={{ width: "100%", padding: 7, border: 0, background: "#f8fafc", fontSize: 11, cursor: "pointer" }}>Close</button>
-    </div>,
-    document.body
-  ) : null;
+    </div>, document.body) : null;
 
   return <div style={{ position: "relative", width: "100%" }}>
-    <input ref={inputRef} value={query} disabled={disabled} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} placeholder={selected ? label(selected) : "Search name, postcode or contract number"} style={{ width: "100%", padding: "8px 9px", border: "1px solid #d0d5dd", borderRadius: 6, boxSizing: "border-box", fontSize: 12 }} />
-    {selectedDealId && <button type="button" disabled={disabled} onClick={() => { onSelect(""); setQuery(""); setOpen(false); }} style={{ marginTop: 4, border: 0, background: "transparent", color: "#b42318", fontSize: 11, cursor: "pointer", padding: 0 }}>Remove allocation</button>}
+    <input ref={inputRef} value={query} disabled={disabled} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} placeholder={selectedDealId ? (selected ? label(selected) : "Contract allocated — search to change") : "Search name, postcode or contract number"} style={{ width: "100%", padding: "8px 9px", border: "1px solid #d0d5dd", borderRadius: 6, boxSizing: "border-box", fontSize: 12 }} />
+    {selectedDealId && <button type="button" disabled={disabled} onClick={() => { onSelect(""); setSelected(null); setQuery(""); setOpen(false); }} style={{ marginTop: 4, border: 0, background: "transparent", color: "#b42318", fontSize: 11, cursor: "pointer", padding: 0 }}>Remove allocation</button>}
     {popup}
   </div>;
 }
