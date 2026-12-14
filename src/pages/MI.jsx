@@ -96,6 +96,7 @@ export default function MI() {
           .mi-section .sales-mi-spacer { height: 3px !important; }
           .mi-section .sales-mi-table { font-size: 7px !important; }
           .mi-section .sales-mi-table th, .mi-section .sales-mi-table td { white-space: nowrap !important; padding: 1px 2px !important; font-size: 7px !important; border-width: 0.5px !important; line-height: 1.05 !important; }
+          .mi-section .sales-mi-table th:nth-child(2), .mi-section .sales-mi-table td:nth-child(2), .mi-section .sales-mi-table th:nth-child(3), .mi-section .sales-mi-table td:nth-child(3), .mi-section .sales-mi-table th:nth-child(4), .mi-section .sales-mi-table td:nth-child(4) { width: 4% !important; padding-left: 0 !important; padding-right: 0 !important; text-align: center !important; }
           .mi-section button, .mi-section input, .mi-section select { }
           .mi-section, .mi-section-body { break-inside: auto; page-break-inside: auto; }
         }
