@@ -232,7 +232,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={Sun} label="Solar Pipeline" active={isActive("solar-pipeline")} onClick={() => navigate("solar-pipeline")}/>
             <NavItem icon={ClipboardCheck} label="Solar Pipeline Kanban" active={isActive("solar-pipeline-kanban")} onClick={() => navigate("solar-pipeline-kanban")}/>
             <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
-            <NavItem icon={Zap} label="DNO Applications" active={isActive("dno-applications")} onClick={() => navigate("dno-applications")}/>\n            <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
+\n            <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
             </>}
           </Folder>}
         </nav>
