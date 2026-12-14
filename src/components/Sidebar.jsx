@@ -135,8 +135,6 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
           <Folder visible={canSeeFolder("installation")} title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")}>
             <NavItem icon={ClipboardCheck} label="Fit Sheet" active={isActive("fitsheet")} onClick={() => navigate("fitsheet")}/>
-            <NavItem icon={KanbanSquare} label="Kanban" active={isActive("installations")} onClick={() => navigate("installations")}/>
-            <NavItem icon={AlertTriangle} label="Installation Issues" disabled/>
             {canSeeFolder("installation") && <NavItem icon={Link2} label="EPVS Applications" active={isActive("epvs-applications")} onClick={() => navigate("epvs-applications")}/>}
           </Folder>
 
@@ -166,7 +164,10 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
               <NavItem icon={Calculator} label="Costing" disabled/>
               <NavItem icon={ShoppingCart} label="Ordering" disabled/>
             </Folder>
-          <Folder title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")} />
+          <Folder title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")}>
+            <NavItem icon={KanbanSquare} label="Kanban" active={isActive("installations")} onClick={() => navigate("installations")}/>
+            <NavItem icon={AlertTriangle} label="Installation Issues" disabled/>
+          </Folder>
 
 
 
