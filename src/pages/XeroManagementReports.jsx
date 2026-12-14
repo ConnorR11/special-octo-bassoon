@@ -98,7 +98,7 @@ export default function XeroManagementReports({onSelectDeal}) {
     return {years,totals,sums};
   },[profitLossRows]);
   const jobCostCategories=["Survey","Product","Plastics","Fitter","Paperwork","Finance","Hotel","Sales","Marketing","Fixed"];
-  const categories=["Revenue",...jobCostCategories];
+  const categories=["Turnover","Other Income",...jobCostCategories];
   const dealRows=useMemo(()=>{
     const map=new Map(deals.map(d=>[d.id,{...d,revenue:0,directCosts:0,billedCosts:0,invoiceCount:0,billCount:0,hasRevenueInPeriod:false,allocatedInvoiceBillLineCount:0,categoryCosts:Object.fromEntries(jobCostCategories.map(category=>[category,0]))}]));
     const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
@@ -111,7 +111,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       const amount=Number(line.line_amount||0);
       const category=categoryByCode[String(line.account_code||"")];
       if(doc.document_type==="ACCRECCREDIT"){
-        if(category!=="Revenue")return;
+        if(category!=="Turnover")return;
         const creditDeal=line.deal_id?map.get(line.deal_id):dealByContract.get(String(doc.reference||"").trim().toUpperCase());
         if(creditDeal){creditDeal.revenue-=amount;creditDeal.hasRevenueInPeriod=true;}
         return;
@@ -128,7 +128,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       const row=map.get(line.deal_id);
       row.allocatedInvoiceBillLineCount++;
       if(doc.document_type==="ACCREC"){
-        if(category==="Revenue"){
+        if(category==="Turnover"){
           row.revenue+=amount;
           row.hasRevenueInPeriod=true;
         }
@@ -159,7 +159,7 @@ export default function XeroManagementReports({onSelectDeal}) {
   const productRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>docMap.get(l.document_id)?.document_type==="ACCPAY").forEach(l=>{const k=(l.item_code||l.description||"Unspecified").toLowerCase();const r=m.get(k)||{product:l.description||l.item_code||"Unspecified",supplier:docMap.get(l.document_id)?.contact_name||"Unknown",quantity:0,cost:0,count:0};r.quantity+=Number(l.quantity||0);r.cost+=Number(l.line_amount||0);r.count++;m.set(k,r)});return [...m.values()].sort((a,b)=>b.cost-a.cost)},[periodLines,docMap]);
   const departmentRows=useMemo(()=>{const m=new Map();periodLines.filter(l=>["ACCREC","ACCPAY"].includes(docMap.get(l.document_id)?.document_type)).forEach(l=>{const category=Array.isArray(l.tracking_categories)?l.tracking_categories.map(x=>x.option||x.name||"").filter(Boolean).join(" / "):"Uncategorised";const k=category||"Uncategorised";const r=m.get(k)||{name:k,revenue:0,cost:0};if(docMap.get(l.document_id)?.document_type==="ACCREC")r.revenue+=Number(l.line_amount||0);else r.cost+=Number(l.line_amount||0);m.set(k,r)});return [...m.values()].map(r=>({...r,profit:r.revenue-r.cost})).sort((a,b)=>b.profit-a.profit)},[periodLines,docMap]);
   const [missingType,setMissingType]=useState("invoices");
-  const invoiceMissingCategories=["Revenue","Admin Fees"];
+  const invoiceMissingCategories=["Turnover","Admin Fees"];
   const billMissingCategories=jobCostCategories;
   const categoryByCode=Object.fromEntries(nominalRows.map(row=>[String(row.code),String(row.category||"")]));
   const missingRows=useMemo(()=>{
@@ -173,7 +173,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         if(!doc)return;
         const category=categoryByCode[String(line.account_code||"")];
         if(doc.document_type==="ACCREC"){
-          const invoiceCategory=(isAdminFeeLine(line)||category==="Admin Fees")?"Admin Fees":category==="Revenue"?"Revenue":null;
+          const invoiceCategory=(isAdminFeeLine(line)||category==="Admin Fees")?"Admin Fees":category==="Turnover"?"Turnover":null;
           if(invoiceCategory){
             attachedInvoices.add(invoiceCategory);
             const unpaid=String(doc.status||"").toUpperCase()!=="PAID"&&Number(doc.amount_due||0)>0.01;
@@ -211,7 +211,7 @@ export default function XeroManagementReports({onSelectDeal}) {
       const doc=docMap.get(line.document_id);
       if(!doc)return;
       const category=categoryByCode[String(line.account_code||"")];
-      if(category!=="Revenue")return;
+      if(category!=="Turnover")return;
       if(doc.document_type==="ACCREC"){
         if(!line.deal_id)return;
         const current=totals.get(line.deal_id)||{value:0,documents:new Map()};
@@ -431,7 +431,7 @@ export default function XeroManagementReports({onSelectDeal}) {
                 {jobCostCategories.map(category=>card(category,chosenDeal.categoryCosts?.[category]||0))}
                 {card("Profit",chosenDeal.profit)}
               </div>
-              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Revenue within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines. Each overhead pool is allocated to qualifying deals in proportion to each deal's share of total Turnover in the selected period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
+              <p className="text-xs text-gray-500">Revenue includes allocated sales invoice lines categorised as Turnover within the selected reporting period; payment status does not affect inclusion. Direct cost columns use allocated supplier bill lines in the same period. All supplier bill lines categorised as Fixed or Marketing are pooled, including unallocated lines. Each overhead pool is allocated to qualifying deals in proportion to each deal's share of total Turnover in the selected period. The allocated Fixed and Marketing amounts are shown in their respective columns and deducted from Profit. Admin fee lines and purchase orders are excluded.</p>
             </div>
           )}
         </>
@@ -477,7 +477,7 @@ export default function XeroManagementReports({onSelectDeal}) {
               deal.invoiceNumbers||"—"
             ])
           )}
-          <p className="xr-muted xr-note">Compares each deal's net_value with allocated ACCREC Revenue lines, less sales credit note Turnover lines matched to the deal by exact contract reference (or existing line allocation). Admin Fees and all other categories are excluded. Multiple invoices and credit notes are netted together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
+          <p className="xr-muted xr-note">Compares each deal's net_value with allocated ACCREC Turnover lines, less sales credit note Turnover lines matched to the deal by exact contract reference (or existing line allocation). Admin Fees and all other categories are excluded. Multiple invoices and credit notes are netted together. A variance of more than 1p is flagged. Draft, voided and deleted documents are excluded. This check is not restricted by the report date range.</p>
         </div>
       </>}
       {section==="products"&&<div className="xr-panel"><h3 className="font-semibold mb-2">Supplier bill spend by product</h3>{table(["Product / item","Supplier","Line count","Quantity","Cost ex VAT"],productRows.map(r=>[r.product,r.supplier,r.count,r.quantity,money(r.cost)]))}</div>}
