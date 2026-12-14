@@ -114,13 +114,6 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           </button>
           <div className="sidebar-divider" />
 
-          <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
-            <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
-            <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
-            <NavItem icon={CalendarDays} label="Booked Leads" disabled/>
-            <NavItem icon={Handshake} label="Commissions" disabled/>
-          </Folder>
-
           <Folder visible={canSeeFolder("sales")} title="Sales" icon={Target} open={openFolders.sales} onClick={() => toggleFolder("sales")}>
             <NavItem icon={LayoutDashboard} label="Mastersheet" active={isActive("marketing-tv")} onClick={() => navigate("marketing-tv")}/>
             <NavItem icon={CalendarDays} label="Appointments" active={isActive("appointments")} onClick={() => navigate("appointments")}/>
@@ -185,7 +178,15 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
           <div className="sidebar-divider" />
 
-          {isAdministrator && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
+          {(isAdministrator || canSeeFolder("marketing")) && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
+            <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
+            <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
+            <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
+            <NavItem icon={CalendarDays} label="Booked Leads" disabled/>
+            <NavItem icon={Handshake} label="Commissions" disabled/>
+            </Folder>
+
+            {isAdministrator && <>
             <NavItem icon={Phone} label="Softphone" active={false} onClick={() => { setShowPhoneDialer(true); setMobile(false) }}/>
             <NavItem icon={BarChart3} label="Xero Management Reports" active={isActive("xero-management-reports")} onClick={() => navigate("xero-management-reports")}/>
             <NavItem icon={RefreshCw} label="Xero Sync Status" active={isActive("xero-sync-status")} onClick={() => navigate("xero-sync-status")}/>
@@ -206,6 +207,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
             <NavItem icon={Zap} label="DNO Applications" active={isActive("dno-applications")} onClick={() => navigate("dno-applications")}/>\n            <NavItem icon={ClipboardCheck} label="NAPIT Sign Off" active={isActive("napit-sign-off")} onClick={() => navigate("napit-sign-off")}/>
             <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
+            </>}
           </Folder>}
         </nav>
 
