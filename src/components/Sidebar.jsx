@@ -153,6 +153,12 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           <div className="sidebar-divider" />
 
           {canAccessWorkInProgress && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
+          <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
+            <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
+            <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
+            <NavItem icon={CalendarDays} label="Booked Leads" disabled/>
+            <NavItem icon={Handshake} label="Commissions" disabled/>
+            </Folder>
               <Folder visible={canSeeFolder("procurement")} title="Procurement" icon={Clipboard} open={openFolders.procurement} onClick={() => toggleFolder("procurement")}>
               <NavItem icon={ClipboardCheck} label="Surveys" disabled/>
               <NavItem icon={CalendarDays} label="Cover Calls" disabled/>
@@ -196,12 +202,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
               <NavItem icon={Settings} label="Settings" disabled/>
             </Folder>}
 
-          <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
-            <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
-            <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
-            <NavItem icon={CalendarDays} label="Booked Leads" disabled/>
-            <NavItem icon={Handshake} label="Commissions" disabled/>
-            </Folder>
+
 
             {isAdministrator && <>
             <NavItem icon={Phone} label="Softphone" active={false} onClick={() => { setShowPhoneDialer(true); setMobile(false) }}/>
