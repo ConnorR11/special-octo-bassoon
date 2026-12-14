@@ -605,7 +605,7 @@ function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:t
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
-                  {doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                  {doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC13" ? null : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
                   {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
                   {doc.download && <button type="button" disabled title="Document download will be connected in a later step" style={smallButton}><Download size={15}/></button>}</>}
                 </div>
