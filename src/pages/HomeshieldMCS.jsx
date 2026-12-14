@@ -551,7 +551,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   const saved = buildDocumentStatuses(project?.homeshield_mcs_document_status)
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
     if (section === "Handover" && doc.ref === "CC4") return true
-    if (section === "Handover" && doc.ref === "CC13") return project?.xero_paid_invoice_status === "PAID"
+    if (section === "Handover" && doc.ref === "CC13") return project?.homeshield_mcs_document_status?._automatic?.CC13?.status === "PAID" || project?.xero_paid_invoice_status === "PAID"
     if (section === "In-House" && doc.ref === "F02H" && saved[section]?.[doc.ref] === "N/A") return true
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
     if (section === "Proposal" && doc.ref === "CC6") return datasheetStatus === "Complete"
@@ -680,8 +680,21 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
           })
         if (active) {
           setPaidInvoiceStatus({ loading:false, invoices:normalized })
-          const paid = normalized.some(invoice => invoice.status === "PAID")
-          onProjectUpdate?.(project.id, { xero_paid_invoice_status: paid ? "PAID" : (normalized[0]?.status || null) })
+          const paidInvoice = normalized.find(invoice => invoice.status === "PAID")
+          const currentStatus = project.homeshield_mcs_document_status || {}
+          const updatedStatus = {
+            ...currentStatus,
+            _automatic: {
+              ...(currentStatus._automatic || {}),
+              CC13: { status: paidInvoice ? "PAID" : (normalized[0]?.status || "NOT_FOUND"), invoice_id: paidInvoice?.id || normalized[0]?.id || null, checked_at: new Date().toISOString() }
+            }
+          }
+          const { error: saveError } = await supabase
+            .from("deals")
+            .update({ homeshield_mcs_document_status: updatedStatus })
+            .eq("id", project.id)
+          if (saveError) throw saveError
+          onProjectUpdate?.(project.id, { homeshield_mcs_document_status: updatedStatus, xero_paid_invoice_status: paidInvoice ? "PAID" : (normalized[0]?.status || null) })
         }
       } catch (error) {
         console.error("Unable to check Xero paid invoice:", error)
