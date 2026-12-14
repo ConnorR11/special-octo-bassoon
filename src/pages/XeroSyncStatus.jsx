@@ -137,6 +137,28 @@ export default function XeroSyncStatus() {
     }
   };
 
+  const [nominalRows, setNominalRows] = useState([]);
+  const [nominalLoading, setNominalLoading] = useState(false);
+  const [nominalError, setNominalError] = useState("");
+
+  const loadNominalReconciliation = useCallback(async () => {
+    if (!supabase) return;
+    setNominalLoading(true);
+    setNominalError("");
+    try {
+      const { data, error } = await supabase.from("xero_nominal_reconciliation_crm")
+        .select("nominal_code,nominal_name,crm_total,line_count").order("nominal_code", { ascending: true });
+      if (error) throw error;
+      setNominalRows(data || []);
+    } catch (e) {
+      setNominalError(e?.message || "Unable to load nominal code totals.");
+    } finally {
+      setNominalLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadNominalReconciliation(); }, [loadNominalReconciliation]);
+
   const totalImported = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
 
   return (
@@ -199,6 +221,32 @@ export default function XeroSyncStatus() {
       <div style={{ marginTop: 24 }}>
         <XeroBills embeddedPurchaseOrdersOnly />
       </div>
+      <section className="card" style={{ marginTop: 24, padding: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+          <div><h2 style={{ margin: 0, fontSize: 19 }}>Nominal code reconciliation</h2><p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>All imported financial lines dated 1 January 2024 onwards. Credit notes reduce their nominal code. Lines without an account code are grouped as unallocated.</p></div>
+          <button className="btn btn-secondary" onClick={loadNominalReconciliation} disabled={nominalLoading}>{nominalLoading ? "Refreshing…" : "Refresh nominal codes"}</button>
+        </div>
+        {nominalError && <div style={{ color: "#991b1b", background: "#fef2f2", padding: 10, borderRadius: 8, marginBottom: 12 }}>{nominalError}</div>}
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 700 }}>
+            <thead><tr style={{ textAlign: "left", borderBottom: "1px solid #e2e8f0", color: "#64748b" }}>
+              <th style={{ padding: "10px 8px" }}>Nominal code</th><th style={{ padding: "10px 8px" }}>Account name</th><th style={{ padding: "10px 8px", textAlign: "right" }}>CRM total</th><th style={{ padding: "10px 8px", textAlign: "right" }}>Lines</th><th style={{ padding: "10px 8px", textAlign: "right" }}>Xero total</th><th style={{ padding: "10px 8px", textAlign: "right" }}>Difference</th>
+            </tr></thead>
+            <tbody>
+              {nominalLoading && !nominalRows.length ? <tr><td colSpan="6" style={{ padding: 18, color: "#64748b" }}>Loading nominal code totals…</td></tr> : nominalRows.map(row => <tr key={row.nominal_code} style={{ borderBottom: "1px solid #edf0f3", background: row.nominal_code === "UNALLOCATED" ? "#fff8e7" : "transparent" }}>
+                <td style={{ padding: "10px 8px", fontWeight: 600 }}>{row.nominal_code === "UNALLOCATED" ? "—" : row.nominal_code}</td>
+                <td style={{ padding: "10px 8px" }}>{row.nominal_name}</td>
+                <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>£{number(row.crm_total)}</td>
+                <td style={{ padding: "10px 8px", textAlign: "right" }}>{number(row.line_count)}</td>
+                <td style={{ padding: "10px 8px", textAlign: "right", color: "#64748b" }}>—</td>
+                <td style={{ padding: "10px 8px", textAlign: "right", color: "#64748b" }}>—</td>
+              </tr>)}
+              {!nominalLoading && !nominalRows.length && !nominalError && <tr><td colSpan="6" style={{ padding: 18, color: "#64748b" }}>No nominal code lines found for this period.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <p style={{ color: "#64748b", fontSize: 12, margin: "12px 0 0" }}>Xero totals and differences are not yet connected to a direct Xero report feed. CRM totals are shown separately; unallocated lines remain visible rather than being omitted.</p>
+      </section>
     </div>
   );
 }
