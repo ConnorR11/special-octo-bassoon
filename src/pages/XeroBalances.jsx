@@ -25,10 +25,16 @@ export default function XeroBalances({ onSelectDeal, overdueOnly = false }) {
       setError("");
       try {
         const allDocs = [];
+        const now = new Date();
+        const todayKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
         for (let offset = 0; ; offset += PAGE_SIZE) {
-          const { data, error: queryError } = await supabase.from("xero_documents")
+          let request = supabase.from("xero_documents")
             .select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,total,amount_paid,amount_due,currency_code,raw_data")
-            .eq("document_type", "ACCREC")
+            .eq("document_type", "ACCREC");
+          if (overdueOnly) {
+            request = request.gt("amount_due", 0.01).lt("due_date", todayKey).not("status", "in", '("DELETED","VOIDED","DRAFT")');
+          }
+          const { data, error: queryError } = await request
             .order("due_date", { ascending: true, nullsFirst: false })
             .range(offset, offset + PAGE_SIZE - 1);
           if (queryError) throw queryError;
@@ -49,7 +55,11 @@ export default function XeroBalances({ onSelectDeal, overdueOnly = false }) {
             contact_name: doc.contact_name || raw.Contact?.Name || "",
           };
         });
-        const activeDocs = normalizedDocs.filter(doc => !excluded.includes(String(doc.status || "").toUpperCase()) && Number(doc.amount_due || 0) > 0.01);
+        const activeDocs = normalizedDocs.filter(doc =>
+          !excluded.includes(String(doc.status || "").toUpperCase()) &&
+          Number(doc.amount_due || 0) > 0.01 &&
+          (!overdueOnly || (!!doc.due_date && doc.due_date < todayKey))
+        );
         const docIds = activeDocs.map(doc => doc.id);
         const allLines = [];
         for (let i = 0; i < docIds.length; i += 100) {
