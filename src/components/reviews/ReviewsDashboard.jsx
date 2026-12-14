@@ -288,6 +288,10 @@ export default function Reviews({ setMobile, embedded = false }) {
         .reviews-weekly-name{font-weight:700;color:#344054;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .reviews-weekly-meta span:last-child{grid-column:2;font-size:7px;white-space:nowrap}
         .reviews-weekly-stars{grid-column:1;grid-row:2;color:#e5a900;white-space:nowrap;font-size:7px;line-height:1}
+        .reviews-weekly-stars.trustpilot{display:flex;gap:1px}
+        .reviews-weekly-stars.trustpilot span{display:inline-flex;align-items:center;justify-content:center;width:8px;height:8px;background:#00b67a;color:#fff;font-size:6px;line-height:1}
+        .reviews-weekly-stars.google{display:flex;gap:1px;color:#fbbc04}
+        .reviews-weekly-stars.google span{font-size:8px;line-height:1}
         .reviews-weekly-text{grid-column:3;grid-row:1 / span 2;font-size:7.5px;line-height:1.2;color:#344054;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;word-break:normal}
         .reviews-weekly-empty{font-size:9px;color:#667085;padding:3px 0}
         .reviews-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 22px}.reviews-stat{min-width:0;box-sizing:border-box;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px}.reviews-stat-title{font-size:13px;color:#667085}.reviews-stat-value{margin-top:6px;font-size:26px;line-height:1.2;font-weight:700}.reviews-stat-subtitle{margin-top:5px;font-size:12px;color:#667085}.reviews-stat-trustpilot{border-left:4px solid #00b67a}.reviews-stat-google{border-left:4px solid #4285f4}.reviews-stat-real{border-left:4px solid #667085}.reviews-panel{box-sizing:border-box;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px}.reviews-panel-header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}.reviews-panel-title{margin:0;font-size:18px}.reviews-panel-description{margin:4px 0 0;color:#667085;font-size:13px}.reviews-filter{flex:0 0 auto;box-sizing:border-box;min-height:38px;padding:8px 12px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#101828}.reviews-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}.reviews-table{width:100%;min-width:850px;border-collapse:collapse;table-layout:fixed}.reviews-col-source{width:12%}.reviews-col-customer{width:17%}.reviews-col-body{width:57%}.reviews-col-status{width:14%}.reviews-table th{text-align:left;padding:11px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;color:#667085;font-weight:600}.reviews-table td{padding:13px 10px;border-bottom:1px solid #f2f4f7;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}.reviews-source{font-weight:600;text-transform:capitalize}.reviews-source-rating{min-width:0}.reviews-rating{white-space:nowrap;letter-spacing:1px;margin-top:5px;color:#111827}.reviews-review{max-width:none;line-height:1.5;white-space:pre-wrap}.reviews-date,.reviews-status{white-space:normal}.reviews-empty{padding:50px 20px;text-align:center;color:#667085}
@@ -360,10 +364,12 @@ export default function Reviews({ setMobile, embedded = false }) {
                 return combined.length ? combined.map((review) => (
                   <article className="reviews-weekly-item" key={`${review.source}-${review.id}`}>
                     <div className="reviews-weekly-meta">
-                      <span className="reviews-weekly-name">{review.reviewer_name || "Anonymous"} · {review.reportSource}</span>
+                      <span className="reviews-weekly-name">{review.reviewer_name || "Anonymous"}</span>
                       <span>{review.review_date ? new Date(review.review_date).toLocaleDateString("en-GB") : "—"}</span>
                     </div>
-                    <div className="reviews-weekly-stars">{"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</div>
+                    <div className={`reviews-weekly-stars ${String(review.source || "").toLowerCase() === "google" ? "google" : "trustpilot"}`} aria-label={`${review.reportSource} rating: ${Number(review.rating) || 0} out of 5`}>
+                      {Array.from({ length: Math.max(0, Math.min(5, Number(review.rating) || 0)) }, (_, index) => <span key={index}>★</span>)}
+                    </div>
                     <div className="reviews-weekly-text" title={review.review_text || ""}>{review.review_text || "No written comment."}</div>
                   </article>
                 )) : <div className="reviews-weekly-empty">No reviews received during this period.</div>
