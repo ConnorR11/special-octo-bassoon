@@ -410,6 +410,7 @@ export default function XeroManagementReports({onSelectDeal}) {
           <h2 style={{fontSize:26,fontWeight:700,marginBottom:4}}>Profit and Loss</h2>
           <div style={{fontSize:14,marginBottom:3}}>Homeshield Scotland Limited</div>
           <div className="xr-muted" style={{marginBottom:34}}>Financial years 2024, 2025 and 2026</div>
+          <div role="note" style={{color:"#dc2626",fontWeight:700,fontSize:13,marginTop:-22,marginBottom:22}}>PROVISIONAL FIGURES — These figures are provisional and may be subject to change.</div>
           <table className="xr-table" style={{width:"100%"}}>
             <thead><tr><th style={{textAlign:"left"}}>Account</th>{profitLoss.years.map(year=><React.Fragment key={year}><th style={{textAlign:"right"}}>{year}</th><th style={{textAlign:"right",whiteSpace:"nowrap"}}>% of turnover</th></React.Fragment>)}</tr></thead>
             <tbody>
