@@ -25,7 +25,6 @@ const SECTIONS = [
 ]
 
 export default function MI() {
-  const [openSections, setOpenSections] = useState({})
   const [selectedSections, setSelectedSections] = useState(Object.fromEntries(SECTIONS.map(([title]) => [title, true])))
   const [preparePdf, setPreparePdf] = useState(false)
 
@@ -44,18 +43,11 @@ export default function MI() {
     return () => window.removeEventListener("afterprint", afterPrint)
   }, [])
 
-  const toggleSection = (section) => {
-    setOpenSections((current) => ({
-      ...current,
-      [section]: !current[section],
-    }))
-  }
-
   return (
     <section className="mi-page" style={{ maxWidth: 1200, width: "100%", margin: "0 auto", padding: "8px 4px 40px" }}>
       <style>{`
         .mi-page { box-sizing: border-box; }
-        .mi-sections { display: flex; flex-direction: column; gap: 10px; }
+        .mi-sections { display: none; flex-direction: column; gap: 10px; }
         .mi-section { background: #fff; border: 1px solid #dce4ea; border-radius: 11px; overflow: hidden; }
         .mi-section-header {
           width: 100%; border: 0; padding: 15px 16px; background: #f3f6f8; color: #263645;
@@ -135,28 +127,24 @@ export default function MI() {
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#263645" }}>{title}</div>
                 <div style={{ fontSize: 10, color: "#74808a", marginTop: 2 }}>Existing CRM report</div>
               </div>
-              <button type="button" onClick={() => toggleSection(title)} style={{ border: "1px solid #d0d5dd", background: "#fff", borderRadius: 7, padding: "6px 9px", fontSize: 10, cursor: "pointer" }}>{openSections[title] ? "Hide preview" : "Preview"}</button>
             </div>
           ))}
         </div>
         <div style={{ borderTop: "1px solid #dce4ea", marginTop: 4, paddingTop: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span style={{ fontSize: 11, color: "#667085" }}>{SECTIONS.filter(([title]) => selectedSections[title]).length} of {SECTIONS.length} sections selected</span>
-          <button type="button" disabled={preparePdf || !SECTIONS.some(([title]) => selectedSections[title])} onClick={() => {
-            setOpenSections(Object.fromEntries(SECTIONS.filter(([title]) => selectedSections[title]).map(([title]) => [title, true])))
-            setPreparePdf(true)
-          }} style={{ border: 0, borderRadius: 8, padding: "10px 16px", background: "#175cd3", color: "#fff", fontSize: 12, fontWeight: 750, cursor: "pointer", opacity: preparePdf || !SECTIONS.some(([title]) => selectedSections[title]) ? 0.55 : 1 }}>
+          <button type="button" disabled={preparePdf || !SECTIONS.some(([title]) => selectedSections[title])} onClick={() => setPreparePdf(true)} style={{ border: 0, borderRadius: 8, padding: "10px 16px", background: "#175cd3", color: "#fff", fontSize: 12, fontWeight: 750, cursor: "pointer", opacity: preparePdf || !SECTIONS.some(([title]) => selectedSections[title]) ? 0.55 : 1 }}>
             {preparePdf ? "Preparing PDF…" : "Export MI report"}
           </button>
         </div>
       </div>
 
-      <div className="mi-sections" style={{ marginTop: 14 }}>
-        {SECTIONS.filter(([title]) => openSections[title]).map(([title, Component]) => (
-          <MISection key={title} title={title} open={true} onToggle={() => toggleSection(title)}>
+      {preparePdf && <div className="mi-sections">
+        {SECTIONS.filter(([title]) => selectedSections[title]).map(([title, Component]) => (
+          <MISection key={title} title={title} open={true} onToggle={() => {}}>
             <Component />
           </MISection>
         ))}
-      </div>
+      </div>}
     </section>
   )
 }
