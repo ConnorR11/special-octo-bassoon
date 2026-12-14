@@ -1,2 +1,25 @@
 import React from "react"
-export default function ReviewTotalCard({source,rating,count}){if(source==="trustpilot")return <div className="trustpilot-card trustpilot-score-card reviews-total-card"><div className="trustpilot-card-title">Trustpilot reviews</div><div className="trustpilot-score-row"><div className="trustpilot-score">{rating}</div><div className="trustpilot-stars">{[1,2,3,4,5].map(s=><span key={s} className="trustpilot-star-box">★</span>)}</div></div><div className="trustpilot-card-subtitle">{count.toLocaleString("en-GB")} reviews</div><div className="google-review-footer">Based on <strong>{count.toLocaleString("en-GB")}</strong> Trustpilot reviews stored in the CRM.</div></div>;return <div className="google-review-card reviews-total-card"><div className="google-review-header"><div className="google-review-brand"><span className="google-logo">G</span><span>Google reviews</span></div></div><div className="google-review-summary"><div className="google-review-summary-rating">{rating}</div><div className="google-review-summary-details"><div className="google-review-summary-stars">{[1,2,3,4,5].map(s=><span key={s}>★</span>)}</div><div className="google-review-summary-count">{count.toLocaleString("en-GB")} reviews</div></div></div><div className="google-review-footer">Based on <strong>{count.toLocaleString("en-GB")}</strong> Google reviews stored in the CRM.</div></div>}
+
+export default function ReviewTotalCard({ source, rating, count }) {
+  const isTrustpilot = source === "trustpilot"
+  const label = isTrustpilot ? "Trustpilot reviews" : "Google reviews"
+  const formattedCount = count.toLocaleString("en-GB")
+
+  return (
+    <div className={`reviews-total-card ${isTrustpilot ? "trustpilot-card trustpilot-score-card" : "google-review-card"}`}>
+      <div className="reviews-total-title">{label}</div>
+      <div className="reviews-total-rating-row">
+        <div className="reviews-total-rating">{rating}</div>
+        <div className={`reviews-total-stars ${isTrustpilot ? "reviews-total-stars-trustpilot" : "reviews-total-stars-google"}`}>
+          {[1, 2, 3, 4, 5].map((star) => (
+            <span key={star}>{isTrustpilot ? "★" : "★"}</span>
+          ))}
+        </div>
+      </div>
+      <div className="reviews-total-count">{formattedCount} reviews</div>
+      <div className="reviews-total-footer">
+        Based on <strong>{formattedCount}</strong> {isTrustpilot ? "Trustpilot" : "Google"} reviews stored in the CRM.
+      </div>
+    </div>
+  )
+}
