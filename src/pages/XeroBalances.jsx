@@ -8,7 +8,7 @@ const money = value => new Intl.NumberFormat("en-GB", { style: "currency", curre
 const dateLabel = value => value ? new Date(value + "T00:00:00").toLocaleDateString("en-GB") : "—";
 const excluded = ["DELETED", "VOIDED", "DRAFT"];
 
-export default function XeroBalances({ onSelectDeal }) {
+export default function XeroBalances({ onSelectDeal, overdueOnly = false }) {
   const [documents, setDocuments] = useState([]);
   const [lines, setLines] = useState([]);
   const [deals, setDeals] = useState([]);
@@ -139,20 +139,20 @@ export default function XeroBalances({ onSelectDeal }) {
     const matchesSearch = [row.document_number, row.reference, row.contact_name, ...row.invoiceDeals.map(deal => deal.contract_number), ...row.invoiceDeals.map(deal => deal.customer_name)]
       .join(" ").toLowerCase().includes(search.trim().toLowerCase());
     const matchesFilter = filter === "all" || (filter === "overdue" ? row.overdue : !row.overdue);
-    return matchesSearch && matchesFilter;
+    return matchesSearch && matchesFilter && (!overdueOnly || row.overdue);
   });
   const totalOutstanding = filteredRows.reduce((sum, row) => sum + row.outstanding, 0);
   const overdueTotal = filteredRows.filter(row => row.overdue).reduce((sum, row) => sum + row.outstanding, 0);
 
   return <section>
-    <DigitalPageHeader title="Balances" subtitle="All unpaid and partially paid Xero sales invoices, including their outstanding balances." />
+    {!overdueOnly && <DigitalPageHeader title="Balances" subtitle="All unpaid and partially paid Xero sales invoices, including their outstanding balances." />}
     {error && <div style={{ margin: "12px 0", padding: 12, borderRadius: 8, background: "#fef3f2", color: "#b42318" }}>{error}</div>}
-    <div className="xr-kpis" style={{ marginBottom: 16 }}>
+    {!overdueOnly && <div className="xr-kpis" style={{ marginBottom: 16 }}>
       <div className="xr-panel"><div className="xr-muted">Unpaid invoices</div><div className="text-2xl font-semibold">{filteredRows.length.toLocaleString("en-GB")}</div></div>
       <div className="xr-panel"><div className="xr-muted">Outstanding balance</div><div className="text-2xl font-semibold">{money(totalOutstanding)}</div></div>
       <div className="xr-panel"><div className="xr-muted">Overdue balance</div><div className="text-2xl font-semibold">{money(overdueTotal)}</div></div>
-    </div>
-    <div className="xr-panel" style={{ marginBottom: 14 }}>
+    </div>}
+    {!overdueOnly && <div className="xr-panel" style={{ marginBottom: 14 }}>
       <h3 style={{fontWeight:700,marginBottom:2}}>Expected payments</h3>
       <p className="xr-muted" style={{marginBottom:12}}>Overdue balances and unpaid invoices, with future payments by due date</p>
       {expectedPaymentBars.length ? <div style={{width:"100%",overflow:"hidden"}}>
@@ -163,8 +163,8 @@ export default function XeroBalances({ onSelectDeal }) {
         </svg>
         <div style={{display:"flex",justifyContent:"center",gap:18,fontSize:12,marginTop:2,flexWrap:"wrap"}}><span style={{color:"#f59e0b"}}>■ Admin fees</span><span style={{color:"#8124c9"}}>■ Job balances</span></div>
       </div> : <p className="xr-muted">No outstanding balances to chart.</p>}
-    </div>
-    <div className="xr-panel" style={{ marginBottom: 14 }}>
+    </div>}
+    {!overdueOnly && <div className="xr-panel" style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <div style={{ position: "relative" }}>
@@ -177,26 +177,27 @@ export default function XeroBalances({ onSelectDeal }) {
         </div>
         <button type="button" className="xr-primary-button" onClick={() => setRefresh(value => value + 1)} disabled={loading}><RefreshCw size={14} style={{ display: "inline", marginRight: 6 }}/>{loading ? "Refreshing…" : "Refresh"}</button>
       </div>
-    </div>
+    </div>}
     <div className="xr-panel" style={{ padding: 0, overflow: "hidden" }}>
       <div className="xr-table-wrap"><table className="xr-table">
-        <thead><tr>{["Invoice","Customer","Contract","Invoice date","Due date","Invoice total","Paid","Outstanding","Status"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+        <thead><tr>{(overdueOnly ? ["Invoice","Customer","Contract","Invoice date","Due date","Outstanding","Days overdue"] : ["Invoice","Customer","Contract","Invoice date","Due date","Invoice total","Paid","Outstanding","Status"]).map(label => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>
-          {loading ? <tr><td colSpan="9" className="xr-empty">Loading unpaid invoices…</td></tr>
+          {loading ? <tr><td colSpan={overdueOnly ? 7 : 9} className="xr-empty">Loading overdue invoices…</td></tr>
             : filteredRows.length ? filteredRows.map(row => <tr key={row.id}>
               <td>{row.document_number || row.reference || "—"}</td>
               <td>{row.contact_name || "—"}</td>
               <td>{row.invoiceDeals.length ? row.invoiceDeals.map(deal => <button key={deal.id} type="button" className="xr-link-button" onClick={() => onSelectDeal?.(deal)}>{deal.contract_number || deal.customer_name}</button>) : "—"}</td>
               <td>{dateLabel(row.document_date)}</td>
               <td>{dateLabel(row.due_date)}</td>
-              <td>{money(row.total)}</td>
-              <td>{money(row.amount_paid)}</td>
+              {!overdueOnly && <><td>{money(row.total)}</td><td>{money(row.amount_paid)}</td></>}
               <td style={{ fontWeight: 700 }}>{money(row.outstanding)}</td>
-              <td><span style={{ color: row.overdue ? "#b42318" : "#b54708", fontWeight: 700 }}>{row.overdue ? `Overdue · ${row.overdueDays}d` : "Awaiting payment"}</span></td>
-            </tr>) : <tr><td colSpan="9" className="xr-empty">{search ? "No matching unpaid invoices." : "No unpaid invoices."}</td></tr>}
+              {overdueOnly
+                ? <td><span style={{ color: "#b42318", fontWeight: 700 }}>{row.overdueDays}d</span></td>
+                : <td><span style={{ color: row.overdue ? "#b42318" : "#b54708", fontWeight: 700 }}>{row.overdue ? `Overdue · ${row.overdueDays}d` : "Awaiting payment"}</span></td>}
+            </tr>) : <tr><td colSpan={overdueOnly ? 7 : 9} className="xr-empty">{overdueOnly ? "No overdue invoices." : search ? "No matching unpaid invoices." : "No unpaid invoices."}</td></tr>}
         </tbody>
       </table></div>
     </div>
-    <p className="xr-muted xr-note" style={{ marginTop: 10 }}>This page lists Xero sales invoices (ACCREC) with an outstanding amount greater than 1p. Partially paid invoices are included. Draft, voided and deleted invoices are excluded. Supplier bills are not included.</p>
+    {!overdueOnly && <p className="xr-muted xr-note" style={{ marginTop: 10 }}>This page lists Xero sales invoices (ACCREC) with an outstanding amount greater than 1p. Partially paid invoices are included. Draft, voided and deleted invoices are excluded. Supplier bills are not included.</p>}
   </section>;
 }
