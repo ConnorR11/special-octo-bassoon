@@ -2,13 +2,13 @@ import React, { useEffect, useState } from "react"
 import MISection from "../components/mi/MISection"
 import DataResults from "./DataResults"
 import CanvasserKPI from "./CanvasserKPI"
-import SalesKPI from "./SalesKPI"
+import SalesMI from "../components/mi/SalesMI"
 import Balances from "./XeroBalances"
-import Reviews from "./Reviews"
+import ReviewsMI from "../components/mi/ReviewsMI"
 
 const DEPARTMENTS = [
   { name: "Marketing", reports: [{ name: "Date Results", component: () => <DataResults embedded reportTitle="Date Results" /> }, { name: "Canvasser KPI", component: () => <CanvasserKPI /> }, { name: "General Reports" }]},
-  { name: "Sales", reports: [{ name: "Sales KPI", component: () => <SalesKPI /> }, { name: "Late Rep Report" }, { name: "General Reports" }]},
+  { name: "Sales", reports: [{ name: "Sales KPI", component: () => <SalesMI /> }, { name: "Late Rep Report" }, { name: "General Reports" }]},
   { name: "Procurement", reports: [{ name: "Cover Calls" }, { name: "Surveyors KPI" }, { name: "Not Ordered" }, { name: "Ordered Last Week" }]},
   { name: "Windows Installations", reports: [{ name: "Fitter KPI" }, { name: "Revisits" }]},
   { name: "Renewable Installations", reports: [{ name: "Deals Missing EPVS" }, { name: "Deals Missing DNO" }, { name: "Deals Missing Export MPAN" }]},
@@ -17,7 +17,7 @@ const DEPARTMENTS = [
   { name: "Accounts", reports: [{ name: "Balances", component: () => <Balances overdueOnly /> }]},
   { name: "Head Office", reports: [{ name: "IWA / Warranties to Send" }, { name: "Open Complaints" }, { name: "Vulnerable Customers" }, { name: "ECOFS" }]},
   { name: "Survey QA", reports: [{ name: "Post Appointment Surveys" }, { name: "Post Survey Questionaire" }, { name: "Finance Customer Survey" }, { name: "After Fit Survey" }]},
-  { name: "Reviews", reports: [{ name: "Reviews Page", component: () => <Reviews /> }]},
+  { name: "Reviews", reports: [{ name: "Reviews Page", component: () => <ReviewsMI /> }]},
 ]
 const REPORTS = DEPARTMENTS.flatMap(department => department.reports.map(report => ({
   ...report, department: department.name, key: department.name + "::" + report.name, available: Boolean(report.component),
