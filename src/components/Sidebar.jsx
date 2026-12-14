@@ -167,6 +167,9 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           <Folder title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")}>
             <NavItem icon={KanbanSquare} label="Kanban" active={isActive("installations")} onClick={() => navigate("installations")}/>
             <NavItem icon={AlertTriangle} label="Installation Issues" disabled/>
+            <NavItem icon={Sun} label="Homeshield MCS" active={isActive("homeshield-mcs")} onClick={() => navigate("homeshield-mcs")}/>
+            <NavItem icon={Zap} label="DNO Applications" active={isActive("dno-applications")} onClick={() => navigate("dno-applications")}/>
+            <NavItem icon={ClipboardCheck} label="NAPIT Sign Off" active={isActive("napit-sign-off")} onClick={() => navigate("napit-sign-off")}/>
           </Folder>
 
 
@@ -225,13 +228,11 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={BarChart3} label="Sales Performance" active={isActive("sales-performance")} onClick={() => navigate("sales-performance")}/>
             <NavItem icon={CalendarDays} label="Installations Performance" active={isActive("installations-performance")} onClick={() => navigate("installations-performance")}/>
             <NavItem icon={ClipboardList} label="Tasks" active={isActive("tasks")} onClick={() => navigate("tasks")}/>
-            <NavItem icon={Sun} label="Homeshield MCS" active={isActive("homeshield-mcs")} onClick={() => navigate("homeshield-mcs")}/>
             <NavItem icon={CalendarDays} label="Solar Timeline" active={isActive("solar-timeline")} onClick={() => navigate("solar-timeline")}/>
             <NavItem icon={Sun} label="Solar Pipeline" active={isActive("solar-pipeline")} onClick={() => navigate("solar-pipeline")}/>
             <NavItem icon={ClipboardCheck} label="Solar Pipeline Kanban" active={isActive("solar-pipeline-kanban")} onClick={() => navigate("solar-pipeline-kanban")}/>
             <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
-            <NavItem icon={Zap} label="DNO Applications" active={isActive("dno-applications")} onClick={() => navigate("dno-applications")}/>\n            <NavItem icon={ClipboardCheck} label="NAPIT Sign Off" active={isActive("napit-sign-off")} onClick={() => navigate("napit-sign-off")}/>
-            <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
+            <NavItem icon={Zap} label="DNO Applications" active={isActive("dno-applications")} onClick={() => navigate("dno-applications")}/>\n            <NavItem icon={Search} label="Digital Team" active={isActive("digital-team")} onClick={() => navigate("digital-team")}/>
             </>}
           </Folder>}
         </nav>
