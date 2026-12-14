@@ -40,6 +40,7 @@ function getDepartmentFolder(department) {
 
 function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel = 1, department = "", userName = "", userId = null }) {
   const numericPermissionLevel = Number(permissionLevel) || 0
+  const canAccessWorkInProgress = numericPermissionLevel >= 4
   const isAdministrator = numericPermissionLevel >= 4
   const isDepartmentRestricted = numericPermissionLevel === 1 || numericPermissionLevel === 2
   const departmentFolder = getDepartmentFolder(department)
@@ -71,6 +72,10 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
       sms: 4,
       xero: 4,
       "xero-management-reports": 4, "xero-sync-status": 4,
+      "permissions": 4, "solar-timeline": 4, "solar-pipeline": 4, "solar-pipeline-kanban": 4,
+      "dno-applications": 4, "napit-sign-off": 4, "homeshield-mcs": 4, "unit-work": 4,
+      "ecof-template": 4, "templates": 4, "tasks": 4, "digital-team": 4,
+      "marketing-dashboard": 4, "sales-performance": 4, "installations-performance": 4,
       "unallocated-lines": 4,
       "sales-performance": 4,
       "quotes-to-work": 4,
@@ -178,7 +183,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
 
           <div className="sidebar-divider" />
 
-          {(isAdministrator || canSeeFolder("marketing")) && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
+          {canAccessWorkInProgress && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
             <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
             <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
             <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
