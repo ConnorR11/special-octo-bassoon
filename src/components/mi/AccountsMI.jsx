@@ -1,5 +1,6 @@
 import React from "react"
+import Balances from "../../pages/XeroBalances"
 
 export default function AccountsMI() {
-  return null
+  return <Balances />
 }
