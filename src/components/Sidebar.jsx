@@ -207,6 +207,8 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
               <NavItem icon={UserCog} label="Users" active={isActive("users")} onClick={() => navigate("users")}/>
               <NavItem icon={Database} label="API & Webhooks" active={isActive("integration-logs")} onClick={() => navigate("integration-logs")}/>
               <NavItem icon={Settings} label="Settings" disabled/>
+            <NavItem icon={Presentation} label="Templates" active={isActive("templates")} onClick={() => navigate("templates")}/>
+            <NavItem icon={FileText} label="ECOF Template" active={isActive("ecof-template")} onClick={() => navigate("ecof-template")}/>
             </Folder>}
 
 
@@ -223,8 +225,6 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
             <NavItem icon={BarChart3} label="Sales Performance" active={isActive("sales-performance")} onClick={() => navigate("sales-performance")}/>
             <NavItem icon={CalendarDays} label="Installations Performance" active={isActive("installations-performance")} onClick={() => navigate("installations-performance")}/>
             <NavItem icon={ClipboardList} label="Tasks" active={isActive("tasks")} onClick={() => navigate("tasks")}/>
-            <NavItem icon={Presentation} label="Templates" active={isActive("templates")} onClick={() => navigate("templates")}/>
-            <NavItem icon={FileText} label="ECOF Template" active={isActive("ecof-template")} onClick={() => navigate("ecof-template")}/>
             <NavItem icon={Sun} label="Homeshield MCS" active={isActive("homeshield-mcs")} onClick={() => navigate("homeshield-mcs")}/>
             <NavItem icon={CalendarDays} label="Solar Timeline" active={isActive("solar-timeline")} onClick={() => navigate("solar-timeline")}/>
             <NavItem icon={Sun} label="Solar Pipeline" active={isActive("solar-pipeline")} onClick={() => navigate("solar-pipeline")}/>
