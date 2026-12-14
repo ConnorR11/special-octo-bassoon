@@ -153,20 +153,24 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
           <div className="sidebar-divider" />
 
           {canAccessWorkInProgress && <Folder title="Work in progress" icon={Wrench} open={openFolders.workInProgress} onClick={() => toggleFolder("workInProgress")}>
-          <Folder title="Sales" icon={Target} open={openFolders.sales} onClick={() => toggleFolder("sales")} />
-          <Folder title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")} />
           <Folder visible={canSeeFolder("marketing")} title="Marketing" icon={Megaphone} open={openFolders.marketing} onClick={() => toggleFolder("marketing")}>
             <NavItem icon={Target} label="Leads" active={isActive("leads")} onClick={() => navigate("leads")}/>
             <NavItem icon={Phone} label="Call Log" onClick={() => setShowCallLog(true)}/>
             <NavItem icon={CalendarDays} label="Booked Leads" disabled/>
             <NavItem icon={Handshake} label="Commissions" disabled/>
             </Folder>
+          <Folder title="Sales" icon={Target} open={openFolders.sales} onClick={() => toggleFolder("sales")} />
               <Folder visible={canSeeFolder("procurement")} title="Procurement" icon={Clipboard} open={openFolders.procurement} onClick={() => toggleFolder("procurement")}>
               <NavItem icon={ClipboardCheck} label="Surveys" disabled/>
               <NavItem icon={CalendarDays} label="Cover Calls" disabled/>
               <NavItem icon={Calculator} label="Costing" disabled/>
               <NavItem icon={ShoppingCart} label="Ordering" disabled/>
             </Folder>
+          <Folder title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")} />
+
+
+
+
 
             <Folder visible={canSeeFolder("customerService")} title="Remedials" icon={Headphones} open={openFolders.customerService} onClick={() => toggleFolder("customerService")}>
               <NavItem icon={UserRound} label="Customers" disabled/>
