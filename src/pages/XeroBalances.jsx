@@ -32,7 +32,9 @@ export default function XeroBalances({ onSelectDeal, overdueOnly = false }) {
             .select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,total,amount_paid,amount_due,currency_code,raw_data")
             .eq("document_type", "ACCREC");
           if (overdueOnly) {
-            request = request.gt("amount_due", 0.01).lt("due_date", todayKey).not("status", "in", '("DELETED","VOIDED","DRAFT")');
+            // amount_due is not populated in every imported row; use the indexed due_date
+            // to narrow the query, then validate the outstanding amount from the raw Xero payload.
+            request = request.lt("due_date", todayKey).not("status", "in", '("DELETED","VOIDED","DRAFT")');
           }
           const { data, error: queryError } = await request
             .order("due_date", { ascending: true, nullsFirst: false })
