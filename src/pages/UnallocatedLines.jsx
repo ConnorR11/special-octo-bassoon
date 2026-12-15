@@ -162,7 +162,7 @@ export default function UnallocatedLines() {
     setError("");
     try {
       const { data: updatedLine, error: updateError } = await supabase.from("xero_document_lines")
-        .update({ allocation_type: "stock" })
+        .update({ allocation_type: "stock", deal_id: null })
         .eq("id", line.id)
         .select("id,allocation_type")
         .maybeSingle();
