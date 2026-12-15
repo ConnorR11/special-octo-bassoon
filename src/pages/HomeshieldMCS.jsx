@@ -447,7 +447,7 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
             .from("xero_documents")
             .select("id,document_type,document_number,reference,status,document_date,created_at,xero_url,sub_total,currency_code,contact_name")
             .in("id", documentIds.slice(i, i + 100))
-            .in("document_type", ["PURCHASEORDER", "ACCPAY"])
+            .in("document_type", ["PURCHASEORDER", "ACCPAY", "ACCPAYCREDIT"])
             .neq("status", "DELETED")
           if (error) throw error
           linkedDocuments.push(...(data || []))
@@ -464,7 +464,7 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
         if (nominalError) throw nominalError
         const productAccountCodes = new Set((productNominalCodes || []).map(row => String(row.code || "").trim()).filter(Boolean))
         const supplierInvoiceIds = linkedDocuments
-          .filter(document => document.document_type === "ACCPAY" && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
+          .filter(document => ["ACCPAY", "ACCPAYCREDIT"].includes(document.document_type) && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
           .map(document => document.id)
         const productInvoiceIds = new Set()
         for (let i = 0; i < supplierInvoiceIds.length; i += 100) {
@@ -478,7 +478,7 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
           })
         }
         const invoices = linkedDocuments
-          .filter(document => document.document_type === "ACCPAY" && productInvoiceIds.has(document.id) && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
+          .filter(document => ["ACCPAY", "ACCPAYCREDIT"].includes(document.document_type) && productInvoiceIds.has(document.id) && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
           .sort((a, b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
         if (active) {
           setPurchaseOrders(orders)
@@ -579,7 +579,7 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
             <td style={cellStyle}>{epvsApplication?.epvs_validation_id ? <a href={`https://www.validationhub.co.uk/validations/${encodeURIComponent(epvsApplication.epvs_validation_id)}`} target="_blank" rel="noopener noreferrer" title="Open EPVS application in Validation Hub" style={{border:0,borderRadius:6,background:"#e4e7ec",color:"#667085",width:32,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center",textDecoration:"none"}}><Eye size={16}/></a> : "—"}</td>
           </tr>
           {IN_HOUSE_DOCUMENTS.map(doc => <React.Fragment key={doc.ref}><tr>
-            <td style={cellStyle}><a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a></td>
+            <td style={cellStyle}>{doc.ref === "CC19" ? <button type="button" aria-label="Expand material invoices and credit notes" aria-expanded={supplierInvoicesExpanded} onClick={()=>setSupplierInvoicesExpanded(value=>!value)} style={{border:0,background:"transparent",padding:3,color:"#475467",cursor:"pointer"}}><ChevronRight size={16} style={{transform:supplierInvoicesExpanded?"rotate(90deg)":"none",transition:"transform .15s"}}/></button> : <a href="#" onClick={event=>event.preventDefault()} style={{ color: "#475467", textDecoration: "underline" }}>{doc.ref}</a>}</td>
             <td style={cellStyle}>
               <span>{doc.name}</span>
               {doc.applicable && <span style={{ marginLeft: 4, color: "#667085", fontStyle: "italic" }}>(if applicable)</span>}
@@ -600,7 +600,6 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
               {doc.ref === "F09" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
                 {purchaseOrders.length > 0 && <span style={{fontSize:11,color:"#667085"}}>Expand to view POs</span>}
               </div> : doc.ref === "CC19" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
-                {!supplierInvoicesLoading && !supplierInvoicesError && supplierInvoices.length > 0 && <button type="button" onClick={()=>setSupplierInvoicesExpanded(value=>!value)} aria-expanded={supplierInvoicesExpanded} aria-label={supplierInvoicesExpanded?"Collapse material invoices":"Expand material invoices"} style={{border:0,borderRadius:6,background:"#e4e7ec",color:"#667085",width:32,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><ChevronRight size={16} style={{transform:supplierInvoicesExpanded?"rotate(90deg)":"none",transition:"transform .15s"}}/></button>}
                 {supplierInvoices.length === 0 && !supplierInvoicesLoading && <span style={{color:"#98a2b3",fontSize:11}}>—</span>}
               </div> : <div style={{ display: "flex", gap: 5 }}>
                 <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>{doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}</>
