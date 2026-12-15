@@ -1250,7 +1250,12 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         const exists = (data || []).some(file => file.name === "F07BI-Handover-Cover-Letter.pdf")
         if (!active) return
         setF07biStatus(exists ? "Complete" : "Incomplete")
-        if (exists) await updateDocumentStatus("Handover","F07BI","Complete")
+        if (exists) {
+          await updateDocumentStatus("Handover","F07BI","Complete")
+        } else if (String(project.customer_name || "").trim() && String(project.contract_number || "").trim() && String(project.address || "").trim() && String(project.postcode || "").trim()) {
+          // Create the per-customer copy automatically when the deal is opened.
+          await generateF07BI()
+        }
       } catch(error) {
         console.warn("Unable to check F07BI:",error)
         if (active) setF07biStatus("Check failed")
@@ -1735,7 +1740,7 @@ export default function HomeshieldMCS({ onSelectDeal }) {
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
         <span>In Progress</span>
-        {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6, null, project.homeshield_mcs_document_status?.Handover?.F07BI); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
+        {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6, project.homeshield_mcs_document_status?.Handover?.F19IH, project.homeshield_mcs_document_status?.Handover?.F07BI); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
         <span>{dateLabel(project.mcs_handover_pack_sent_date)}</span>
         <span>{project.mcs_handover_pack_sent_by_name || "—"}</span>
         <TechnologyCell deal={project}/>
