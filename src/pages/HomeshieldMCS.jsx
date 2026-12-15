@@ -554,7 +554,7 @@ const buildDocumentStatuses = saved => ({
 const getOverallCompletion = (project, contractStatus = null, datasheetStatus = null) => {
   const saved = buildDocumentStatuses(project?.homeshield_mcs_document_status)
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
-    if (section === "Handover" && doc.ref === "CC4") return true
+    if (section === "Handover" && (doc.ref === "CC4" || doc.ref === "F48I")) return true
     if (section === "Handover" && doc.ref === "CC13") return project?.homeshield_mcs_document_status?._automatic?.CC13?.status === "PAID" || project?.xero_paid_invoice_status === "PAID"
     if (section === "In-House" && doc.ref === "F02H" && saved[section]?.[doc.ref] === "N/A") return true
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
@@ -564,7 +564,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   }))
   return { complete: required.filter(Boolean).length, total: required.length }
 }
-function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:true, invoices:[] }, sentDate = "", onSentDateChange, savingSentDate = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, documentCreatedDates = {}, formatStorageDate }) {
+function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:true, invoices:[] }, sentDate = "", onSentDateChange, savingSentDate = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, f48iStatus = "Checking…", onViewF48I, viewingF48I = false, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const [expanded, setExpanded] = useState({})
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
@@ -602,15 +602,15 @@ function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:t
                   {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
                 </span>
               </td>
-              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : "—"}</span></td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : doc.ref === "F48I" ? formatStorageDate(documentCreatedDates.F48I) : "—"}</span></td>
               <td style={cellStyle}>
-                {doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid "+(invoice.status==="PAID"?"#abefc6":"#d0d5dd"),borderRadius:5,background:invoice.status==="PAID"?"#ecfdf3":"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}{invoice.status === "PAID" && invoice.paidDate ? " · "+new Date(invoice.paidDate+"T00:00:00").toLocaleDateString("en-GB") : ""}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                {doc.ref === "F48I" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:f48iStatus === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:f48iStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{f48iStatus}</span> : doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid "+(invoice.status==="PAID"?"#abefc6":"#d0d5dd"),borderRadius:5,background:invoice.status==="PAID"?"#ecfdf3":"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}{invoice.status === "PAID" && invoice.paidDate ? " · "+new Date(invoice.paidDate+"T00:00:00").toLocaleDateString("en-GB") : ""}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
                 </select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
-                  {doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC13" ? null : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                  {doc.ref === "F48I" ? (f48iStatus === "Complete" && <button type="button" onClick={onViewF48I} disabled={viewingF48I} title="View shared Solar PV Shading and Maintenance PDF" style={{...smallButton,cursor:viewingF48I ? "wait" : "pointer",opacity:viewingF48I ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC13" ? null : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
                   {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
                   {doc.download && <button type="button" disabled title="Document download will be connected in a later step" style={smallButton}><Download size={15}/></button>}</>}
                 </div>
@@ -642,8 +642,10 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [viewingECOF, setViewingECOF] = useState(false)
   const [cc4Document, setCc4Document] = useState({checked:false,status:"Checking…",path:""})
   const [f13biDocument, setF13biDocument] = useState({checked:false,status:"Checking…",path:""})
+  const [f48iDocument, setF48iDocument] = useState({checked:false,status:"Checking…",path:""})
   const [viewingCC4, setViewingCC4] = useState(false)
   const [viewingF13BI, setViewingF13BI] = useState(false)
+  const [viewingF48I, setViewingF48I] = useState(false)
   const [documentCreatedDates, setDocumentCreatedDates] = useState({})
   const savedAutomatic = project.homeshield_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.homeshield_mcs_document_status?.Proposal?.F13IH || null)
@@ -977,6 +979,26 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   }, [project.id])
   useEffect(() => {
     let active = true
+    const checkF48I = async () => {
+      const path = "F48I - Solar PV Shading and Maintenance.pdf"
+      try {
+        const { data, error } = await supabase.storage.from("mcs-documents").list("", { limit: 1000, search: path })
+        if (error) throw error
+        const found = (data || []).some(file => file?.name === path)
+        if (!active) return
+        setF48iDocument({checked:true,status:found ? "Complete" : "Incomplete",path:found ? path : ""})
+        if (found) await updateDocumentStatus("Handover", "F48I", "Complete")
+      } catch (error) {
+        console.warn("Unable to check shared F48I document:", error)
+        if (active) setF48iDocument({checked:true,status:"Check failed",path:""})
+      }
+    }
+    setF48iDocument({checked:false,status:"Checking…",path:""})
+    checkF48I()
+    return () => { active = false }
+  }, [project.id])
+  useEffect(() => {
+    let active = true
     const checkCC4 = async () => {
       // This is a single shared document that has been confirmed present in
       // the private mcs-documents bucket. Avoid relying on bucket listing
@@ -1012,6 +1034,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       const jobs = [
         ["F12IH", "deal-documents", String(project.id) + "/F12IH-Ensuring-Safety/F12IH-Ensuring-Safety.pdf"],
         ["F13BI", "mcs-documents", "F13BI - MCS Customer Commitment.pdf"],
+        ["F48I", "mcs-documents", "F48I - Solar PV Shading and Maintenance.pdf"],
         ["CC4", "mcs-documents", "emergency-shutdown-and-restart---august-2026.pdf"],
       ]
       const appointmentId = String(project.appointment_row_id || "").trim()
@@ -1060,6 +1083,20 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     } catch (error) {
       setStatusSaveError("Unable to open F13BI: " + (error?.message || "Please try again."))
     } finally { setViewingF13BI(false) }
+  }
+  const viewF48I = async () => {
+    if (viewingF48I || !f48iDocument.path) return
+    setViewingF48I(true)
+    setStatusSaveError("")
+    try {
+      const { data, error } = await supabase.storage.from("mcs-documents").createSignedUrl(f48iDocument.path, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link for the shared document.")
+      setDocumentPreviewTitle("F48I - Solar PV Shading and Maintenance")
+      setSafetyLetterUrl(data.signedUrl)
+    } catch (error) {
+      setStatusSaveError("Unable to open F48I: " + (error?.message || "Please try again."))
+    } finally { setViewingF48I(false) }
   }
   const viewCC4 = async () => {
     if (viewingCC4 || !cc4Document.path) return
@@ -1374,7 +1411,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} f13biDocument={f13biDocument} onViewF13BI={viewF13BI} viewingF13BI={viewingF13BI} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} paidInvoiceStatus={paidInvoiceStatus} sentDate={handoverSentDate} onSentDateChange={updateHandoverSentDate} savingSentDate={savingHandoverSentDate} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} f13biDocument={f13biDocument} onViewF13BI={viewF13BI} viewingF13BI={viewingF13BI} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} f48iStatus={f48iDocument.status} onViewF48I={viewF48I} viewingF48I={viewingF48I} paidInvoiceStatus={paidInvoiceStatus} sentDate={handoverSentDate} onSentDateChange={updateHandoverSentDate} savingSentDate={savingHandoverSentDate} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
