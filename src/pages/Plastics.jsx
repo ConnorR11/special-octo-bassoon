@@ -18,7 +18,7 @@ export default function Plastics() {
       setLoading(true); setError("");
       try {
         const { data: dealRows, error: dealError } = await supabase
-          .from("deals").select("id,contract_number,customer_name,postcode,sale_date,product,window_count,door_count,sp/tl_count,fd/pd_count,velux_count")
+          .from("deals").select('id,contract_number,customer_name,postcode,sale_date,product,window_count,door_count,"sp/tl_count","fd/pd_count",velux_count')
           .gte("sale_date", "2026-01-01").lt("sale_date", "2027-01-01")
           .ilike("product", "Windows");
         if (dealError) throw dealError;
