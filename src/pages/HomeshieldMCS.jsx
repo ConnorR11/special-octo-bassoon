@@ -1193,7 +1193,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       }
       const nameSize = fitText(customerName, maxWidth, 10)
       page.drawText(customerName, { x: 62.2, y: height - 242, size: nameSize, font, color: rgb(0.12,0.12,0.12) })
-      const addressParts = rawAddress.split(/[ ,\n]+/).map(part => part.trim()).filter(Boolean)
+      const addressParts = rawAddress.split(/[,\n]+/).map(part => part.trim()).filter(Boolean)
       if (postcode && !addressParts.some(part => part.toLowerCase() === postcode.toLowerCase())) addressParts.push(postcode)
       const addressLines = []
       for (const part of addressParts) {
