@@ -70,7 +70,7 @@ export default function XeroManagementReports({onSelectDeal}) {
         const creditReferences=[...new Set((periodDocuments||[]).filter(doc=>doc.document_type==="ACCRECCREDIT").map(doc=>String(doc.reference||"").trim()).filter(Boolean))];
         const dealRows=[];
         for(let i=0;i<linkedDealIds.length;i+=200){
-          const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date").in("id",linkedDealIds.slice(i,i+200));
+          const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date,pipedrive_stage").in("id",linkedDealIds.slice(i,i+200));
           if(error) throw error; dealRows.push(...(data||[]));
         }
         if(creditReferences.length){
@@ -255,6 +255,29 @@ export default function XeroManagementReports({onSelectDeal}) {
     };
   },[deals,lines,docMap,nominalRows]);
   const filteredMissingDeals=(missingRows[missingType]||[]).filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const cancelledDeclinedBills=useMemo(()=>{
+    const dealMap=new Map(deals.map(deal=>[deal.id,deal]));
+    const grouped=new Map();
+    lines.forEach(line=>{
+      if(!line.deal_id)return;
+      const deal=dealMap.get(line.deal_id);
+      if(!deal||!["customer cancelled","decline"].includes(String(deal.pipedrive_stage||"").trim().toLowerCase()))return;
+      const doc=docMap.get(line.document_id);
+      if(!doc||doc.document_type!=="ACCPAY"||excluded.includes(String(doc.status||"").trim().toUpperCase()))return;
+      const key=deal.id+"|"+doc.id;
+      const row=grouped.get(key)||{deal,doc,amount:0,lineCount:0};
+      row.amount+=Number(line.line_amount||0);
+      row.lineCount++;
+      grouped.set(key,row);
+    });
+    return [...grouped.values()].sort((a,b)=>String(b.doc.document_date||"").localeCompare(String(a.doc.document_date||"")));
+  },[deals,lines,docMap]);
+  const filteredCancelledDeclinedBills=cancelledDeclinedBills.filter(row=>
+    [row.deal.customer_name,row.deal.contract_number,row.deal.postcode,row.doc.contact_name,row.doc.document_number,row.doc.reference]
+      .join(" ").toLowerCase().includes(search.toLowerCase())
+  );
+  const cancelledDeclinedBillTotal=cancelledDeclinedBills.reduce((sum,row)=>sum+row.amount,0);
+
 
   const invoiceReconciliationRows=useMemo(()=>{
     const totals=new Map();
@@ -345,7 +368,7 @@ export default function XeroManagementReports({onSelectDeal}) {
     finally{setAllocationSaving("");}
   };
   const fmtPct=n=>Number.isFinite(n)?n.toFixed(1)+"%":"—";
-  const tabs=[["profit-loss","Profit & Loss"],["allocate-lines","Allocate Lines"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["invoice-check","Invoice Value Check"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
+  const tabs=[["profit-loss","Profit & Loss"],["cancelled-bills","Cancelled / Declined Bills"],["allocate-lines","Allocate Lines"],["cashflow","Cashflow"],["jobs","Job Profitability"],["invoices-missing","Invoices Missing"],["invoice-check","Invoice Value Check"],["products","Product Performance"],["departments","Department Performance"],["suppliers","Supplier Analysis"],["chart-of-accounts","Chart of Accounts"]];
   const saveNominalCategory=async(code,category)=>{setSavingCode(code);setError("");try{const {error}=await supabase.from("xero_nominal_codes").update({category:category||null}).eq("code",code);if(error)throw error;setNominalRows(rows=>rows.map(row=>row.code===code?{...row,category:category||null}:row));}catch(e){setError(e?.message||"Unable to save nominal code category.");}finally{setSavingCode("");}};
   const filteredNominalRows=nominalRows.filter(row=>(String(row.code)+" "+String(row.name)).toLowerCase().includes(nominalSearch.toLowerCase()));
   const table=(headers,rows)=> <div className="xr-table-wrap"><table className="xr-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>):<tr><td className="xr-empty" colSpan={headers.length}>No records in this period.</td></tr>}</tbody></table></div>;
@@ -494,6 +517,33 @@ export default function XeroManagementReports({onSelectDeal}) {
             ])
           )}
           <p className="xr-muted xr-note">Invoices shows categories with no allocated sales invoice as Missing, and categories with an outstanding balance on an allocated sales invoice as Unpaid. An invoice is treated as unpaid when its Xero status is not PAID and amount due is greater than 1p. Turnover and Admin Fees are checked separately. Bills checks the ten Job Profitability cost categories against allocated supplier bill lines. This includes all deals regardless of the report date range; purchase orders do not count as bills.</p>
+        </div>
+      </>}
+      {section==="cancelled-bills"&&<>
+        <div className="xr-kpis xr-kpis-three">
+          {card("Bills attached to cancelled / declined jobs",cancelledDeclinedBills.length)}
+          {card("Total supplier bill spend",cancelledDeclinedBillTotal)}
+          {card("Affected jobs",new Set(cancelledDeclinedBills.map(row=>row.deal.id)).size)}
+        </div>
+        <div className="xr-search-row">
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search customer, contract, supplier or bill number" className="xr-search"/>
+          <span className="xr-muted">{filteredCancelledDeclinedBills.length} bills · sorted newest to oldest</span>
+        </div>
+        <div className="xr-panel xr-table-panel">
+          {table(
+            ["Job / Contract","Customer","Deal stage","Supplier","Bill number","Bill date","Bill amount ex VAT","Lines"],
+            filteredCancelledDeclinedBills.map(row=>[
+              <button className="xr-link-button" onClick={()=>onSelectDeal&&onSelectDeal(row.deal)}>{row.deal.contract_number||row.deal.customer_name||"Open job"}</button>,
+              row.deal.customer_name||"—",
+              row.deal.pipedrive_stage||"—",
+              row.doc.contact_name||"—",
+              row.doc.document_number||row.doc.reference||"—",
+              row.doc.document_date||"—",
+              money(row.amount),
+              row.lineCount
+            ])
+          )}
+          <p className="xr-muted xr-note">Shows supplier bills (Xero ACCPAY documents) with at least one bill line allocated to a CRM deal whose current Pipedrive stage is Customer Cancelled or Decline. Values are summed from the allocated bill lines, excluding draft, deleted and voided documents. Each bill is shown once per job.</p>
         </div>
       </>}
       {section==="invoice-check"&&<>
