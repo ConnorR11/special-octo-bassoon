@@ -422,11 +422,17 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
   const [purchaseOrders, setPurchaseOrders] = useState([])
   const [purchaseOrdersLoading, setPurchaseOrdersLoading] = useState(true)
   const [purchaseOrdersError, setPurchaseOrdersError] = useState("")
+  const [supplierInvoices, setSupplierInvoices] = useState([])
+  const [supplierInvoicesLoading, setSupplierInvoicesLoading] = useState(true)
+  const [supplierInvoicesError, setSupplierInvoicesError] = useState("")
+  const [purchaseOrdersExpanded, setPurchaseOrdersExpanded] = useState(false)
   useEffect(() => {
     let active = true
     const loadPurchaseOrders = async () => {
       setPurchaseOrdersLoading(true)
       setPurchaseOrdersError("")
+      setSupplierInvoicesLoading(true)
+      setSupplierInvoicesError("")
       try {
         const { data: linkedLines, error: linesError } = await supabase
           .from("xero_document_lines")
@@ -434,22 +440,27 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
           .eq("deal_id", projectId)
         if (linesError) throw linesError
         const documentIds = [...new Set((linkedLines || []).map(line => line.document_id).filter(Boolean))]
-        let orders = []
+        let linkedDocuments = []
         for (let i = 0; i < documentIds.length; i += 100) {
           const { data, error } = await supabase
             .from("xero_documents")
-            .select("id,document_number,reference,status,document_date,xero_url")
+            .select("id,document_type,document_number,reference,status,document_date,xero_url,sub_total,currency_code,contact_name")
             .in("id", documentIds.slice(i, i + 100))
-            .eq("document_type", "PURCHASEORDER")
+            .in("document_type", ["PURCHASEORDER", "ACCPAY"])
             .neq("status", "DELETED")
           if (error) throw error
-          orders.push(...(data || []))
+          linkedDocuments.push(...(data || []))
         }
-        orders = orders
-          .filter(order => !["DELETED", "VOIDED"].includes(String(order.status || "").toUpperCase()))
+        const orders = linkedDocuments
+          .filter(document => document.document_type === "PURCHASEORDER" && !["DELETED", "VOIDED"].includes(String(document.status || "").toUpperCase()))
+          .sort((a, b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
+        const invoices = linkedDocuments
+          .filter(document => document.document_type === "ACCPAY" && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
           .sort((a, b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
         if (active) {
           setPurchaseOrders(orders)
+          setSupplierInvoices(invoices)
+          setSupplierInvoicesLoading(false)
           const qualifyingOrder = orders.find(order => ["AUTHORISED", "BILLED"].includes(String(order.status || "").toUpperCase()))
           const currentStatus = project?.homeshield_mcs_document_status || {}
           const updatedStatus = {
@@ -474,9 +485,15 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
         if (active) {
           setPurchaseOrders([])
           setPurchaseOrdersError(error?.message || "Unable to check linked Xero purchase orders.")
+          setSupplierInvoices([])
+          setSupplierInvoicesError(error?.message || "Unable to check linked Xero supplier invoices.")
+          setSupplierInvoicesLoading(false)
         }
       } finally {
-        if (active) setPurchaseOrdersLoading(false)
+        if (active) {
+          setPurchaseOrdersLoading(false)
+          setSupplierInvoicesLoading(false)
+        }
       }
     }
     if (projectId) loadPurchaseOrders()
@@ -543,26 +560,46 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
                 {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
               </span>
             </td>
-            <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : doc.ref === "F09" ? (purchaseOrders[0]?.document_date ? formatStorageDate(purchaseOrders[0].document_date) : "—") : "—"}</span></td>
+            <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : doc.ref === "F09" ? (purchaseOrders[0]?.document_date ? formatStorageDate(purchaseOrders[0].document_date) : "—") : doc.ref === "CC19" ? (supplierInvoices[0]?.document_date ? formatStorageDate(supplierInvoices[0].document_date) : "—") : "—"}</span></td>
             <td style={cellStyle}>
-              {doc.ref === "F09" ? <div style={{display:"flex",flexDirection:"column",gap:4}}>
-                {purchaseOrdersLoading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : purchaseOrdersError ? <span title={purchaseOrdersError} style={{fontSize:11,color:"#b42318"}}>Check failed</span> : purchaseOrders.length ? purchaseOrders.map(order => {
-                  const status = String(order.status || "UNKNOWN").toUpperCase()
-                  const label = status === "AUTHORISED" ? "Authorised" : status === "BILLED" ? "Billed" : status === "SUBMITTED" ? "Submitted" : status === "DRAFT" ? "Draft" : status.charAt(0) + status.slice(1).toLowerCase()
-                  const positive = status === "AUTHORISED" || status === "BILLED"
-                  return <span key={order.id} title={order.reference || "Linked Xero purchase order"} style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"7px 9px",border:"1px solid "+(positive?"#abefc6":"#d0d5dd"),borderRadius:5,background:positive?"#ecfdf3":"#f9fafb",color:positive?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:positive?"#12b76a":"#98a2b3"}}/>{label} · {order.document_number || order.reference || "PO"}</span>
-                }) : <span style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>No PO linked</span>}
+              {doc.ref === "F09" ? <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                {purchaseOrdersLoading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : purchaseOrdersError ? <span title={purchaseOrdersError} style={{fontSize:11,color:"#b42318"}}>Check failed</span> : purchaseOrders.length ? <button type="button" onClick={()=>setPurchaseOrdersExpanded(value=>!value)} aria-expanded={purchaseOrdersExpanded} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"7px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#344054",fontSize:11,fontWeight:650,cursor:"pointer"}}><ChevronRight size={14} style={{transform:purchaseOrdersExpanded?"rotate(90deg)":"none",transition:"transform .15s"}}/>{purchaseOrders.length} linked purchase order{purchaseOrders.length===1?"":"s"}</button> : <span style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>No PO linked</span>}
+              </div> : doc.ref === "CC19" ? <div style={{display:"flex",flexDirection:"column",gap:5}}>
+                {supplierInvoicesLoading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : supplierInvoicesError ? <span title={supplierInvoicesError} style={{fontSize:11,color:"#b42318"}}>Check failed</span> : supplierInvoices.length ? supplierInvoices.map(invoice => {
+                  const status = String(invoice.status || "UNKNOWN").toUpperCase()
+                  const paid = status === "PAID"
+                  const label = status === "AUTHORISED" ? "Authorised" : status === "PAID" ? "Paid" : status === "SUBMITTED" ? "Submitted" : status.charAt(0) + status.slice(1).toLowerCase()
+                  return <span key={invoice.id} title={(invoice.contact_name || "Supplier") + (invoice.reference ? " · " + invoice.reference : "")} style={{display:"inline-flex",alignItems:"center",gap:6,alignSelf:"flex-start",padding:"7px 9px",border:"1px solid "+(paid?"#abefc6":"#d0d5dd"),borderRadius:5,background:paid?"#ecfdf3":"#f9fafb",color:paid?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:paid?"#12b76a":"#98a2b3"}}/>{invoice.document_number || invoice.reference || "Supplier invoice"} · {label}</span>
+                }) : <span style={{fontSize:11,color:"#b42318"}}>No supplier invoices linked</span>}
               </div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
             </td>
             <td style={cellStyle}>
               {doc.ref === "F09" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
-                {purchaseOrders.filter(order=>order.xero_url).map(order=><a key={order.id} href={order.xero_url} target="_blank" rel="noopener noreferrer" title={"Open Xero purchase order "+(order.document_number || "")} style={{border:0,borderRadius:6,background:"#e4e7ec",color:"#667085",width:32,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><Eye size={15}/></a>)}
-                {!purchaseOrders.length && !purchaseOrdersLoading && <span style={{color:"#98a2b3",fontSize:11}}>—</span>}
+                {purchaseOrders.length > 0 && <span style={{fontSize:11,color:"#667085"}}>Expand to view POs</span>}
+              </div> : doc.ref === "CC19" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                {supplierInvoices.filter(invoice=>invoice.xero_url).map(invoice=><a key={invoice.id} href={invoice.xero_url} target="_blank" rel="noopener noreferrer" title={"Open supplier invoice "+(invoice.document_number || "")} style={{border:0,borderRadius:6,background:"#e4e7ec",color:"#667085",width:32,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><Eye size={15}/></a>)}
+                {!supplierInvoices.length && !supplierInvoicesLoading && <span style={{color:"#98a2b3",fontSize:11}}>—</span>}
               </div> : <div style={{ display: "flex", gap: 5 }}>
                 <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>{doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}</>
               </div>}
             </td>
-          </tr>)}
+          </tr>
+          {doc.ref === "F09" && purchaseOrdersExpanded && <tr>
+            <td colSpan={5} style={{padding:"10px 12px 14px 9%",background:"#f8fafc",borderBottom:"1px solid #d0d5dd"}}>
+              <div style={{border:"1px solid #e4e7ec",borderRadius:7,overflowX:"auto",background:"#fff"}}>
+                <table style={{width:"100%",borderCollapse:"collapse",fontSize:11}}>
+                  <thead><tr style={{background:"#fafafa",color:"#667085",textAlign:"left"}}>{["PO number","Order date","Status","Reference","Open in Xero"].map(heading=><th key={heading} style={{padding:"8px 10px",borderBottom:"1px solid #e4e7ec",whiteSpace:"nowrap"}}>{heading}</th>)}</tr></thead>
+                  <tbody>{purchaseOrders.map(order=><tr key={order.id}>
+                    <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{order.document_number || "—"}</td>
+                    <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{formatStorageDate(order.document_date)}</td>
+                    <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{order.status || "—"}</td>
+                    <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{order.reference || "—"}</td>
+                    <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{order.xero_url ? <a href={order.xero_url} target="_blank" rel="noopener noreferrer" style={{color:"#175cd3",textDecoration:"none"}}>Open PO</a> : "—"}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </td>
+          </tr>}
         </tbody>
       </table>
     </div>
