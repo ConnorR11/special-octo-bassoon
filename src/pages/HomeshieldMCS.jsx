@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X, Video } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import { jsPDF } from "jspdf"
@@ -84,6 +84,7 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
   const [salesSurveyAnswers, setSalesSurveyAnswers] = useState({})
   const [salesSurveyLoading, setSalesSurveyLoading] = useState(false)
   const [salesSurveyPhotos, setSalesSurveyPhotos] = useState([])
+  const safetyLetterAutoCheckStarted = useRef(false)
   const [salesSurveyPhotoUrls, setSalesSurveyPhotoUrls] = useState({})
   const [salesPhotosLoading, setSalesPhotosLoading] = useState(false)
   const [salesPhotosError, setSalesPhotosError] = useState("")
@@ -1188,6 +1189,27 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       setGeneratingSafetyLetter(false)
     }
   }
+  useEffect(() => {
+    if (safetyLetterAutoCheckStarted.current) return
+    safetyLetterAutoCheckStarted.current = true
+    let cancelled = false
+    const ensureSafetyLetterExists = async () => {
+      try {
+        const folder = String(project.id) + "/F12IH-Ensuring-Safety"
+        const { data: files, error } = await supabase.storage.from("deal-documents").list(folder, { limit: 100 })
+        if (error) throw error
+        if (cancelled) return
+        const existingPdf = (files || []).some(file => file.name?.toLowerCase() === "f12ih-ensuring-safety.pdf")
+        if (!existingPdf) await generateSafetyLetter()
+      } catch (error) {
+        console.error("Unable to check whether the F12IH safety letter exists:", error)
+        if (!cancelled) setStatusSaveError("Unable to check or automatically create the safety letter: " + (error?.message || "Please try again."))
+      }
+    }
+    ensureSafetyLetterExists()
+    return () => { cancelled = true }
+  }, [project.id])
+
   const getProgress = section => {
     if (section === "Files") return { count: 0 }
     const docs = REQUIRED_DOCUMENTS[section] || []
