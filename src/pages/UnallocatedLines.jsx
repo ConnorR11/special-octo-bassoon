@@ -157,6 +157,27 @@ export default function UnallocatedLines() {
     }
   }
 
+  async function allocateStock(line) {
+    setSavingLine(line.id);
+    setError("");
+    try {
+      const { data: updatedLine, error: updateError } = await supabase.from("xero_document_lines")
+        .update({ allocation_type: "stock" })
+        .eq("id", line.id)
+        .select("id,allocation_type")
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!updatedLine) throw new Error("Supabase did not update this line. Check the row-level security policy or update permission.");
+      setLines(current => current.filter(item => item.id !== line.id));
+      setTotalRows(current => Math.max(0, current - 1));
+      setCategoryTabs(current => current.map(tab => tab.name === activeCategory ? { ...tab, count: Math.max(0, tab.count - 1) } : tab));
+    } catch (e) {
+      setError(e?.message || "Unable to allocate line to stock.");
+    } finally {
+      setSavingLine("");
+    }
+  }
+
   async function allocateLine(lineId, dealId) {
     setSavingLine(lineId);
     setError("");
@@ -203,7 +224,7 @@ export default function UnallocatedLines() {
     <div style={{ overflowX: "auto", border: "1px solid #e5e7eb", borderRadius: 9, background: "#fff" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead><tr style={{ textAlign: "left", background: "#f8fafc", color: "#475467" }}>
-          {["Type", "Document", "Customer / Supplier", "Date", "Description", "Nominal code", "Amount (ex VAT)", "Allocate to contract"].map(label => <th key={label} style={{ padding: "11px 10px", whiteSpace: "nowrap", borderBottom: "1px solid #e5e7eb" }}>{label}</th>)}
+          {["Type", "Document", "Customer / Supplier", "Date", "Description", "Nominal code", "Amount (ex VAT)", "Allocate to contract / stock"].map(label => <th key={label} style={{ padding: "11px 10px", whiteSpace: "nowrap", borderBottom: "1px solid #e5e7eb" }}>{label}</th>)}
         </tr></thead>
         <tbody>
           {loading ? <tr><td colSpan="8" style={{ padding: 24, textAlign: "center", color: "#667085" }}>Loading page…</td></tr>
@@ -218,6 +239,7 @@ export default function UnallocatedLines() {
               <td style={{ padding: 10, borderBottom: "1px solid #eef0f2", minWidth: 220 }}>
                 <div style={{ display: "grid", gap: 7 }}>
                   {activeCategory.toLowerCase() === "sales" && line.doc.document_type === "ACCPAY" && <button type="button" disabled={savingLine === line.id} onClick={() => allocateAdvance(line)} style={{ width: "100%", padding: "9px 10px", border: "1px solid #93c5fd", borderRadius: 6, background: "#eff6ff", color: "#1d4ed8", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{savingLine === line.id ? "Saving…" : "Allocate to advance"}</button>}
+                  <button type="button" disabled={savingLine === line.id} onClick={() => allocateStock(line)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #a7d7c2", borderRadius: 6, background: "#ecfdf3", color: "#067647", fontWeight: 700, cursor: savingLine === line.id ? "not-allowed" : "pointer", whiteSpace: "nowrap" }}>{savingLine === line.id ? "Saving…" : "Allocate to stock"}</button>
                   <ContractDealSearch selectedDealId={line.deal_id} disabled={savingLine === line.id} onSelect={dealId => allocateLine(line.id, dealId)} />
                 </div>
               </td>
