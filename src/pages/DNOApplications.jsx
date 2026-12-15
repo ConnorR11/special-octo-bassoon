@@ -98,6 +98,7 @@ export default function DNOApplications({ onSelectDeal }) {
   const [openStatusFilter,setOpenStatusFilter] = useState("All statuses")
   const [openTypeFilter,setOpenTypeFilter] = useState("All types")
   const [openSubmittedByFilter,setOpenSubmittedByFilter] = useState("All submitters")
+  const [hideCheckedToday,setHideCheckedToday] = useState(false)
   const [completeSearch,setCompleteSearch] = useState("")
   const [hideMcsHandoverSent,setHideMcsHandoverSent] = useState(false)
   const [missingSearch,setMissingSearch] = useState("")
@@ -389,7 +390,11 @@ export default function DNOApplications({ onSelectDeal }) {
       const matchesType = openTypeFilter === "All types" || String(row.application_type || "").toUpperCase() === openTypeFilter
       const submitterId = row.submitted_by ? String(row.submitted_by) : "unassigned"
       const matchesSubmitter = openSubmittedByFilter === "All submitters" || submitterId === openSubmittedByFilter
-      return matchesSearch && matchesStatus && matchesType && matchesSubmitter
+      const now = new Date()
+      const today = [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-")
+      const checkedToday = row.checked_at && String(row.checked_at).slice(0,10) === today
+      const matchesCheckedDate = !hideCheckedToday || !checkedToday
+      return matchesSearch && matchesStatus && matchesType && matchesSubmitter && matchesCheckedDate
     }).sort((a,b)=>{
       // Keep applications without a submitted date at the top, then newest first.
       const dateA = a.submitted_at ? new Date(a.submitted_at).getTime() : null
@@ -399,7 +404,7 @@ export default function DNOApplications({ onSelectDeal }) {
       if (dateB === null) return 1
       return dateB - dateA
     })
-  },[openRows,openSearch,openStatusFilter,openTypeFilter,openSubmittedByFilter])
+  },[openRows,openSearch,openStatusFilter,openTypeFilter,openSubmittedByFilter,hideCheckedToday])
 
   const filteredComplete = useMemo(()=>{
     const term=completeSearch.trim().toLowerCase()
@@ -936,6 +941,7 @@ export default function DNOApplications({ onSelectDeal }) {
         {tab==="open" && <select value={openStatusFilter} onChange={e=>{setOpenStatusFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by status" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:170,color:"#344054"}}><option>All statuses</option>{OPEN_STATUSES.map(status=><option key={status} value={status}>{status}</option>)}</select>}
         {tab==="open" && <select value={openTypeFilter} onChange={e=>{setOpenTypeFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by G98 or G99" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:160,color:"#344054"}}><option value="All types">All types ({openRows.length})</option><option value="G98">G98 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G98").length})</option><option value="G99">G99 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G99").length})</option></select>}
         {tab==="open" && <select value={openSubmittedByFilter} onChange={e=>{setOpenSubmittedByFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by submitter" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:175,color:"#344054"}}><option value="All submitters">All submitted by ({openRows.length})</option>{openSubmittedByOptions.map(option=><option key={option.id} value={option.id}>{option.name} ({openRows.filter(row=>(row.submitted_by?String(row.submitted_by):"unassigned")===option.id).length})</option>)}</select>}
+        {tab==="open" && <label style={{display:"inline-flex",alignItems:"center",gap:7,fontSize:11,fontWeight:650,color:"#344054",whiteSpace:"nowrap",cursor:"pointer"}}><input type="checkbox" checked={hideCheckedToday} onChange={e=>{setHideCheckedToday(e.target.checked);setOpenPage(0)}}/>Hide checked today</label>}
         {tab==="approvedMissing" && <>
           <select value={approvedTypeFilter} onChange={e=>{setApprovedTypeFilter(e.target.value);setCompletePage(0)}} aria-label="Filter approved applications by type" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:135,color:"#344054"}}><option value="All types">All types ({approvedMissingRows.length})</option><option value="G98">G98 ({approvedMissingRows.filter(row=>String(row.application_type||"").toUpperCase()==="G98").length})</option><option value="G99">G99 ({approvedMissingRows.filter(row=>String(row.application_type||"").toUpperCase()==="G99").length})</option></select>
           <select value={approvedSubmittedByFilter} onChange={e=>{setApprovedSubmittedByFilter(e.target.value);setCompletePage(0)}} aria-label="Filter approved applications by submitter" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:175,color:"#344054"}}><option value="All submitters">All submitted by ({approvedMissingRows.length})</option>{approvedSubmittedByOptions.map(option=><option key={option.id} value={option.id}>{option.name} ({approvedMissingRows.filter(row=>(row.submitted_by?String(row.submitted_by):"unassigned")===option.id).length})</option>)}</select>
