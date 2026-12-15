@@ -1193,14 +1193,14 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       }
       const nameSize = fitText(customerName, maxWidth, 10)
       page.drawText(customerName, { x: 62.2, y: height - 242, size: nameSize, font, color: rgb(0.12,0.12,0.12) })
-      const addressParts = rawAddress.split(/[,\\n]+/).map(part => part.trim()).filter(Boolean)
+      const addressParts = rawAddress.split(/[ ,\n]+/).map(part => part.trim()).filter(Boolean)
       if (postcode && !addressParts.some(part => part.toLowerCase() === postcode.toLowerCase())) addressParts.push(postcode)
       const addressLines = []
       for (const part of addressParts) {
         if (font.widthOfTextAtSize(part, 9.5) <= maxWidth) addressLines.push(part)
         else {
           let line = ""
-          for (const word of part.split(/\\s+/)) {
+          for (const word of part.split(/\s+/)) {
             const next = line ? line + " " + word : word
             if (font.widthOfTextAtSize(next, 9.5) > maxWidth && line) { addressLines.push(line); line = word }
             else line = next
