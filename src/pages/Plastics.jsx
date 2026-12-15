@@ -186,6 +186,18 @@ export default function Plastics() {
               {["Contract / Customer","Postcode","Windows","Doors","SP/TL","FD/PD","Velux","Plastic spend","Total frames","Spend per frame","Invoices"].map(label=><th key={label} style={{padding:"12px 14px",fontWeight:700,whiteSpace:"nowrap",borderBottom:"1px solid #eaecf0"}}>{label}</th>)}
             </tr></thead>
             <tbody>
+              <tr style={{background:"#f0f4f8",fontWeight:750,borderBottom:"2px solid #d0d5dd"}}>
+                <td colSpan={2} style={{padding:"12px 14px"}}>Total allocated to listed jobs</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job.window_count||0),0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job.door_count||0),0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job["sp/tl_count"]||0),0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job["fd/pd_count"]||0),0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job.velux_count||0),0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{fmt(jobInvoiceRows.reduce((sum,job)=>sum+job.plasticSpend,0))}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+job.frameCount,0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{(() => { const frames=jobInvoiceRows.reduce((sum,job)=>sum+job.frameCount,0); const spend=jobInvoiceRows.reduce((sum,job)=>sum+job.plasticSpend,0); return frames ? fmt(spend/frames) : "—"; })()}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+job.invoiceCount,0)}</td>
+              </tr>
               {jobInvoiceRows.map(job=><tr key={job.id} style={{borderBottom:"1px solid #f0f1f3"}}>
                 <td style={{padding:"12px 14px",minWidth:220}}><div style={{fontWeight:700,color:"#101828"}}>{job.customer_name || "Unnamed customer"}</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>{job.contract_number || "No contract"}</div></td>
                 <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{job.postcode || "—"}</td>
@@ -201,12 +213,6 @@ export default function Plastics() {
               </tr>)}
               {!jobInvoiceRows.length && <tr><td colSpan={11} style={{padding:24,textAlign:"center",color:"#667085"}}>No 2026 window jobs with plastic invoices allocated.</td></tr>}
             </tbody>
-            <tfoot><tr style={{background:"#f8fafc",fontWeight:750}}>
-              <td colSpan={3} style={{padding:"12px 14px"}}>Total allocated to listed jobs</td>
-              <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{fmt(jobInvoiceRows.reduce((sum,job)=>sum+job.plasticSpend,0))}</td>
-              <td style={{padding:"12px 14px"}}>—</td>
-              <td style={{padding:"12px 14px"}}>{jobInvoiceRows.reduce((sum,job)=>sum+job.invoiceCount,0)}</td>
-            </tr></tfoot>
           </table>
         </div>
       </div>
