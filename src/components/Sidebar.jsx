@@ -76,7 +76,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
       "dno-applications": 4, "napit-sign-off": 4, "homeshield-mcs": 4, "unit-work": 4,
       "ecof-template": 4, "templates": 4, "tasks": 4, "digital-team": 4,
       "marketing-dashboard": 4, "sales-performance": 4, "installations-performance": 4,
-      "unallocated-lines": 4,
+      "unallocated-lines": 4, "plastics": 4,
       "sales-performance": 4,
       "quotes-to-work": 4,
       "marketing-dashboard": 3,
@@ -165,6 +165,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
               <NavItem icon={Calculator} label="Costing" disabled/>
               <NavItem icon={ShoppingCart} label="Ordering" disabled/>
               <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
+              <NavItem icon={Boxes} label="Plastics" active={isActive("plastics")} onClick={() => navigate("plastics")}/>
             </Folder>
           <Folder title="Installations" icon={Wrench} open={openFolders.installation} onClick={() => toggleFolder("installation")}>
             <NavItem icon={KanbanSquare} label="Kanban" active={isActive("installations")} onClick={() => navigate("installations")}/>
