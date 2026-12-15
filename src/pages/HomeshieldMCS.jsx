@@ -96,7 +96,6 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
     if (existingSolarAnswer === "no" && (key === "existing_panels" || key === "existing_inverter")) return "N/A"
     return String(salesSurveyAnswers[key] || "").trim()
   }
-  const salesPhotoSections = ["Front of Property", "Rear of Property", "Side of Property", "Close Up of Consumer Unit", "Close Up of Electricity Meter", "Close Up of Cut Out", "Wide Of Consumer Unit", "Loft Access Point", "Loft Roof Truss", "Internal DC Route", "External DC Route", "Proposed Inverter Location", "Proposed Battery Location", "Proposed Canopy Location", "Proposed Panel Layout", "Alternative Roof Elevations", "Existing Solar Equipment", "Existing EV Charger", "High Electrical Usage Items", "Shading Issues"]
   const [expandedContracts, setExpandedContracts] = useState(false)
   const [contractHistory, setContractHistory] = useState([])
   const [contractHistoryLoading, setContractHistoryLoading] = useState(false)
@@ -526,6 +525,11 @@ const HANDOVER_DOCUMENTS = [
   { ref: "CCMH", name: "Miscellaneous Handover Documents", panels: true, battery: true },
 ]
 
+const salesSurveyQuestions = [
+  ["Is this home in a listed building or in a conservation area?", "listed_conservation"], ["Is it a suspended or concrete floor?", "floor_type"], ["Where is the main fusebox located?", "fusebox_location"], ["How far is the fusebox from the intended fit location of the battery/inverter?", "fusebox_distance"], ["How long is the DC run?", "dc_run"], ["Where will the battery/inverter be located?", "inverter_location"], ["Is the battery/inverter being installed on the south facing wall?", "south_wall"], ["Is a canopy or a fireproof encasement being fitted?", "canopy_fireproof"], ["What type of external walls are there?", "external_walls"], ["Building Width", "building_width"], ["Building Height", "building_height"], ["Height of roof from loft-hatch", "roof_height_loft"], ["Roof Tile Type", "roof_tile_type"], ["Condition of Roof", "roof_condition"], ["Shading Issues", "shading_issues"], ["Roof Obstructions", "roof_obstructions"], ["Any Access Issues", "access_issues"], ["Can scaffolding be erected?", "scaffolding"], ["Does customer Wi-Fi reach the battery/inverter?", "wifi_reach"], ["What is the size of the cut out switch?", "cutout_size"], ["What is the customer’s MPAN number?", "mpan"], ["Are there any high energy appliances?", "high_energy_appliances"], ["Is there sufficient loft access?", "loft_access"], ["Does the customer consent to Copex/trunking around the building? (If loft access is insufficient)", "copex_consent"], ["Does the customer have an existing solar system?", "existing_solar"], ["How many panels? (And their output)", "existing_panels"], ["Type & Size of Inverter", "existing_inverter"]
+]
+const salesPhotoSections = ["Front of Property", "Rear of Property", "Side of Property", "Close Up of Consumer Unit", "Close Up of Electricity Meter", "Close Up of Cut Out", "Wide Of Consumer Unit", "Loft Access Point", "Loft Roof Truss", "Internal DC Route", "External DC Route", "Proposed Inverter Location", "Proposed Battery Location", "Proposed Canopy Location", "Proposed Panel Layout", "Alternative Roof Elevations", "Existing Solar Equipment", "Existing EV Charger", "High Electrical Usage Items", "Shading Issues"];
+
 const REQUIRED_DOCUMENTS = {
   Proposal: PROPOSAL_DOCUMENTS,
   "In-House": IN_HOUSE_DOCUMENTS,
@@ -647,6 +651,35 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [salesSupplementalDocuments, setSalesSupplementalDocuments] = useState({ surveyVideo: false, solarBill: false })
   const [epvsApplicationComplete, setEpvsApplicationComplete] = useState(false)
   const [paidInvoiceStatus, setPaidInvoiceStatus] = useState({ loading:true, invoices:[] })
+  const [salesSurveyAnswers, setSalesSurveyAnswers] = useState({})
+  const [salesSurveyPhotos, setSalesSurveyPhotos] = useState([])
+  useEffect(() => {
+    let active = true
+    const loadSalesSurveyProgress = async () => {
+      try {
+        const [{ data: answerRow, error: answerError }, { data: photoRows, error: photoError }] = await Promise.all([
+          supabase.from("deal_survey_answers").select("answers").eq("deal_id", project.id).maybeSingle(),
+          supabase.from("deal_documents").select("id,survey_section").eq("deal_id", project.id).eq("category", "survey_photos")
+        ])
+        if (answerError) throw answerError
+        if (photoError) throw photoError
+        if (active) {
+          setSalesSurveyAnswers(answerRow?.answers && typeof answerRow.answers === "object" ? answerRow.answers : {})
+          setSalesSurveyPhotos(photoRows || [])
+        }
+      } catch (error) {
+        console.error("Unable to load sales survey progress:", error)
+        if (active) { setSalesSurveyAnswers({}); setSalesSurveyPhotos([]) }
+      }
+    }
+    loadSalesSurveyProgress()
+    return () => { active = false }
+  }, [project.id])
+  const getSalesSurveyAnswer = key => {
+    const existingSolarAnswer = String(salesSurveyAnswers.existing_solar || "").trim().toLowerCase()
+    if (existingSolarAnswer === "no" && (key === "existing_panels" || key === "existing_inverter")) return "N/A"
+    return String(salesSurveyAnswers[key] || "").trim()
+  }
   useEffect(() => {
     let active = true
     const loadPaidInvoice = async () => {
