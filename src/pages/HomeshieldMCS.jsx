@@ -1169,8 +1169,17 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       if (section === "Proposal" && doc.ref === "F71" && project?.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data)) return true
       return statuses[doc.ref] === "Complete"
     }).length
-    const supplementalComplete = section === "Proposal" ? Number(salesSupplementalDocuments.surveyVideo) + Number(salesSupplementalDocuments.solarBill) : 0
-    const supplementalTotal = section === "Proposal" ? 2 : 0
+    const salesChecklistComplete = salesSurveyQuestions.every(([, key]) => Boolean(getSalesSurveyAnswer(key)))
+    const salesPhotosComplete = salesPhotoSections.every(sectionName =>
+      salesSurveyPhotos.some(photo => (photo.survey_section || "Front of Property") === sectionName)
+    )
+    const supplementalComplete = section === "Proposal"
+      ? Number(salesSupplementalDocuments.surveyVideo)
+        + Number(salesSupplementalDocuments.solarBill)
+        + Number(salesChecklistComplete)
+        + Number(salesPhotosComplete)
+      : 0
+    const supplementalTotal = section === "Proposal" ? 4 : 0
     const epvsComplete = section === "In-House" && epvsApplicationComplete ? 1 : 0
     const epvsTotal = section === "In-House" ? 1 : 0
     return { complete: complete + supplementalComplete + epvsComplete, total: docs.length + supplementalTotal + epvsTotal }
