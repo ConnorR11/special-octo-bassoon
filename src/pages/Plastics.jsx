@@ -83,37 +83,66 @@ export default function Plastics() {
   }, [jobs,jobLines,stockLines,unallocatedLines]);
 
   const fmt = value => money(value);
-  const cards = [
-    ["Window jobs sold in 2026", stats.count, "jobs"],
-    ["Jobs with plastic invoices allocated", stats.withInvoice, "jobs"],
-    ["Plastic invoice allocation to jobs", fmt(stats.jobSpend), "allocated to specific jobs"],
-    ["Jobs without plastic invoices", stats.withoutInvoice, "jobs"],
-    ["Unallocated plastic invoices", stats.unallocatedInvoiceCount, stats.unallocatedLineCount + " invoice lines · " + fmt(stats.unallocatedSpend)],
-    ["Plastic stock allocated in 2026", fmt(stats.stockSpend), fmt(stats.stockPerJob)+" per window job"],
-    ["Total plastics spend", fmt(stats.total), fmt(stats.totalPerJob)+" per window job"]
-  ];
+  const panel = { background:"#fff", border:"1px solid #e4e7ec", borderRadius:12, padding:"18px 20px", minWidth:0 };
+  const labelStyle = { fontSize:12, color:"#667085", fontWeight:650, lineHeight:1.4 };
+  const valueStyle = { fontSize:28, color:"#101828", fontWeight:750, letterSpacing:"-0.6px", lineHeight:1.2, marginTop:10, fontVariantNumeric:"tabular-nums" };
+  const noteStyle = { fontSize:12, color:"#667085", lineHeight:1.45, marginTop:7 };
 
-  return <section style={{padding:"24px 28px",maxWidth:1500,margin:"0 auto"}}>
+  return <section style={{padding:"24px 28px 32px",maxWidth:1500,margin:"0 auto"}}>
     <DigitalPageHeader title="Plastics" subtitle="Plastic invoice allocation and stock spend · Window jobs sold 1 January–31 December 2026" />
-    {error && <div style={{margin:"12px 0",padding:12,borderRadius:8,background:"#fef3f2",color:"#b42318"}}>{error}</div>}
+    {error && <div style={{margin:"14px 0",padding:14,borderRadius:8,background:"#fef3f2",color:"#b42318"}}>{error}</div>}
     {loading ? <div style={{padding:30,color:"#667085"}}>Loading plastics report…</div> : <>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14,marginTop:18}}>
-        {cards.map(([label,value,note])=><div key={label} style={{background:"#fff",border:"1px solid #e5e7eb",borderRadius:10,padding:18}}>
-          <div style={{fontSize:12,color:"#667085",fontWeight:650}}>{label}</div>
-          <div style={{fontSize:27,fontWeight:750,color:"#101828",marginTop:9}}>{value}</div>
-          <div style={{fontSize:12,color:"#667085",marginTop:5}}>{note}</div>
-        </div>)}
+      <div style={{marginTop:22,marginBottom:10,display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
+        <div style={{fontSize:16,fontWeight:750,color:"#101828"}}>Job coverage</div>
+        <div style={{fontSize:12,color:"#667085"}}>2026 window sales</div>
       </div>
-      <div style={{marginTop:18,background:"#fff",border:"1px solid #e5e7eb",borderRadius:10,padding:18}}>
-        <div style={{fontSize:15,fontWeight:700,color:"#101828"}}>Spend breakdown</div>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:16,marginTop:14}}>
-          <div><div style={{fontSize:12,color:"#667085"}}>Allocated to window jobs</div><strong style={{fontSize:21}}>{fmt(stats.jobSpend)}</strong></div>
-          <div><div style={{fontSize:12,color:"#667085"}}>Allocated to general stock in 2026</div><strong style={{fontSize:21}}>{fmt(stats.stockSpend)}</strong><div style={{fontSize:12,color:"#667085"}}>{fmt(stats.stockPerJob)} per window job</div></div>
-          <div><div style={{fontSize:12,color:"#667085"}}>Unallocated plastic invoices</div><strong style={{fontSize:21}}>{fmt(stats.unallocatedSpend)}</strong><div style={{fontSize:12,color:"#667085"}}>{stats.unallocatedInvoiceCount} invoices · awaiting allocation</div></div>
-          <div><div style={{fontSize:12,color:"#667085"}}>Total plastics spend</div><strong style={{fontSize:21}}>{fmt(stats.total)}</strong><div style={{fontSize:12,color:"#667085"}}>{fmt(stats.totalPerJob)} per window job</div></div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12}}>
+        <div style={panel}>
+          <div style={labelStyle}>Window jobs sold</div>
+          <div style={valueStyle}>{stats.count.toLocaleString("en-GB")}</div>
+          <div style={noteStyle}>Jobs sold during 2026</div>
+        </div>
+        <div style={panel}>
+          <div style={labelStyle}>Jobs with plastic invoices</div>
+          <div style={valueStyle}>{stats.withInvoice.toLocaleString("en-GB")}</div>
+          <div style={noteStyle}>{stats.count ? (stats.withInvoice/stats.count*100).toFixed(1) : "0.0"}% of 2026 window jobs</div>
+        </div>
+        <div style={panel}>
+          <div style={labelStyle}>Jobs without plastic invoices</div>
+          <div style={valueStyle}>{stats.withoutInvoice.toLocaleString("en-GB")}</div>
+          <div style={noteStyle}>No plastic invoice currently allocated</div>
         </div>
       </div>
-      <div style={{marginTop:12,fontSize:11,color:"#98a2b3"}}>Plastic costs use Xero nominal code 5001 (Plastics). Stock spend is grouped by the date the stock allocation was made. Job allocations are matched to 2026 window jobs. Unallocated invoice totals include all dates and count only ACCPAY invoices with no deal or allocation type. Draft, deleted and voided Xero documents are excluded.</div>
+
+      <div style={{marginTop:26,marginBottom:10,display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
+        <div style={{fontSize:16,fontWeight:750,color:"#101828"}}>Plastic spend</div>
+        <div style={{fontSize:12,color:"#667085"}}>Nominal code 5001 · GBP</div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:12}}>
+        <div style={panel}>
+          <div style={labelStyle}>Allocated to window jobs</div>
+          <div style={valueStyle}>{fmt(stats.jobSpend)}</div>
+          <div style={noteStyle}>Plastic invoice costs linked to 2026 window jobs</div>
+        </div>
+        <div style={panel}>
+          <div style={labelStyle}>Allocated to general stock in 2026</div>
+          <div style={valueStyle}>{fmt(stats.stockSpend)}</div>
+          <div style={noteStyle}>{fmt(stats.stockPerJob)} per 2026 window job</div>
+        </div>
+        <div style={panel}>
+          <div style={labelStyle}>Unallocated plastic invoices</div>
+          <div style={valueStyle}>{fmt(stats.unallocatedSpend)}</div>
+          <div style={noteStyle}>{stats.unallocatedInvoiceCount.toLocaleString("en-GB")} invoices · {stats.unallocatedLineCount.toLocaleString("en-GB")} lines awaiting allocation · all dates</div>
+        </div>
+        <div style={{...panel,border:"1px solid #b8c9dc",background:"#f8fafc"}}>
+          <div style={labelStyle}>Total allocated plastics spend</div>
+          <div style={valueStyle}>{fmt(stats.total)}</div>
+          <div style={noteStyle}>{fmt(stats.totalPerJob)} per 2026 window job · job allocations + 2026 stock allocations</div>
+        </div>
+      </div>
+      <div style={{marginTop:20,padding:"14px 16px",borderRadius:9,background:"#f8fafc",border:"1px solid #eaecf0",fontSize:11,color:"#667085",lineHeight:1.6}}>
+        <strong style={{color:"#475467"}}>How to read this report:</strong> Job coverage is based on window jobs sold in 2026. Job spend includes plastic invoice lines allocated to those jobs. Stock spend is based on the date stock was allocated. Unallocated invoices include all dates and only ACCPAY documents with no deal or allocation type. Total allocated spend excludes unallocated invoices. Draft, deleted and voided Xero documents are excluded.
+      </div>
     </>}
   </section>;
 }
