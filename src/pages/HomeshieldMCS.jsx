@@ -522,7 +522,6 @@ const HANDOVER_DOCUMENTS = [
   { ref: "CC15", name: "Design Calculations", panels: true, battery: true },
   { ref: "CC16", name: "Insurance Backed Guarantee", panels: true, battery: true },
   { ref: "CC17", name: "MCS Certificate", panels: true, battery: true, complete: true, expandable: true },
-  { ref: "CCMH", name: "Miscellaneous Handover Documents", panels: true, battery: true },
 ]
 
 const salesSurveyQuestions = [
