@@ -95,12 +95,18 @@ export default function Plastics() {
       .filter(job => byDeal.has(job.id))
       .map(job => {
         const allocation = byDeal.get(job.id);
-        const windows = Number(job.window_count || 0);
+        const frameCount =
+          Number(job.window_count || 0) +
+          Number(job.door_count || 0) +
+          Number(job["sp/tl_count"] || 0) +
+          Number(job["fd/pd_count"] || 0) +
+          Number(job.velux_count || 0);
         return {
           ...job,
           plasticSpend: allocation.spend,
           invoiceCount: allocation.invoiceNumbers.size,
-          spendPerWindow: windows > 0 ? allocation.spend / windows : null
+          frameCount,
+          spendPerFrame: frameCount > 0 ? allocation.spend / frameCount : null
         };
       })
       .sort((a,b) => b.plasticSpend - a.plasticSpend);
@@ -172,7 +178,7 @@ export default function Plastics() {
         <div style={{overflowX:"auto"}}>
           <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
             <thead><tr style={{background:"#f8fafc",color:"#475467",textAlign:"left"}}>
-              {["Contract / Customer","Postcode","Windows","Doors","SP/TL","FD/PD","Velux","Plastic spend","Spend per window","Invoices"].map(label=><th key={label} style={{padding:"12px 14px",fontWeight:700,whiteSpace:"nowrap",borderBottom:"1px solid #eaecf0"}}>{label}</th>)}
+              {["Contract / Customer","Postcode","Windows","Doors","SP/TL","FD/PD","Velux","Plastic spend","Total frames","Spend per frame","Invoices"].map(label=><th key={label} style={{padding:"12px 14px",fontWeight:700,whiteSpace:"nowrap",borderBottom:"1px solid #eaecf0"}}>{label}</th>)}
             </tr></thead>
             <tbody>
               {jobInvoiceRows.map(job=><tr key={job.id} style={{borderBottom:"1px solid #f0f1f3"}}>
@@ -184,10 +190,11 @@ export default function Plastics() {
                 <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job["fd/pd_count"] || 0).toLocaleString("en-GB")}</td>
                 <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job.velux_count || 0).toLocaleString("en-GB")}</td>
                 <td style={{padding:"12px 14px",fontWeight:700,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{fmt(job.plasticSpend)}</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{job.spendPerWindow === null ? "—" : fmt(job.spendPerWindow)}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{job.frameCount.toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{job.spendPerFrame === null ? "—" : fmt(job.spendPerFrame)}</td>
                 <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{job.invoiceCount}</td>
               </tr>)}
-              {!jobInvoiceRows.length && <tr><td colSpan={10} style={{padding:24,textAlign:"center",color:"#667085"}}>No 2026 window jobs with plastic invoices allocated.</td></tr>}
+              {!jobInvoiceRows.length && <tr><td colSpan={11} style={{padding:24,textAlign:"center",color:"#667085"}}>No 2026 window jobs with plastic invoices allocated.</td></tr>}
             </tbody>
             <tfoot><tr style={{background:"#f8fafc",fontWeight:750}}>
               <td colSpan={3} style={{padding:"12px 14px"}}>Total allocated to listed jobs</td>
