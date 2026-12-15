@@ -966,7 +966,7 @@ export default function DNOApplications({ onSelectDeal }) {
               </tr>})}
             </tbody>
           </> : <>
-            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Sale date","Deal stage","G98 form",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:"#f8fafc",textAlign:"left",color:"#667085"}}>{["Customer / Contract","Postcode","DNO provider","Application type","Import MPAN","Installation start date","Completion date","Deal stage","G98 form",""].map(h=><th key={h} style={{padding:"11px 12px",fontWeight:650,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {loading?<tr><td colSpan="10" style={{padding:30,textAlign:"center",color:"#667085"}}>Loading solar deals…</td></tr>:
               visibleRows.length===0?<tr><td colSpan="10" style={{padding:34,textAlign:"center",color:"#667085"}}><Sun size={22} style={{display:"block",margin:"0 auto 8px",opacity:.5}}/>All matching solar deals currently have an application.</td></tr>:
@@ -974,7 +974,7 @@ export default function DNOApplications({ onSelectDeal }) {
                 <td style={{padding:"12px",fontWeight:650,color:"#1d2939"}}>{d.customer_name||"Unnamed customer"}<div style={{fontSize:10,color:"#98a2b3",marginTop:3}}>{d.contract_number||"No contract number"}</div></td>
                 <td style={{padding:"12px"}}>{d.postcode||"—"}</td><td style={{padding:"12px"}}>{d.dno_provider||"—"}</td>
                 <td onClick={e=>e.stopPropagation()} style={{padding:7,borderBottom:"1px solid #edf1f5",fontSize:11,whiteSpace:"nowrap"}}>{d.dno_application_type ? <span style={{display:"inline-block",padding:"4px 8px",borderRadius:5,fontWeight:700,background:d.dno_application_type==="G98"?"#dcfce7":"#dbeafe",color:d.dno_application_type==="G98"?"#166534":"#1d4ed8"}}>{d.dno_application_type}</span> : <select aria-label={`Set DNO application type for ${d.customer_name || d.contract_number}`} defaultValue="" onChange={e=>{if(e.target.value) saveApplicationType(d.id,e.target.value)}} disabled={!!saving[`${d.id}:dno_application_type`]} style={{padding:"6px 8px",border:"1px solid #d9e1e9",borderRadius:6,fontSize:11,background:"#fff",minWidth:100}}><option value="" disabled>Select type</option><option value="G98">G98</option><option value="G99">G99</option></select>}</td><td style={{padding:"12px",fontFamily:"monospace"}}>{d.mpan||"—"}</td>
-                <td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.sale_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
+                <td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.installation_start_date)}</td><td style={{padding:"12px",whiteSpace:"nowrap"}}>{dateLabel(d.installation_completion_date)}</td><td style={{padding:"12px"}}>{d.pipedrive_stage||"—"}</td>
                 <td style={{padding:"12px"}}>{d.dno_application_type === "G98" ? <button type="button" onClick={()=>downloadG98Form(d)} style={{...buttonStyle,padding:"6px 8px",background:"#175cd3",color:"#fff"}}>Download G98</button> : "—"}</td>
                 <td style={{padding:"12px"}}><button onClick={()=>createApplication(d)} style={{...buttonStyle,padding:"6px 8px",background:"#175cd3",color:"#fff",whiteSpace:"nowrap"}}>Create application</button></td>
               </tr>)}
