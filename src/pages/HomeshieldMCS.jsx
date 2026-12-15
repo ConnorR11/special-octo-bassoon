@@ -1633,7 +1633,7 @@ export default function HomeshieldMCS({ onSelectDeal }) {
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
         <span>In Progress</span>
-        {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6, f19ihStatus); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
+        {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
         <span>{dateLabel(project.mcs_handover_pack_sent_date)}</span>
         <span>{project.mcs_handover_pack_sent_by_name || "—"}</span>
         <TechnologyCell deal={project}/>
