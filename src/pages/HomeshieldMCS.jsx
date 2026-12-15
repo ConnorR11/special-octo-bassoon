@@ -472,6 +472,11 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
                 purchase_order_id: qualifyingOrder?.id || orders[0]?.id || null,
                 status: qualifyingOrder?.status || orders[0]?.status || "NOT_FOUND",
                 checked_at: new Date().toISOString()
+              },
+              CC19: {
+                has_linked_supplier_invoices: invoices.length > 0,
+                supplier_invoice_ids: invoices.map(invoice => invoice.id),
+                checked_at: new Date().toISOString()
               }
             }
           }
@@ -669,6 +674,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
      if (section === "Handover" && doc.ref === "F07BI") return f07biStatus === "Complete"
     if (section === "Handover" && doc.ref === "CC13") return project?.homeshield_mcs_document_status?._automatic?.CC13?.status === "PAID" || project?.xero_paid_invoice_status === "PAID"
     if (section === "In-House" && doc.ref === "F09") return project?.homeshield_mcs_document_status?._automatic?.F09?.has_linked_purchase_order === true
+    if (section === "In-House" && doc.ref === "CC19") return project?.homeshield_mcs_document_status?._automatic?.CC19?.has_linked_supplier_invoices === true
     if (section === "Handover" && doc.certificateProduct) {
       const equipment = getProjectEquipment(project)
       if (equipment.hasJson && !equipment[doc.certificateProduct]) return true
