@@ -117,6 +117,17 @@ export default function Plastics() {
       });
   }, [jobs, jobLines]);
 
+  const jobsWithFrames = jobInvoiceRows.filter(job => job.frameCount > 0);
+  const frameTotals = jobsWithFrames.reduce((totals, job) => ({
+    windows: totals.windows + Number(job.window_count || 0),
+    doors: totals.doors + Number(job.door_count || 0),
+    sptl: totals.sptl + Number(job["sp/tl_count"] || 0),
+    fdpd: totals.fdpd + Number(job["fd/pd_count"] || 0),
+    velux: totals.velux + Number(job.velux_count || 0),
+    frames: totals.frames + job.frameCount,
+    spend: totals.spend + job.plasticSpend,
+    invoices: totals.invoices + job.invoiceCount
+  }), {windows:0,doors:0,sptl:0,fdpd:0,velux:0,frames:0,spend:0,invoices:0});
   const fmt = value => money(value);
   const panel = { background:"#fff", border:"1px solid #e4e7ec", borderRadius:12, padding:"18px 20px", minWidth:0 };
   const labelStyle = { fontSize:12, color:"#667085", fontWeight:650, lineHeight:1.4 };
@@ -187,16 +198,16 @@ export default function Plastics() {
             </tr></thead>
             <tbody>
               <tr style={{background:"#f0f4f8",fontWeight:750,borderBottom:"2px solid #d0d5dd"}}>
-                <td colSpan={2} style={{padding:"12px 14px"}}>Total allocated to listed jobs</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job.window_count||0),0).toLocaleString("en-GB")}</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job.door_count||0),0).toLocaleString("en-GB")}</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job["sp/tl_count"]||0),0).toLocaleString("en-GB")}</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job["fd/pd_count"]||0),0).toLocaleString("en-GB")}</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+Number(job.velux_count||0),0).toLocaleString("en-GB")}</td>
-                <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{fmt(jobInvoiceRows.reduce((sum,job)=>sum+job.plasticSpend,0))}</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+job.frameCount,0).toLocaleString("en-GB")}</td>
-                <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{(() => { const frames=jobInvoiceRows.reduce((sum,job)=>sum+job.frameCount,0); const spend=jobInvoiceRows.reduce((sum,job)=>sum+job.plasticSpend,0); return frames ? fmt(spend/frames) : "—"; })()}</td>
-                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{jobInvoiceRows.reduce((sum,job)=>sum+job.invoiceCount,0)}</td>
+                <td colSpan={2} style={{padding:"12px 14px"}}>Totals (jobs with frames only)</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{frameTotals.windows.toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{frameTotals.doors.toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{frameTotals.sptl.toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{frameTotals.fdpd.toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{frameTotals.velux.toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{fmt(frameTotals.spend)}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{frameTotals.frames.toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{frameTotals.frames ? fmt(frameTotals.spend/frameTotals.frames) : "—"}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{frameTotals.invoices}</td>
               </tr>
               {jobInvoiceRows.map(job=><tr key={job.id} style={{borderBottom:"1px solid #f0f1f3"}}>
                 <td style={{padding:"12px 14px",minWidth:220}}><div style={{fontWeight:700,color:"#101828"}}>{job.customer_name || "Unnamed customer"}</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>{job.contract_number || "No contract"}</div></td>
