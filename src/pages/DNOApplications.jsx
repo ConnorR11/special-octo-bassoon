@@ -412,10 +412,12 @@ export default function DNOApplications({ onSelectDeal }) {
     const term=missingSearch.trim().toLowerCase()
     return eligible.filter(d=>!term || [d.customer_name,d.postcode,d.contract_number,d.dno_provider,d.pipedrive_stage,d.mpan].some(v=>clean(v).toLowerCase().includes(term)))
       .sort((a,b)=>{
-        if(!a.sale_date && !b.sale_date) return 0
-        if(!a.sale_date) return 1
-        if(!b.sale_date) return -1
-        return new Date(a.sale_date).getTime() - new Date(b.sale_date).getTime()
+        const dateA = a.installation_completion_date ? new Date(a.installation_completion_date).getTime() : null
+        const dateB = b.installation_completion_date ? new Date(b.installation_completion_date).getTime() : null
+        if (dateA === null && dateB === null) return 0
+        if (dateA === null) return 1
+        if (dateB === null) return -1
+        return dateA - dateB
       })
   },[missingRows,missingSearch,includeCompletedDeals,includeInstallationStartDeals])
 
