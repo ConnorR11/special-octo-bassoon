@@ -57,6 +57,7 @@ import SMSInbox from "./pages/SMSInbox"
 import DigitalTeam from "./pages/DigitalTeam"
 import DNOApplications from "./pages/DNOApplications"
 import UnitWork from "./pages/UnitWork"
+import Plastics from "./pages/Plastics"
 import NAPITSignOff from "./pages/NAPITSignOff"
 import HomeshieldMCS from "./pages/HomeshieldMCS"
 import SolarTimeline from "./pages/SolarTimeline"
@@ -323,6 +324,8 @@ function App() {
     pageContent = <SolarPipelineKanban onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "unit-work") {
     pageContent = <UnitWork/>
+  } else if (page === "plastics") {
+    pageContent = <Plastics/>
   } else if (page === "digital-team") {
     pageContent = <DigitalTeam permissionLevel={effectivePermissionLevel} onOpenAppointment={handleAppointmentSelect}/>
   } else if (page === "dno-applications") {
