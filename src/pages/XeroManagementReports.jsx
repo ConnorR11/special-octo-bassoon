@@ -92,7 +92,7 @@ export default function XeroManagementReports({onSelectDeal}) {
           const {data,error}=await supabase.from("xero_document_lines").select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,account_code,tax_amount,tracking_categories").in("document_id",ids.slice(i,i+100));
           if(error) throw error; allLines.push(...(data||[]));
         }
-        const allDeals=[];for(let offset=0;;offset+=size){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date").order("sale_date",{ascending:false}).range(offset,offset+size-1);if(error)throw error;allDeals.push(...(data||[]));if(!data||data.length<size)break;}
+        const allDeals=[];for(let offset=0;;offset+=size){const {data,error}=await supabase.from("deals").select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date,pipedrive_stage").order("sale_date",{ascending:false}).range(offset,offset+size-1);if(error)throw error;allDeals.push(...(data||[]));if(!data||data.length<size)break;}
         if(live){setDocs(allDocs);setLines(allLines);setDeals(allDeals);setFullDataLoaded(true);setLastFullRefresh(refresh);}
       }
     }catch(e){if(live)setError(e?.message||"Unable to load Xero reporting data.");}
