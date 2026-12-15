@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Search, RefreshCw, Sun, BatteryCharging, ChevronLeft, ChevronRight, FileText, FolderOpen, Plus, Upload, Download, Info, Eye, X, Video } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import { jsPDF } from "jspdf"
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
 const PAGE_SIZE = 10
 const isSolar = deal => /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
@@ -551,11 +552,12 @@ const buildDocumentStatuses = saved => ({
   "In-House": { ...DEFAULT_DOCUMENT_STATUSES["In-House"], ...normalizeDocumentStatuses(saved?.["In-House"]) },
   Handover: { ...DEFAULT_DOCUMENT_STATUSES.Handover, ...normalizeDocumentStatuses(saved?.Handover) },
 })
-const getOverallCompletion = (project, contractStatus = null, datasheetStatus = null, f19ihStatus = null) => {
+const getOverallCompletion = (project, contractStatus = null, datasheetStatus = null, f19ihStatus = null, f07biStatus = null) => {
   const saved = buildDocumentStatuses(project?.homeshield_mcs_document_status)
   const required = Object.entries(REQUIRED_DOCUMENTS).flatMap(([section, docs]) => docs.map(doc => {
     if (section === "Handover" && (doc.ref === "CC4" || doc.ref === "F48I")) return true
       if (section === "Handover" && doc.ref === "F19IH") return f19ihStatus === "Complete"
+     if (section === "Handover" && doc.ref === "F07BI") return f07biStatus === "Complete"
     if (section === "Handover" && doc.ref === "CC13") return project?.homeshield_mcs_document_status?._automatic?.CC13?.status === "PAID" || project?.xero_paid_invoice_status === "PAID"
     if (section === "In-House" && doc.ref === "F02H" && saved[section]?.[doc.ref] === "N/A") return true
     if (section === "Proposal" && doc.ref === "F13IH") return contractStatus === "Complete"
@@ -565,7 +567,7 @@ const getOverallCompletion = (project, contractStatus = null, datasheetStatus = 
   }))
   return { complete: required.filter(Boolean).length, total: required.length }
 }
-function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:true, invoices:[] }, sentDate = "", onSentDateChange, savingSentDate = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, f48iStatus = "Checking…", onViewF48I, viewingF48I = false, f19ihStatus = "Incomplete", onGenerateF19IH, generatingF19IH = false, onViewF19IH, viewingF19IH = false, documentCreatedDates = {}, formatStorageDate }) {
+function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:true, invoices:[] }, sentDate = "", onSentDateChange, savingSentDate = false, cc4Status = "Checking…", onViewCC4, viewingCC4 = false, f48iStatus = "Checking…", onViewF48I, viewingF48I = false, f19ihStatus = "Incomplete", onGenerateF19IH, generatingF19IH = false, onViewF19IH, viewingF19IH = false, f07biStatus = "Checking…", onGenerateF07BI, generatingF07BI = false, onViewF07BI, viewingF07BI = false, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const [expanded, setExpanded] = useState({})
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
@@ -603,15 +605,15 @@ function HandoverTab({ statuses, onStatusChange, paidInvoiceStatus = { loading:t
                   {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
                 </span>
               </td>
-              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : doc.ref === "F48I" ? formatStorageDate(documentCreatedDates.F48I) : doc.ref === "F19IH" ? formatStorageDate(documentCreatedDates.F19IH) : "—"}</span></td>
+              <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "CC4" ? formatStorageDate(documentCreatedDates.CC4) : doc.ref === "F48I" ? formatStorageDate(documentCreatedDates.F48I) : doc.ref === "F19IH" ? formatStorageDate(documentCreatedDates.F19IH) : doc.ref === "F07BI" ? formatStorageDate(documentCreatedDates.F07BI) : "—"}</span></td>
               <td style={cellStyle}>
-                {doc.ref === "F19IH" ? <span title="Generated individually for this customer and installation address" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:f19ihStatus === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:f19ihStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{f19ihStatus}</span> : doc.ref === "F48I" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:f48iStatus === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:f48iStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{f48iStatus}</span> : doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid "+(invoice.status==="PAID"?"#abefc6":"#d0d5dd"),borderRadius:5,background:invoice.status==="PAID"?"#ecfdf3":"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}{invoice.status === "PAID" && invoice.paidDate ? " · "+new Date(invoice.paidDate+"T00:00:00").toLocaleDateString("en-GB") : ""}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
+                {doc.ref === "F07BI" ? <span title="Generated individually for this customer using the shared cover-letter template" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:f07biStatus === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:f07biStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{f07biStatus}</span> : doc.ref === "F19IH" ? <span title="Generated individually for this customer and installation address" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:f19ihStatus === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:f19ihStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{f19ihStatus}</span> : doc.ref === "F48I" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:f48iStatus === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:f48iStatus === "Complete" ? "#12b76a" : "#98a2b3"}}/>{f48iStatus}</span> : doc.ref === "CC4" ? <span title="Automatically checked against the shared MCS Documents PDF" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:cc4Status === "Complete" ? "#067647" : "#667085",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:cc4Status === "Complete" ? "#12b76a" : "#98a2b3"}}/>{cc4Status}</span> : doc.ref === "CC13" ? <div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : paidInvoiceStatus.invoices?.length ? paidInvoiceStatus.invoices.map(invoice=><span key={invoice.id} title={invoice.number || "Xero invoice"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid "+(invoice.status==="PAID"?"#abefc6":"#d0d5dd"),borderRadius:5,background:invoice.status==="PAID"?"#ecfdf3":"#f9fafb",color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}{invoice.status === "PAID" && invoice.paidDate ? " · "+new Date(invoice.paidDate+"T00:00:00").toLocaleDateString("en-GB") : ""}</span>) : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>Not Found</span>}</div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref]} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={{ ...statusStyle, color: statuses[doc.ref] === "Complete" ? "#07834f" : "#475467" }}>
                   {statusOptions.map(option=><option key={option}>{option}</option>)}
                 </select>}
               </td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", gap: 5 }}>
-                  {doc.ref === "F19IH" ? <>{f19ihStatus === "Complete" && <button type="button" onClick={onViewF19IH} disabled={viewingF19IH} title="View generated Workmanship Guarantee" style={{...smallButton,cursor:viewingF19IH ? "wait" : "pointer",opacity:viewingF19IH ? .55 : 1}}><Eye size={15}/></button>}<button type="button" onClick={onGenerateF19IH} disabled={generatingF19IH} title="Generate customer-specific Workmanship Guarantee" style={{...smallButton,cursor:generatingF19IH ? "wait" : "pointer",opacity:generatingF19IH ? .55 : 1}}><RefreshCw size={15} style={{animation:generatingF19IH ? "spin 1s linear infinite" : "none"}}/></button></> : doc.ref === "F48I" ? (f48iStatus === "Complete" && <button type="button" onClick={onViewF48I} disabled={viewingF48I} title="View shared Solar PV Shading and Maintenance PDF" style={{...smallButton,cursor:viewingF48I ? "wait" : "pointer",opacity:viewingF48I ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC13" ? null : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
+                  {doc.ref === "F07BI" ? <>{f07biStatus === "Complete" && <button type="button" onClick={onViewF07BI} disabled={viewingF07BI} title="View customer-specific Handover Cover Letter" style={{...smallButton,cursor:viewingF07BI ? "wait" : "pointer",opacity:viewingF07BI ? .55 : 1}}><Eye size={15}/></button>}<button type="button" onClick={onGenerateF07BI} disabled={generatingF07BI} title="Generate customer-specific Handover Cover Letter" style={{...smallButton,cursor:generatingF07BI ? "wait" : "pointer",opacity:generatingF07BI ? .55 : 1}}><RefreshCw size={15} style={{animation:generatingF07BI ? "spin 1s linear infinite" : "none"}}/></button></> : doc.ref === "F19IH" ? <>{f19ihStatus === "Complete" && <button type="button" onClick={onViewF19IH} disabled={viewingF19IH} title="View generated Workmanship Guarantee" style={{...smallButton,cursor:viewingF19IH ? "wait" : "pointer",opacity:viewingF19IH ? .55 : 1}}><Eye size={15}/></button>}<button type="button" onClick={onGenerateF19IH} disabled={generatingF19IH} title="Generate customer-specific Workmanship Guarantee" style={{...smallButton,cursor:generatingF19IH ? "wait" : "pointer",opacity:generatingF19IH ? .55 : 1}}><RefreshCw size={15} style={{animation:generatingF19IH ? "spin 1s linear infinite" : "none"}}/></button></> : doc.ref === "F48I" ? (f48iStatus === "Complete" && <button type="button" onClick={onViewF48I} disabled={viewingF48I} title="View shared Solar PV Shading and Maintenance PDF" style={{...smallButton,cursor:viewingF48I ? "wait" : "pointer",opacity:viewingF48I ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC4" ? (cc4Status === "Complete" && <button type="button" onClick={onViewCC4} disabled={viewingCC4} title="View shared Start Up and Shutdown Procedures" style={{...smallButton,cursor:viewingCC4 ? "wait" : "pointer",opacity:viewingCC4 ? .55 : 1}}><Eye size={15}/></button>) : doc.ref === "CC13" ? null : <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>
                   {doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}
                   {doc.download && <button type="button" disabled title="Document download will be connected in a later step" style={smallButton}><Download size={15}/></button>}</>}
                 </div>
@@ -650,6 +652,9 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [generatingF19IH, setGeneratingF19IH] = useState(false)
   const [viewingF19IH, setViewingF19IH] = useState(false)
   const [f19ihStatus, setF19ihStatus] = useState("Checking…")
+  const [f07biStatus, setF07biStatus] = useState("Checking…")
+  const [generatingF07BI, setGeneratingF07BI] = useState(false)
+  const [viewingF07BI, setViewingF07BI] = useState(false)
   const [documentCreatedDates, setDocumentCreatedDates] = useState({})
   const savedAutomatic = project.homeshield_mcs_document_status?._automatic || {}
   const [contractFileStatus, setContractFileStatus] = useState(savedAutomatic.F13IH?.status || project.homeshield_mcs_document_status?.Proposal?.F13IH || null)
@@ -1157,6 +1162,103 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
     } catch(error){console.error("Unable to generate F19IH:",error);setStatusSaveError("Unable to generate Workmanship Guarantee: "+(error?.message||"Please try again."))}
     finally{setGeneratingF19IH(false)}
   }
+  const handoverCoverPath = String(project.id) + "/F07BI-Handover-Cover-Letter/F07BI-Handover-Cover-Letter.pdf"
+  const generateF07BI = async () => {
+    if (generatingF07BI) return
+    setGeneratingF07BI(true)
+    setStatusSaveError("")
+    try {
+      const customerName = String(project.customer_name || "").trim()
+      const contractNumber = String(project.contract_number || "").trim()
+      const rawAddress = String(project.address || "").trim()
+      const postcode = String(project.postcode || "").trim()
+      if (!customerName || !contractNumber || !rawAddress || !postcode) {
+        throw new Error("Customer name, full installation address, postcode and contract number must be present on the deal before generating this letter.")
+      }
+      const { data: templateBlob, error: templateError } = await supabase.storage.from("mcs-documents").download("F07BI - Handover Cover Letter.pdf")
+      if (templateError) throw templateError
+      if (!templateBlob) throw new Error("The shared F07BI template could not be downloaded.")
+      const pdfDoc = await PDFDocument.load(await templateBlob.arrayBuffer())
+      const page = pdfDoc.getPages()[0]
+      const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+      const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+      const { width, height } = page.getSize()
+      // Clear only the sample customer's address, contract number and salutation.
+      page.drawRectangle({ x: 55, y: height - 332, width: 180, height: 108, color: rgb(1,1,1) })
+      const maxWidth = 250
+      const fitText = (value, max, initialSize = 10) => {
+        let size = initialSize
+        while (size > 7 && font.widthOfTextAtSize(value, size) > max) size -= 0.25
+        return size
+      }
+      const nameSize = fitText(customerName, maxWidth, 10)
+      page.drawText(customerName, { x: 62.2, y: height - 242, size: nameSize, font, color: rgb(0.12,0.12,0.12) })
+      const addressParts = rawAddress.split(/[,\\n]+/).map(part => part.trim()).filter(Boolean)
+      if (postcode && !addressParts.some(part => part.toLowerCase() === postcode.toLowerCase())) addressParts.push(postcode)
+      const addressLines = []
+      for (const part of addressParts) {
+        if (font.widthOfTextAtSize(part, 9.5) <= maxWidth) addressLines.push(part)
+        else {
+          let line = ""
+          for (const word of part.split(/\\s+/)) {
+            const next = line ? line + " " + word : word
+            if (font.widthOfTextAtSize(next, 9.5) > maxWidth && line) { addressLines.push(line); line = word }
+            else line = next
+          }
+          if (line) addressLines.push(line)
+        }
+      }
+      if (addressLines.length > 4) throw new Error("The installation address is too long to fit the address block on the original template.")
+      addressLines.forEach((line, index) => page.drawText(line, { x:62.2, y:height - 252 - (index * 10), size:9.5, font, color:rgb(0.12,0.12,0.12) }))
+      const contractSize = fitText(contractNumber, maxWidth, 10)
+      page.drawText(contractNumber, { x:62.2, y:height - 307, size:contractSize, font:boldFont, color:rgb(0.12,0.12,0.12) })
+      const greeting = "Dear " + customerName
+      const greetingSize = fitText(greeting, maxWidth, 10)
+      page.drawText(greeting, { x:62.2, y:height - 327, size:greetingSize, font, color:rgb(0.12,0.12,0.12) })
+      const bytes = await pdfDoc.save()
+      const { error: uploadError } = await supabase.storage.from("deal-documents").upload(handoverCoverPath, new Blob([bytes], {type:"application/pdf"}), {contentType:"application/pdf",upsert:true})
+      if (uploadError) throw uploadError
+      setF07biStatus("Complete")
+      await updateDocumentStatus("Handover","F07BI","Complete")
+      setDocumentCreatedDates(current=>({...current,F07BI:new Date().toISOString()}))
+    } catch(error) {
+      console.error("Unable to generate F07BI:", error)
+      setStatusSaveError("Unable to generate Handover Cover Letter: " + (error?.message || "Please try again."))
+    } finally { setGeneratingF07BI(false) }
+  }
+  const viewF07BI = async () => {
+    if (viewingF07BI || f07biStatus !== "Complete") return
+    setViewingF07BI(true)
+    setStatusSaveError("")
+    try {
+      const { data, error } = await supabase.storage.from("deal-documents").createSignedUrl(handoverCoverPath,300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link.")
+      setDocumentPreviewTitle("F07BI - Handover Cover Letter")
+      setSafetyLetterUrl(data.signedUrl)
+    } catch(error) {
+      setStatusSaveError("Unable to open Handover Cover Letter: " + (error?.message || "Please try again."))
+    } finally { setViewingF07BI(false) }
+  }
+  useEffect(() => {
+    let active = true
+    const check = async () => {
+      try {
+        const folder = String(project.id) + "/F07BI-Handover-Cover-Letter"
+        const { data, error } = await supabase.storage.from("deal-documents").list(folder,{limit:50})
+        if (error) throw error
+        const exists = (data || []).some(file => file.name === "F07BI-Handover-Cover-Letter.pdf")
+        if (!active) return
+        setF07biStatus(exists ? "Complete" : "Incomplete")
+        if (exists) await updateDocumentStatus("Handover","F07BI","Complete")
+      } catch(error) {
+        console.warn("Unable to check F07BI:",error)
+        if (active) setF07biStatus("Check failed")
+      }
+    }
+    check()
+    return () => { active = false }
+  }, [project.id])
   const viewF19IH = async () => {
     if(viewingF19IH || f19ihStatus!=="Complete") return
     setViewingF19IH(true)
@@ -1482,7 +1584,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} f13biDocument={f13biDocument} onViewF13BI={viewF13BI} viewingF13BI={viewingF13BI} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} f19ihStatus={f19ihStatus} onGenerateF19IH={generateF19IH} generatingF19IH={generatingF19IH} onViewF19IH={viewF19IH} viewingF19IH={viewingF19IH} f48iStatus={f48iDocument.status} onViewF48I={viewF48I} viewingF48I={viewingF48I} paidInvoiceStatus={paidInvoiceStatus} sentDate={handoverSentDate} onSentDateChange={updateHandoverSentDate} savingSentDate={savingHandoverSentDate} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} f13biDocument={f13biDocument} onViewF13BI={viewF13BI} viewingF13BI={viewingF13BI} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} f07biStatus={f07biStatus} onGenerateF07BI={generateF07BI} generatingF07BI={generatingF07BI} onViewF07BI={viewF07BI} viewingF07BI={viewingF07BI} f19ihStatus={f19ihStatus} onGenerateF19IH={generateF19IH} generatingF19IH={generatingF19IH} onViewF19IH={viewF19IH} viewingF19IH={viewingF19IH} f48iStatus={f48iDocument.status} onViewF48I={viewF48I} viewingF48I={viewingF48I} paidInvoiceStatus={paidInvoiceStatus} sentDate={handoverSentDate} onSentDateChange={updateHandoverSentDate} savingSentDate={savingHandoverSentDate} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
@@ -1633,7 +1735,7 @@ export default function HomeshieldMCS({ onSelectDeal }) {
         <span>{project.customer_name || "Unnamed customer"}</span>
         <span>{[project.address, project.postcode].filter(Boolean).join(", ") || "—"}</span>
         <span>In Progress</span>
-        {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
+        {(() => { const progress = getOverallCompletion(project, project.homeshield_mcs_document_status?.Proposal?.F13IH, project.homeshield_mcs_document_status?.Proposal?.CC6, null, project.homeshield_mcs_document_status?.Handover?.F07BI); const done = progress.complete === progress.total; const started = progress.complete > 0; return <span><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 48, padding: "4px 8px", borderRadius: 999, background: done ? "#dcfae6" : started ? "#fef0c7" : "#eef0f3", color: done ? "#067647" : started ? "#9a6700" : "#667085", fontSize: 11, fontWeight: 750 }}>{progress.complete}/{progress.total}</span></span> })()}
         <span>{dateLabel(project.mcs_handover_pack_sent_date)}</span>
         <span>{project.mcs_handover_pack_sent_by_name || "—"}</span>
         <TechnologyCell deal={project}/>
