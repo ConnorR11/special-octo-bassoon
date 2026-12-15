@@ -1364,7 +1364,7 @@ export default function HomeshieldMCS({ onSelectDeal }) {
       for (let offset = 0; ; offset += 1000) {
         const { data, error: queryError } = await supabase
           .from("deals")
-          .select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,job_type,property_type,deal_value,net_value,salesperson_name,sale_date,status,pipedrive_stage,pipedrive_data,appointment_row_id,current_epvs_calculation,original_epvs_calculation,updated_epvs_calculation,homeshield_mcs_document_status,mcs_handover_pack_sent_date,mcs_handover_pack_sent_by")
+          .select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,property_type,deal_value,net_value,salesperson_name,sale_date,status,pipedrive_stage,pipedrive_data,appointment_row_id,current_epvs_calculation,original_epvs_calculation,updated_epvs_calculation,homeshield_mcs_document_status,mcs_handover_pack_sent_date,mcs_handover_pack_sent_by")
           .not("sale_date", "is", null)
           .order("sale_date", { ascending: false })
           .range(offset, offset + 999)
