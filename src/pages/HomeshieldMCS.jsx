@@ -54,12 +54,10 @@ function getProjectEquipment(project) {
   const panels = Array.isArray(hardware.panels) ? hardware.panels : []
   const batteries = Array.isArray(hardware.batteries) ? hardware.batteries : []
   const inverters = Array.isArray(hardware.inverters) ? hardware.inverters : []
-  const evChargers = Array.isArray(hardware.evChargers) ? hardware.evChargers : []
   const panelCount = (Array.isArray(data.arrays) ? data.arrays : []).reduce((sum, array) => sum + (Number(array?.panelCount ?? array?.panel_count ?? 0) || 0), 0)
   const hasPanels = panels.length > 0 || panelCount > 0 || Number(data.panelQuantity) > 0
   const hasBattery = batteries.length > 0 || Number(data.batteryQuantity) > 0 || Number(data.batteryCapacity) > 0
-  const hasEVCharger = evChargers.length > 0
-  return { hasJson: Boolean(calculation?.data && typeof calculation.data === "object" && !Array.isArray(calculation.data)), hasPanels, hasBattery, hasEVCharger, panels, batteries, inverters, evChargers }
+  return { hasJson: Boolean(data && typeof data === "object" && !Array.isArray(data)), hasPanels, hasBattery, panels, batteries, inverters }
 }
 
 const PROPOSAL_DOCUMENTS = [
@@ -524,7 +522,6 @@ const HANDOVER_DOCUMENTS = [
   { ref: "CC16", name: "Insurance Backed Guarantee", panels: true, battery: true },
   { ref: "CC17_SOLAR", name: "Solar MCS Certificate", panels: true, certificateProduct: "hasPanels" },
   { ref: "CC17_BATTERY", name: "Battery MCS Certificate", battery: true, certificateProduct: "hasBattery" },
-  { ref: "CC17_EV", name: "EV Charger MCS Certificate", certificateProduct: "hasEVCharger" },
 ]
 
 const salesSurveyQuestions = [
