@@ -382,10 +382,13 @@ export default function DNOApplications({ onSelectDeal }) {
       const matchesType = openTypeFilter === "All types" || String(row.application_type || "").toUpperCase() === openTypeFilter
       return matchesSearch && matchesStatus && matchesType
     }).sort((a,b)=>{
-      if(!a.checked_at && !b.checked_at) return 0
-      if(!a.checked_at) return -1
-      if(!b.checked_at) return 1
-      return new Date(a.checked_at).getTime() - new Date(b.checked_at).getTime()
+      // Keep applications without a submitted date at the top, then newest first.
+      const dateA = a.submitted_at ? new Date(a.submitted_at).getTime() : null
+      const dateB = b.submitted_at ? new Date(b.submitted_at).getTime() : null
+      if (dateA === null && dateB === null) return 0
+      if (dateA === null) return -1
+      if (dateB === null) return 1
+      return dateB - dateA
     })
   },[openRows,openSearch,openStatusFilter,openTypeFilter])
 
