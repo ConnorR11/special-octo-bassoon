@@ -18,7 +18,7 @@ export default function Plastics() {
       setLoading(true); setError("");
       try {
         const { data: dealRows, error: dealError } = await supabase
-          .from("deals").select("id,contract_number,customer_name,postcode,sale_date,product")
+          .from("deals").select("id,contract_number,customer_name,postcode,sale_date,product,window_count")
           .gte("sale_date", "2026-01-01").lt("sale_date", "2027-01-01")
           .ilike("product", "Windows");
         if (dealError) throw dealError;
@@ -82,6 +82,30 @@ export default function Plastics() {
     };
   }, [jobs,jobLines,stockLines,unallocatedLines]);
 
+  const jobInvoiceRows = useMemo(() => {
+    const byDeal = new Map();
+    for (const line of jobLines) {
+      const deal = line.deal_id;
+      if (!byDeal.has(deal)) byDeal.set(deal, { spend: 0, invoiceNumbers: new Set() });
+      const row = byDeal.get(deal);
+      row.spend += Number(line.line_amount || 0);
+      if (line.document?.document_number) row.invoiceNumbers.add(line.document.document_number);
+    }
+    return jobs
+      .filter(job => byDeal.has(job.id))
+      .map(job => {
+        const allocation = byDeal.get(job.id);
+        const windows = Number(job.window_count || 0);
+        return {
+          ...job,
+          plasticSpend: allocation.spend,
+          invoiceCount: allocation.invoiceNumbers.size,
+          spendPerWindow: windows > 0 ? allocation.spend / windows : null
+        };
+      })
+      .sort((a,b) => b.plasticSpend - a.plasticSpend);
+  }, [jobs, jobLines]);
+
   const fmt = value => money(value);
   const panel = { background:"#fff", border:"1px solid #e4e7ec", borderRadius:12, padding:"18px 20px", minWidth:0 };
   const labelStyle = { fontSize:12, color:"#667085", fontWeight:650, lineHeight:1.4 };
@@ -138,6 +162,36 @@ export default function Plastics() {
           <div style={labelStyle}>Total allocated plastics spend</div>
           <div style={valueStyle}>{fmt(stats.total)}</div>
           <div style={noteStyle}>{fmt(stats.totalPerJob)} per 2026 window job · job allocations + 2026 stock allocations</div>
+        </div>
+      </div>
+      <div style={{marginTop:26,marginBottom:10,display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
+        <div style={{fontSize:16,fontWeight:750,color:"#101828"}}>Window jobs with plastic invoices</div>
+        <div style={{fontSize:12,color:"#667085"}}>{jobInvoiceRows.length.toLocaleString("en-GB")} jobs · sorted by plastic spend</div>
+      </div>
+      <div style={{background:"#fff",border:"1px solid #e4e7ec",borderRadius:12,overflow:"hidden"}}>
+        <div style={{overflowX:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{background:"#f8fafc",color:"#475467",textAlign:"left"}}>
+              {["Contract / Customer","Postcode","Windows","Plastic spend","Spend per window","Invoices"].map(label=><th key={label} style={{padding:"12px 14px",fontWeight:700,whiteSpace:"nowrap",borderBottom:"1px solid #eaecf0"}}>{label}</th>)}
+            </tr></thead>
+            <tbody>
+              {jobInvoiceRows.map(job=><tr key={job.id} style={{borderBottom:"1px solid #f0f1f3"}}>
+                <td style={{padding:"12px 14px",minWidth:220}}><div style={{fontWeight:700,color:"#101828"}}>{job.customer_name || "Unnamed customer"}</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>{job.contract_number || "No contract"}</div></td>
+                <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{job.postcode || "—"}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job.window_count || 0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontWeight:700,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{fmt(job.plasticSpend)}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{job.spendPerWindow === null ? "—" : fmt(job.spendPerWindow)}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{job.invoiceCount}</td>
+              </tr>)}
+              {!jobInvoiceRows.length && <tr><td colSpan={6} style={{padding:24,textAlign:"center",color:"#667085"}}>No 2026 window jobs with plastic invoices allocated.</td></tr>}
+            </tbody>
+            <tfoot><tr style={{background:"#f8fafc",fontWeight:750}}>
+              <td colSpan={3} style={{padding:"12px 14px"}}>Total allocated to listed jobs</td>
+              <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{fmt(jobInvoiceRows.reduce((sum,job)=>sum+job.plasticSpend,0))}</td>
+              <td style={{padding:"12px 14px"}}>—</td>
+              <td style={{padding:"12px 14px"}}>{jobInvoiceRows.reduce((sum,job)=>sum+job.invoiceCount,0)}</td>
+            </tr></tfoot>
+          </table>
         </div>
       </div>
       <div style={{marginTop:20,padding:"14px 16px",borderRadius:9,background:"#f8fafc",border:"1px solid #eaecf0",fontSize:11,color:"#667085",lineHeight:1.6}}>
