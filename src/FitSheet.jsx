@@ -580,7 +580,10 @@ function FitSheet({ setSelected }) {
     })
     const electricsNames = ["Mariusz", "Gregor King", "Lloyd Reilly", "Jordan Chadwick", "James Wilson", "Bruce Davidson", "Chris Currie", "Paul Connelly"]
     const electricsTeams = electricsNames.map((expected) => {
-      const actual = actualTeams.find((team) => normalise(team) === normalise(expected))
+      const actual = actualTeams.find((team) =>
+        normalise(team) === normalise(expected) ||
+        (normalise(expected) === "paul connelly" && normalise(team).includes("paul connelly"))
+      )
       if (actual) assigned.add(normalise(actual))
       return actual || expected
     })
