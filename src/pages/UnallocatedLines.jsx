@@ -21,6 +21,7 @@ export default function UnallocatedLines() {
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [page, setPage] = useState(0);
+  const [sortOrder, setSortOrder] = useState("newest");
   const pageSize = 50;
   const [totalRows, setTotalRows] = useState(0);
 
@@ -81,7 +82,8 @@ export default function UnallocatedLines() {
         const {data: lineRows,error: lineError}=await supabase.rpc("get_unallocated_xero_lines_page",{
           p_account_codes: codes,
           p_offset: page*pageSize,
-          p_limit: pageSize
+          p_limit: pageSize,
+          p_sort: sortOrder
         });
         if(lineError) throw lineError;
         const rows=(lineRows||[]).map(line=>{
@@ -109,7 +111,7 @@ export default function UnallocatedLines() {
     }
     loadPage();
     return ()=>{live=false;};
-  },[activeCategory,categoryCodes,categoryTabs,nominalCodes,page,refresh]);
+  },[activeCategory,categoryCodes,categoryTabs,nominalCodes,page,refresh,sortOrder]);
 
   useEffect(() => { setPage(0); }, [activeCategory,search]);
 
@@ -204,6 +206,10 @@ export default function UnallocatedLines() {
       <div style={{ color: "#667085", fontSize: 13 }}>{totalRows.toLocaleString("en-GB")} unallocated lines in this tab</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search document, supplier or description" style={{ minWidth: 270, padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7 }} />
+        <select value={sortOrder} onChange={e => {setSortOrder(e.target.value);setPage(0)}} aria-label="Sort unallocated lines" style={{ padding:"9px 11px",border:"1px solid #d0d5dd",borderRadius:7,background:"#fff",color:"#344054" }}>
+          <option value="newest">Newest to oldest</option>
+          <option value="value">Highest to lowest value</option>
+        </select>
         <select value={importType} onChange={e => setImportType(e.target.value)} disabled={importing || loading} style={{ padding: "9px 11px", border: "1px solid #d0d5dd", borderRadius: 7, background: "#fff", color: "#344054" }}>
           <option value="invoices">Sales invoices</option>
           <option value="bills">Supplier bills</option>
