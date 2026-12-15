@@ -629,6 +629,22 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
               </div>
             </td>
           </tr>}
+          {doc.ref === "CC19" && supplierInvoicesExpanded && (supplierInvoicesLoading
+            ? <tr><td colSpan={5} style={{...cellStyle,color:"#667085",fontSize:11}}>Loading material invoices and credit notes…</td></tr>
+            : supplierInvoices.map(invoice=>{
+              const status = String(invoice.status || "UNKNOWN").toUpperCase()
+              const paid = status === "PAID"
+              const creditNote = invoice.document_type === "ACCPAYCREDIT"
+              const label = status === "AUTHORISED" ? "Authorised" : status === "PAID" ? "Paid" : status === "SUBMITTED" ? "Submitted" : status.charAt(0) + status.slice(1).toLowerCase()
+              return <tr key={invoice.id}>
+                <td style={cellStyle}></td>
+                <td style={{...cellStyle,fontSize:11,color:"#667085"}}>{invoice.document_number || invoice.reference || (creditNote?"Supplier credit note":"Supplier invoice")}<span style={{marginLeft:7,color:creditNote?"#b54708":"#667085",fontWeight:650}}>{creditNote?"Credit note":"Invoice"}</span>{invoice.contact_name?<span style={{marginLeft:7,color:"#98a2b3"}}>· {invoice.contact_name}</span>:null}</td>
+                <td style={{...cellStyle,whiteSpace:"nowrap"}}>{formatStorageDate(invoice.created_at || invoice.document_date)}</td>
+                <td style={cellStyle}><span style={{display:"inline-flex",alignItems:"center",gap:6,color:paid?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:paid?"#12b76a":"#98a2b3"}}/>{label}</span></td>
+                <td style={cellStyle}>{invoice.xero_url?<a href={invoice.xero_url} target="_blank" rel="noopener noreferrer" style={{color:"#175cd3",textDecoration:"none",fontSize:11}}>Open in Xero</a>:"—"}</td>
+              </tr>
+            })
+          )}
           {doc.ref === "F09" && purchaseOrdersExpanded && <tr>
             <td colSpan={5} style={{padding:"10px 12px 14px 9%",background:"#f8fafc",borderBottom:"1px solid #d0d5dd"}}>
               <div style={{border:"1px solid #e4e7ec",borderRadius:7,overflowX:"auto",background:"#fff"}}>
