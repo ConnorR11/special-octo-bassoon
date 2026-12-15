@@ -84,7 +84,6 @@ function ProposalTab({ statuses, onStatusChange, onDocumentPreviewTitleChange, o
   const [salesSurveyAnswers, setSalesSurveyAnswers] = useState({})
   const [salesSurveyLoading, setSalesSurveyLoading] = useState(false)
   const [salesSurveyPhotos, setSalesSurveyPhotos] = useState([])
-  const safetyLetterAutoCheckStarted = useRef(false)
   const [salesSurveyPhotoUrls, setSalesSurveyPhotoUrls] = useState({})
   const [salesPhotosLoading, setSalesPhotosLoading] = useState(false)
   const [salesPhotosError, setSalesPhotosError] = useState("")
@@ -653,6 +652,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
   const [paidInvoiceStatus, setPaidInvoiceStatus] = useState({ loading:true, invoices:[] })
   const [salesSurveyAnswers, setSalesSurveyAnswers] = useState({})
   const [salesSurveyPhotos, setSalesSurveyPhotos] = useState([])
+  const safetyLetterAutoCheckStarted = useRef(false)
   useEffect(() => {
     let active = true
     const loadSalesSurveyProgress = async () => {
