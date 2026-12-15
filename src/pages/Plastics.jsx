@@ -109,7 +109,12 @@ export default function Plastics() {
           spendPerFrame: frameCount > 0 ? allocation.spend / frameCount : null
         };
       })
-      .sort((a,b) => b.plasticSpend - a.plasticSpend);
+      .sort((a,b) => {
+        if (a.spendPerFrame === null && b.spendPerFrame === null) return 0;
+        if (a.spendPerFrame === null) return 1;
+        if (b.spendPerFrame === null) return -1;
+        return b.spendPerFrame - a.spendPerFrame;
+      });
   }, [jobs, jobLines]);
 
   const fmt = value => money(value);
