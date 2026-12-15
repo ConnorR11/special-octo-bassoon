@@ -8,10 +8,8 @@ const PAGE_SIZE = 10
 const isSolar = deal => /solar|photovoltaic|\bpv\b/i.test(String(deal.product || "") + " " + String(deal.pipedrive_data?.product || ""))
 const isCancelled = deal => /customer\s+cancelled|\bdecline\b/i.test(String(deal.status || "") + " " + String(deal.pipedrive_stage || "") + " " + String(deal.pipedrive_data?.status || "") + " " + String(deal.pipedrive_data?.stage || ""))
 const getTechnology = deal => {
-  // Match the deal's current EPVS JSON, using the original snapshot only
-  // where a current calculation has not yet been created.
-  const calculation = deal?.current_epvs_calculation || deal?.original_epvs_calculation
-  const data = calculation?.data
+  // MCS always uses the latest saved current EPVS calculation.
+  const data = deal?.current_epvs_calculation?.data
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return { hasJson: false, hasPanels: false, hasBattery: false }
   }
@@ -51,8 +49,7 @@ function TechnologyCell({ deal }) {
 }
 
 function getProjectEquipment(project) {
-  const calculation = project?.current_epvs_calculation || project?.updated_epvs_calculation || project?.original_epvs_calculation
-  const data = calculation?.data || {}
+  const data = project?.current_epvs_calculation?.data || {}
   const hardware = data?.openSolar?.hardware || data?.open_solar?.hardware || data?.hardware || {}
   const panels = Array.isArray(hardware.panels) ? hardware.panels : []
   const batteries = Array.isArray(hardware.batteries) ? hardware.batteries : []
@@ -1625,7 +1622,7 @@ export default function HomeshieldMCS({ onSelectDeal }) {
       for (let offset = 0; ; offset += 1000) {
         const { data, error: queryError } = await supabase
           .from("deals")
-          .select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,deal_value,net_value,salesperson_name,sale_date,status,pipedrive_stage,pipedrive_data,appointment_row_id,current_epvs_calculation,original_epvs_calculation,updated_epvs_calculation,homeshield_mcs_document_status,mcs_handover_pack_sent_date,mcs_handover_pack_sent_by")
+          .select("id,pipedrive_deal_id,contract_number,customer_name,phone,email,address,postcode,product,deal_value,net_value,salesperson_name,sale_date,status,pipedrive_stage,pipedrive_data,appointment_row_id,current_epvs_calculation,homeshield_mcs_document_status,mcs_handover_pack_sent_date,mcs_handover_pack_sent_by")
           .not("sale_date", "is", null)
           .order("sale_date", { ascending: false })
           .range(offset, offset + 999)
