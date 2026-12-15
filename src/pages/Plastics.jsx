@@ -18,7 +18,7 @@ export default function Plastics() {
       setLoading(true); setError("");
       try {
         const { data: dealRows, error: dealError } = await supabase
-          .from("deals").select("id,contract_number,customer_name,postcode,sale_date,product,window_count")
+          .from("deals").select("id,contract_number,customer_name,postcode,sale_date,product,window_count,door_count,sp/tl_count,fd/pd_count,velux_count")
           .gte("sale_date", "2026-01-01").lt("sale_date", "2027-01-01")
           .ilike("product", "Windows");
         if (dealError) throw dealError;
@@ -172,18 +172,22 @@ export default function Plastics() {
         <div style={{overflowX:"auto"}}>
           <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
             <thead><tr style={{background:"#f8fafc",color:"#475467",textAlign:"left"}}>
-              {["Contract / Customer","Postcode","Windows","Plastic spend","Spend per window","Invoices"].map(label=><th key={label} style={{padding:"12px 14px",fontWeight:700,whiteSpace:"nowrap",borderBottom:"1px solid #eaecf0"}}>{label}</th>)}
+              {["Contract / Customer","Postcode","Windows","Doors","SP/TL","FD/PD","Velux","Plastic spend","Spend per window","Invoices"].map(label=><th key={label} style={{padding:"12px 14px",fontWeight:700,whiteSpace:"nowrap",borderBottom:"1px solid #eaecf0"}}>{label}</th>)}
             </tr></thead>
             <tbody>
               {jobInvoiceRows.map(job=><tr key={job.id} style={{borderBottom:"1px solid #f0f1f3"}}>
                 <td style={{padding:"12px 14px",minWidth:220}}><div style={{fontWeight:700,color:"#101828"}}>{job.customer_name || "Unnamed customer"}</div><div style={{fontSize:11,color:"#667085",marginTop:3}}>{job.contract_number || "No contract"}</div></td>
                 <td style={{padding:"12px 14px",whiteSpace:"nowrap"}}>{job.postcode || "—"}</td>
                 <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job.window_count || 0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job.door_count || 0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job["sp/tl_count"] || 0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job["fd/pd_count"] || 0).toLocaleString("en-GB")}</td>
+                <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{Number(job.velux_count || 0).toLocaleString("en-GB")}</td>
                 <td style={{padding:"12px 14px",fontWeight:700,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{fmt(job.plasticSpend)}</td>
                 <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{job.spendPerWindow === null ? "—" : fmt(job.spendPerWindow)}</td>
                 <td style={{padding:"12px 14px",fontVariantNumeric:"tabular-nums"}}>{job.invoiceCount}</td>
               </tr>)}
-              {!jobInvoiceRows.length && <tr><td colSpan={6} style={{padding:24,textAlign:"center",color:"#667085"}}>No 2026 window jobs with plastic invoices allocated.</td></tr>}
+              {!jobInvoiceRows.length && <tr><td colSpan={10} style={{padding:24,textAlign:"center",color:"#667085"}}>No 2026 window jobs with plastic invoices allocated.</td></tr>}
             </tbody>
             <tfoot><tr style={{background:"#f8fafc",fontWeight:750}}>
               <td colSpan={3} style={{padding:"12px 14px"}}>Total allocated to listed jobs</td>
