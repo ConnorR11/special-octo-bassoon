@@ -46,7 +46,7 @@ export default function Plastics() {
         const pageSize = 1000;
         while (true) {
           const { data, error: unallocatedError } = await supabase.from("xero_document_lines")
-            .select("id,line_amount,document_id")
+            .select("id,line_amount,document_id,document:xero_documents!inner(document_type,status)")
             .eq("account_code", "5001").is("deal_id", null).is("allocation_type", null)
             .eq("document.document_type", "ACCPAY")
             .not("document.status", "in", '("DELETED","VOIDED","DRAFT")')
