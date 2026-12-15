@@ -63,7 +63,7 @@ function getProjectEquipment(project) {
 }
 
 const PROPOSAL_DOCUMENTS = [
-  { ref: "F13BI", name: "MCS Customer Commitment (if applicable)", panels: true, battery: true, refresh: true },
+  { ref: "F13BI", name: "F13BI - MCS Customer Commitment", panels: true, battery: true, refresh: true },
   { ref: "F13IH", name: "Contract of Sale / Latest Variation", panels: true, battery: true, refresh: true },
   { ref: "F12IH", name: "Ensuring Safety at Home During Installation Work", panels: true, battery: true, refresh: true },
   { ref: "F71", name: "Solar PV & Battery Performance Estimate", panels: false, battery: true, refresh: true },
