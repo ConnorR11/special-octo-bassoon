@@ -604,7 +604,7 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
                 </table>
               </div>
             </td>
-          </tr></React.Fragment>)}
+          </tr>}</React.Fragment>)}
         </tbody>
       </table>
     </div>
