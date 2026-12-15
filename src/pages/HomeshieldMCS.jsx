@@ -410,7 +410,7 @@ const IN_HOUSE_DOCUMENTS = [
   { ref: "CC19", name: "Delivery Notes / Material Invoices", panels: true, battery: true, refresh: false },
 ]
 
-function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChange, documentCreatedDates = {}, formatStorageDate }) {
+function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsCompletionChange, onProjectUpdate, documentCreatedDates = {}, formatStorageDate }) {
   const statusOptions = ["Incomplete", "In Progress", "N/A", "Included elsewhere", "Complete"]
   const headerStyle = { padding: "9px 12px", background: "#fafafa", color: "#667085", fontSize: 10, fontWeight: 750, letterSpacing: 1, textAlign: "left", borderBottom: "1px solid #d0d5dd" }
   const cellStyle = { padding: "10px 12px", borderBottom: "1px solid #d0d5dd", fontSize: 12, color: "#475467", verticalAlign: "middle" }
@@ -448,7 +448,28 @@ function InHouseTab({ projectId, statuses, onStatusChange, onEpvsCompletionChang
         orders = orders
           .filter(order => !["DELETED", "VOIDED"].includes(String(order.status || "").toUpperCase()))
           .sort((a, b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
-        if (active) setPurchaseOrders(orders)
+        if (active) {
+          setPurchaseOrders(orders)
+          const qualifyingOrder = orders.find(order => ["AUTHORISED", "BILLED"].includes(String(order.status || "").toUpperCase()))
+          const currentStatus = project?.homeshield_mcs_document_status || {}
+          const updatedStatus = {
+            ...currentStatus,
+            _automatic: {
+              ...(currentStatus._automatic || {}),
+              F09: {
+                has_linked_purchase_order: Boolean(qualifyingOrder),
+                purchase_order_id: qualifyingOrder?.id || orders[0]?.id || null,
+                status: qualifyingOrder?.status || orders[0]?.status || "NOT_FOUND",
+                checked_at: new Date().toISOString()
+              }
+            }
+          }
+          const { error: saveError } = await supabase.from("deals")
+            .update({ homeshield_mcs_document_status: updatedStatus })
+            .eq("id", projectId)
+          if (saveError) throw saveError
+          onProjectUpdate?.(projectId, { homeshield_mcs_document_status: updatedStatus })
+        }
       } catch (error) {
         if (active) {
           setPurchaseOrders([])
@@ -1646,7 +1667,7 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
       </div>
     </div>}
     {statusSaveError && <div role="alert" style={{ margin: "12px 0", padding: "9px 12px", borderRadius: 6, background: "#fef3f2", color: "#b42318", fontSize: 12 }}>{statusSaveError}</div>}
-    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} f13biDocument={f13biDocument} onViewF13BI={viewF13BI} viewingF13BI={viewingF13BI} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab equipment={getProjectEquipment(project)} statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} f07biStatus={f07biStatus} onGenerateF07BI={generateF07BI} generatingF07BI={generatingF07BI} onViewF07BI={viewF07BI} viewingF07BI={viewingF07BI} f19ihStatus={f19ihStatus} onGenerateF19IH={generateF19IH} generatingF19IH={generatingF19IH} onViewF19IH={viewF19IH} viewingF19IH={viewingF19IH} f48iStatus={f48iDocument.status} onViewF48I={viewF48I} viewingF48I={viewingF48I} paidInvoiceStatus={paidInvoiceStatus} sentDate={handoverSentDate} onSentDateChange={updateHandoverSentDate} savingSentDate={savingHandoverSentDate} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
+    {activeTab === "Proposal" ? <ProposalTab projectId={project.id} onDocumentPreviewTitleChange={setDocumentPreviewTitle} statuses={documentStatuses.Proposal} f13biDocument={f13biDocument} onViewF13BI={viewF13BI} viewingF13BI={viewingF13BI} onStatusChange={(ref,status)=>updateDocumentStatus("Proposal",ref,status)} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} contractStatus={contractFileStatus} contractCheckError={contractCheckError} datasheetCheck={datasheetCheck} hasCurrentEpvsJson={Boolean(project.current_epvs_calculation?.data && typeof project.current_epvs_calculation.data === "object" && !Array.isArray(project.current_epvs_calculation.data))} overstayStatus={overstayDocument.checked ? overstayDocument.status : "Checking…"} onViewOverstay={viewOverstayForm} viewingOverstay={viewingOverstay} ecofStatus={ecofDocument.checked ? ecofDocument.status : "Checking…"} onViewECOF={viewECOF} viewingECOF={viewingECOF} onGenerateSafetyLetter={generateSafetyLetter} generatingSafetyLetter={generatingSafetyLetter} onViewSafetyLetter={viewSafetyLetter} viewingSafetyLetter={viewingSafetyLetter} onViewContract={viewContract} onViewContractFile={viewContract} appointmentRowId={project.appointment_row_id} viewingContract={viewingContract} onViewDatasheet={viewDatasheet} viewingDatasheet={viewingDatasheet} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "In-House" ? <InHouseTab project={project} projectId={project.id} onEpvsCompletionChange={setEpvsApplicationComplete} onProjectUpdate={onProjectUpdate} statuses={documentStatuses["In-House"]} onStatusChange={(ref,status)=>updateDocumentStatus("In-House",ref,status)} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : activeTab === "Handover" ? <HandoverTab equipment={getProjectEquipment(project)} statuses={documentStatuses.Handover} onStatusChange={(ref,status)=>updateDocumentStatus("Handover",ref,status)} f07biStatus={f07biStatus} onGenerateF07BI={generateF07BI} generatingF07BI={generatingF07BI} onViewF07BI={viewF07BI} viewingF07BI={viewingF07BI} f19ihStatus={f19ihStatus} onGenerateF19IH={generateF19IH} generatingF19IH={generatingF19IH} onViewF19IH={viewF19IH} viewingF19IH={viewingF19IH} f48iStatus={f48iDocument.status} onViewF48I={viewF48I} viewingF48I={viewingF48I} paidInvoiceStatus={paidInvoiceStatus} sentDate={handoverSentDate} onSentDateChange={updateHandoverSentDate} savingSentDate={savingHandoverSentDate} cc4Status={cc4Document.status} onViewCC4={viewCC4} viewingCC4={viewingCC4} documentCreatedDates={documentCreatedDates} formatStorageDate={formatStorageDate}/> : <div style={{ padding: "36px 8px", minHeight: 300 }}>
       <h2 style={{ margin: "0 0 8px", color: "#4b5563", fontSize: 22 }}>{activeTab}</h2>
       <p style={{ color: "#89919b", fontSize: 13 }}>This section will be built next. The project details layout is in place.</p>
     </div>}
