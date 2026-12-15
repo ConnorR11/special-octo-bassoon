@@ -454,8 +454,30 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
         const orders = linkedDocuments
           .filter(document => document.document_type === "PURCHASEORDER" && !["DELETED", "VOIDED"].includes(String(document.status || "").toUpperCase()))
           .sort((a, b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
-        const invoices = linkedDocuments
+        // CC19 is for material/product invoices only. Use the CRM's Xero nominal-code
+        // mapping so service, labour, and other supplier bills are not shown here.
+        const { data: productNominalCodes, error: nominalError } = await supabase
+          .from("xero_nominal_codes")
+          .select("code")
+          .eq("category", "Product")
+        if (nominalError) throw nominalError
+        const productAccountCodes = new Set((productNominalCodes || []).map(row => String(row.code || "").trim()).filter(Boolean))
+        const supplierInvoiceIds = linkedDocuments
           .filter(document => document.document_type === "ACCPAY" && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
+          .map(document => document.id)
+        const productInvoiceIds = new Set()
+        for (let i = 0; i < supplierInvoiceIds.length; i += 100) {
+          const { data: invoiceLines, error: invoiceLinesError } = await supabase
+            .from("xero_document_lines")
+            .select("document_id,account_code")
+            .in("document_id", supplierInvoiceIds.slice(i, i + 100))
+          if (invoiceLinesError) throw invoiceLinesError
+          ;(invoiceLines || []).forEach(line => {
+            if (productAccountCodes.has(String(line.account_code || "").trim())) productInvoiceIds.add(line.document_id)
+          })
+        }
+        const invoices = linkedDocuments
+          .filter(document => document.document_type === "ACCPAY" && productInvoiceIds.has(document.id) && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
           .sort((a, b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
         if (active) {
           setPurchaseOrders(orders)
