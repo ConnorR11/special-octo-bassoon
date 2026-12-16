@@ -97,18 +97,32 @@ export default function XeroSyncStatus() {
       const token = sessionData?.session?.access_token;
       if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
 
-      setNotice("Importing all Xero records… the central import manager is processing each document type in sequence.");
-      const { data, error: invokeError } = await supabase.functions.invoke("xero-import-manager", {
-        body: { action: "run" },
-        headers: { Authorization: "Bearer " + token },
-      });
-      if (invokeError) throw invokeError;
-      if (data?.error) {
-        const completed = (data.completed || []).map(item => item.label + ": " + number(item.imported));
-        throw new Error(data.error + (completed.length ? " Completed before this: " + completed.join(" · ") : ""));
+      let typeIndex = 0;
+      let currentImported = 0;
+      let summaries = [];
+      let steps = 0;
+      let complete = false;
+      while (!complete && steps < 500) {
+        const { data, error: invokeError } = await supabase.functions.invoke("xero-import-manager", {
+          body: { action: "run", typeIndex, currentImported, summaries },
+          headers: { Authorization: "Bearer " + token },
+        });
+        if (invokeError) throw invokeError;
+        if (data?.error) {
+          const completed = (data.completed || summaries || []).map(item => item.label + ": " + number(item.imported));
+          throw new Error(data.error + (completed.length ? " Completed before this: " + completed.join(" · ") : ""));
+        }
+        summaries = data?.summaries || summaries;
+        complete = data?.complete === true;
+        if (!complete) {
+          typeIndex = Number(data?.nextTypeIndex ?? typeIndex);
+          currentImported = Number(data?.currentImported || 0);
+          setNotice("Importing all Xero records… " + (data?.label || "Next document type") + ": " + number(currentImported) + " imported");
+        }
+        steps += 1;
       }
-      const summaries = (data?.summaries || []).map(item => item.label + ": " + number(item.imported));
-      setNotice("All Xero imports completed. " + summaries.join(" · "));
+      if (!complete) throw new Error("Import manager reached its safety limit. Run Import all again to resume.");
+      setNotice("All Xero imports completed. " + summaries.map(item => item.label + ": " + number(item.imported)).join(" · "));
     } catch (e) {
       setError(e?.message || "One or more Xero imports failed. Run Import all again to resume; existing records are updated rather than duplicated.");
     } finally {
