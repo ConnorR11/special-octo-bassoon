@@ -103,7 +103,7 @@ export default function XeroInvoicesToMake({ onSelectDeal }) {
     return matchesSearch && matchesFilter;
   }), [rows, search, filter]);
 
-  const totalPipedrive = filtered.reduce((sum, row) => sum + Number(row.net_value || 0), 0);
+  const totalPipedrive = filtered.reduce((sum, row) => sum + Number(row.deal_value || 0), 0);
   const totalXero = filtered.reduce((sum, row) => sum + row.xeroNet, 0);
   const totalGap = totalPipedrive - totalXero;
   const neededCount = rows.filter(row => row.needsInvoice).length;
@@ -111,7 +111,7 @@ export default function XeroInvoicesToMake({ onSelectDeal }) {
   return <section style={{ maxWidth: "100%", minWidth: 0 }}>
     <DigitalPageHeader title="Xero Invoices to Make" subtitle="Compare each job's Pipedrive gross value against sales invoices and credit notes allocated in Xero. Admin fees are excluded." />
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "14px 0" }}>
-      {[["Jobs", filtered.length], ["Invoices to make", filtered.filter(row => row.needsInvoice).length], ["Pipedrive gross", money(totalPipedrive)], ["Xero net", money(totalXero)], ["Difference", money(totalGap)]].map(([label, value]) => <div key={label} style={{ flex: "1 1 145px", minWidth: 130, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 9, padding: "11px 13px" }}><div style={{ color: "#64748b", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>{label}</div><div style={{ marginTop: 4, color: "#1e293b", fontSize: 17, fontWeight: 800 }}>{value}</div></div>)}
+      {[["Jobs", filtered.length], ["Invoices to make", filtered.filter(row => row.needsInvoice).length], ["Pipedrive gross", money(totalPipedrive)], ["Xero gross", money(totalXero)], ["Difference", money(totalGap)]].map(([label, value]) => <div key={label} style={{ flex: "1 1 145px", minWidth: 130, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 9, padding: "11px 13px" }}><div style={{ color: "#64748b", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>{label}</div><div style={{ marginTop: 4, color: "#1e293b", fontSize: 17, fontWeight: 800 }}>{value}</div></div>)}
     </div>
     <div style={{ display: "flex", gap: 9, flexWrap: "wrap", marginBottom: 12 }}>
       <div style={{ position: "relative", flex: "1 1 300px" }}><Search size={15} style={{ position: "absolute", left: 11, top: 12, color: "#94a3b8" }}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search customer, contract, postcode or product" style={{ width: "100%", boxSizing: "border-box", height: 38, border: "1px solid #d7dee8", borderRadius: 7, padding: "0 12px 0 34px", fontSize: 11 }}/></div>
@@ -124,7 +124,7 @@ export default function XeroInvoicesToMake({ onSelectDeal }) {
         <tbody>{filtered.map(row => <tr key={row.id} onClick={() => onSelectDeal?.(row)} style={{ borderBottom: "1px solid #eef2f6", cursor: onSelectDeal ? "pointer" : "default" }}>
           <td style={{ padding: "10px 12px" }}><div style={{ color: "#1e293b", fontWeight: 700 }}>{row.customer_name || "Unnamed customer"}</div><div style={{ color: "#94a3b8", marginTop: 3 }}>{row.contract_number || "No contract"} · {row.postcode || "No postcode"}</div></td>
           <td style={{ padding: "10px 12px", color: "#64748b", whiteSpace: "nowrap" }}>{row.sale_date ? new Date(row.sale_date).toLocaleDateString("en-GB") : "—"}</td>
-          <td style={{ padding: "10px 12px", fontWeight: 650 }}>{money(row.net_value)}</td>
+          <td style={{ padding: "10px 12px", fontWeight: 650 }}>{money(row.deal_value)}</td>
           <td style={{ padding: "10px 12px", fontWeight: 650 }}>{money(row.xeroNet)}</td>
           <td style={{ padding: "10px 12px", fontWeight: 750, color: row.needsInvoice ? "#b54708" : row.overInvoiced ? "#b42318" : "#067647" }}>{money(row.difference)}</td>
           <td style={{ padding: "10px 12px", color: "#64748b" }}>{row.invoiceCount} invoice{row.invoiceCount === 1 ? "" : "s"} · {row.creditCount} credit{row.creditCount === 1 ? "" : "s"}</td>
