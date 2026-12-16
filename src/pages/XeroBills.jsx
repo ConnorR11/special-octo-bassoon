@@ -86,13 +86,18 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
       const contactIds=[...new Set(allOrders.map(po=>po.contact_id).filter(Boolean))];
       const relevantBills=[];
       for(let i=0;i<contactIds.length;i+=100){
-        const {data:bills,error:billsError}=await supabase.from("xero_documents")
-          .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
-          .eq("document_type","ACCPAY")
-          .in("contact_id",contactIds.slice(i,i+100))
-          .order("document_date",{ascending:false});
-        if(billsError) throw billsError;
-        relevantBills.push(...(bills||[]));
+        const supplierBatch=contactIds.slice(i,i+100);
+        for(let from=0;;from+=pageSize){
+          const {data:bills,error:billsError}=await supabase.from("xero_documents")
+            .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
+            .eq("document_type","ACCPAY")
+            .in("contact_id",supplierBatch)
+            .order("document_date",{ascending:false})
+            .range(from,from+pageSize-1);
+          if(billsError) throw billsError;
+          relevantBills.push(...(bills||[]));
+          if(!bills||bills.length<pageSize) break;
+        }
       }
       setSupplierBills(relevantBills);
     } else {
