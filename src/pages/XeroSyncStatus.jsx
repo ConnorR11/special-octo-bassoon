@@ -10,7 +10,8 @@ const types = [
   { key: "ACCREC", label: "Sales invoices", fn: "xero-sync-sales-invoices", event: "sales_invoice_sync" },
   { key: "ACCPAY", label: "Supplier bills", fn: "xero-sync-supplier-bills", event: "supplier_bill_sync" },
   { key: "PURCHASEORDER", label: "Purchase orders", fn: "xero-sync-purchase-orders", event: "purchase_order_sync" },
-  { key: "ACCRECCREDIT", label: "Credit notes", fn: "xero-sync-sales-credit-notes", event: "sales_credit_note_sync" },
+  { key: "ACCRECCREDIT", label: "Sales credit notes", fn: "xero-sync-sales-credit-notes", event: "sales_credit_note_sync" },
+  { key: "ACCPAYCREDIT", label: "Supplier credit notes", fn: "xero-sync-supplier-credit-notes", event: "supplier_credit_note_sync" },
   { key: "MANUALJOURNAL", label: "Manual journals", fn: "xero-sync-financial-records", event: "manual_journal_sync", generic: true },
 ];
 
