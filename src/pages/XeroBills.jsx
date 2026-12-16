@@ -445,7 +445,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const poNetAmount = po => po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
 
   return <section style={{maxWidth:1400}}>
-    {!embeddedPurchaseOrdersOnly && <DigitalPageHeader title="Xero Bills" subtitle="Manage money in, money out, purchase orders and supplier product costs from Xero." />}
+    <DigitalPageHeader title={embeddedPurchaseOrdersOnly ? "Purchase Orders" : "Xero Bills"} subtitle={embeddedPurchaseOrdersOnly ? "Manage supplier purchase orders, match invoices and allocate order lines to CRM deals." : "Manage money in, money out, purchase orders and supplier product costs from Xero."} />
     {notice && <div style={{margin:"16px 0",padding:14,borderRadius:8,background:"#eaf7ef",color:"#17643a"}}>{notice}</div>}
     {error && <div role="alert" style={{margin:"16px 0",padding:14,borderRadius:8,background:"#fff0f0",color:"#a12626"}}>{error}</div>}
     {!embeddedPurchaseOrdersOnly && <div style={{marginTop:18,padding:24,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
