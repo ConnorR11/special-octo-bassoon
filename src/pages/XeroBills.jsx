@@ -83,14 +83,19 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
       setSupplierBillLines([]);
       setSalesInvoices([]);
       setSalesInvoiceLines([]);
-      // Supplier invoices are linked to CRM deals by their line-level deal_id.
-      // Do not restrict by PO supplier: a deal can have invoices from several suppliers.
+      // Only Product-category supplier bill/credit-note lines allocated to deals
+      // should contribute to PO invoice reporting. Fitter, sales and other categories are excluded.
+      const {data:productNominals,error:nominalError}=await supabase.from("xero_nominal_codes")
+        .select("code").eq("category","Product");
+      if(nominalError) throw nominalError;
+      const productCodes=(productNominals||[]).map(row=>String(row.code));
       const allocatedDealIds=[...new Set(allLines.map(line=>line.deal_id).filter(Boolean))];
       const relevantBillLines=[];
       for(let i=0;i<allocatedDealIds.length;i+=100){
         const {data:lines,error:linesError}=await supabase.from("xero_document_lines")
-          .select("id,document_id,deal_id,description,item_code,line_amount")
-          .in("deal_id",allocatedDealIds.slice(i,i+100));
+          .select("id,document_id,deal_id,description,item_code,line_amount,account_code")
+          .in("deal_id",allocatedDealIds.slice(i,i+100))
+          .in("account_code",productCodes);
         if(linesError) throw linesError;
         relevantBillLines.push(...(lines||[]));
       }
@@ -345,7 +350,14 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     const invoiceMap = new Map();
     purchaseOrders.forEach(po => po.supplierInvoices.forEach(invoice => invoiceMap.set(invoice.id, invoice)));
     const supplierInvoices = [...invoiceMap.values()];
-    const supplierInvoiceTotal = supplierInvoices.reduce((sum, invoice) => sum + Number(invoice.sub_total ?? (Number(invoice.total || 0) - Number(invoice.total_tax || 0))), 0);
+    const productLineTotals = new Map();
+    supplierBillLines.filter(line=>line.deal_id===deal.id).forEach(line=>{
+      productLineTotals.set(line.document_id,(productLineTotals.get(line.document_id)||0)+Number(line.line_amount||0));
+    });
+    const supplierInvoiceTotal = supplierInvoices.reduce((sum, invoice) => {
+      const amount=productLineTotals.get(invoice.id)||0;
+      return sum + (invoice.document_type==="ACCPAYCREDIT" ? -Math.abs(amount) : amount);
+    },0);
     return { ...deal, poCount: total.poIds.size, poCost: total.poCost, poLineCosts: total.poLineCosts, purchaseOrders, supplierInvoices, supplierInvoiceTotal, poCostPercent: netValue > 0 ? total.poCost / netValue * 100 : null };
   }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);
   // Supplier summary: count distinct linked jobs and sum each eligible PO's
