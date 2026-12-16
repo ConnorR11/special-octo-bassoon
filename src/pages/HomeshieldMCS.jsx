@@ -695,29 +695,6 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
               </div>}
             </td>
           </tr>
-          {doc.ref === "CC19" && supplierInvoicesExpanded && <tr>
-            <td colSpan={5} style={{padding:"10px 12px 14px 9%",background:"#f8fafc",borderBottom:"1px solid #d0d5dd"}}>
-              <div style={{border:"1px solid #e4e7ec",borderRadius:7,overflowX:"auto",background:"#fff"}}>
-                <table style={{width:"100%",borderCollapse:"collapse",fontSize:11}}>
-                  <thead><tr style={{background:"#fafafa",color:"#667085",textAlign:"left"}}>
-                    {["Invoice number","Supplier","Created date","Status","Open in Xero"].map(heading=><th key={heading} style={{padding:"8px 10px",borderBottom:"1px solid #e4e7ec",whiteSpace:"nowrap"}}>{heading}</th>)}
-                  </tr></thead>
-                  <tbody>{supplierInvoices.map(invoice=>{
-                    const status = String(invoice.status || "UNKNOWN").toUpperCase()
-                    const paid = status === "PAID"
-                    const label = status === "AUTHORISED" ? "Authorised" : status === "PAID" ? "Paid" : status === "SUBMITTED" ? "Submitted" : status.charAt(0) + status.slice(1).toLowerCase()
-                    return <tr key={invoice.id}>
-                      <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{invoice.document_number || invoice.reference || "Supplier invoice"}</td>
-                      <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{invoice.contact_name || "—"}</td>
-                      <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{formatStorageDate(invoice.created_at || invoice.document_date)}</td>
-                      <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",color:paid?"#067647":"#475467"}}>{label}</td>
-                      <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{invoice.xero_url ? <a href={invoice.xero_url} target="_blank" rel="noopener noreferrer" style={{color:"#175cd3",textDecoration:"none"}}>Open invoice</a> : "—"}</td>
-                    </tr>
-                  })}</tbody>
-                </table>
-              </div>
-            </td>
-          </tr>}
           {doc.ref === "CC19" && supplierInvoicesExpanded && (supplierInvoicesLoading
             ? <tr><td colSpan={5} style={{...cellStyle,color:"#667085",fontSize:11}}>Loading material invoices and credit notes…</td></tr>
             : supplierInvoices.map(invoice=>{
