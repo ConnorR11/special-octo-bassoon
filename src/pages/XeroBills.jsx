@@ -271,7 +271,8 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
-  const visibleOrders = orders;
+  const allocatedPoIds = new Set(poLines.filter(line => line.deal_id).map(line => line.document_id));
+  const visibleOrders = orders.filter(po => !allocatedPoIds.has(po.id));
   // Deal-to-PO reporting uses only the explicit deal_id stored on PO lines.
   const eligibleOrders = orders.filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()));
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
@@ -511,7 +512,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
         {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
           {[
-            ["allocate","Allocate POs",orders.length],
+            ["allocate","Allocate POs",visibleOrders.length],
             ["deals","Deals with POs",dealCostRows.length],
           ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActivePoTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activePoTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activePoTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
         </div>
