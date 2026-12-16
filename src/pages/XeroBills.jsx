@@ -266,12 +266,13 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const linkedPoIds = new Set(poLines.filter(line => line.deal_id).map(line => line.document_id));
   const unlinkedOrders = orders.filter(po => !linkedPoIds.has(po.id));
   const cents = value => Math.round(Number(value || 0) * 100);
-  const findInvoice = po => supplierBills.find(bill => {
+  const findInvoices = po => supplierBills.filter(bill => {
     if (!po.contact_id || bill.contact_id !== po.contact_id) return false;
     const ref = String(bill.reference || "").toLowerCase();
     return (po.document_number && ref.includes(String(po.document_number).toLowerCase())) ||
       (po.reference && ref.includes(String(po.reference).toLowerCase()));
   });
+  const findInvoice = po => findInvoices(po)[0] || null;
   const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
@@ -301,9 +302,15 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     const netValue = Number(deal.net_value || 0);
     const purchaseOrders = [...total.poIds].map(poId => {
       const po = eligiblePoById.get(poId);
-      return po ? { ...po, lineCost: total.poLineCosts.get(poId) || 0 } : null;
+      if (!po) return null;
+      const invoices = findInvoices(po);
+      return { ...po, lineCost: total.poLineCosts.get(poId) || 0, supplierInvoices: invoices };
     }).filter(Boolean).sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")));
-    return { ...deal, poCount: total.poIds.size, poCost: total.poCost, poLineCosts: total.poLineCosts, purchaseOrders, poCostPercent: netValue > 0 ? total.poCost / netValue * 100 : null };
+    const invoiceMap = new Map();
+    purchaseOrders.forEach(po => po.supplierInvoices.forEach(invoice => invoiceMap.set(invoice.id, invoice)));
+    const supplierInvoices = [...invoiceMap.values()];
+    const supplierInvoiceTotal = supplierInvoices.reduce((sum, invoice) => sum + Number(invoice.sub_total ?? (Number(invoice.total || 0) - Number(invoice.total_tax || 0))), 0);
+    return { ...deal, poCount: total.poIds.size, poCost: total.poCost, poLineCosts: total.poLineCosts, purchaseOrders, supplierInvoices, supplierInvoiceTotal, poCostPercent: netValue > 0 ? total.poCost / netValue * 100 : null };
   }).filter(deal => deal.poCount > 0).sort((a,b) => b.poCost - a.poCost);
   // Supplier summary: count distinct linked jobs and sum each eligible PO's
   // net subtotal once (never sum line values to avoid duplicate inflation).
@@ -507,31 +514,6 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
           {syncResult && <div><div style={{fontSize:12,color:"#667085"}}>API calls this run</div><div style={{fontSize:26,fontWeight:700,color:"#172b3a"}}>{syncResult.apiCalls}</div></div>}
         </div>
         {syncResult && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>{syncResult.complete ? "Sync complete" : "Batch complete — next batch available"} · {syncResult.lineCount || 0} line items processed</div>}
-        <div style={{marginTop:22,marginBottom:18}}>
-          <div style={{fontSize:16,fontWeight:700,color:"#172b3a",marginBottom:10}}>Supplier PO summary <span style={{fontSize:12,fontWeight:500,color:"#667085"}}>(excluding VAT · all statuses except deleted)</span></div>
-          <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
-            <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
-              <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
-                {["Supplier",...supplierStatuses.map(status=>status+" POs"),"PO value (ex VAT)","Jobs","Value per matched job"].map(h=><th key={h} style={{padding:"10px 12px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}
-              </tr></thead>
-              <tbody>{supplierSummary.length ? supplierSummary.map(row=><tr key={row.supplier}>
-                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",fontWeight:600}}>{row.supplier}</td>
-                {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{(row.statusCounts[status] || 0).toLocaleString("en-GB")}</td>)}
-                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(row.poValue,"GBP")}</td>
-                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2"}}>{row.jobs.toLocaleString("en-GB")}</td>
-                <td style={{padding:"10px 12px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{row.valuePerMatchedJob == null ? "—" : money(row.valuePerMatchedJob,"GBP")}</td>
-              </tr>) : <tr><td colSpan={supplierStatuses.length+4} style={{padding:14,textAlign:"center",color:"#667085"}}>No purchase orders available.</td></tr>}</tbody>
-              {supplierSummary.length>0 && <tfoot><tr style={{background:"#f8fafc",fontWeight:700}}>
-                <td style={{padding:"10px 12px"}}>Total</td>
-                {supplierStatuses.map(status=><td key={status} style={{padding:"10px 12px",textAlign:"center"}}>{supplierOrders.filter(po=>String(po.status || "UNKNOWN").trim().toUpperCase()===status).length.toLocaleString("en-GB")}</td>)}
-                <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{money(supplierSummary.reduce((sum,row)=>sum+row.poValue,0),"GBP")}</td>
-                <td style={{padding:"10px 12px"}}>{supplierSummary.reduce((sum,row)=>sum+row.jobs,0).toLocaleString("en-GB")}</td>
-                <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>{(() => { const supplierJobCount = supplierSummary.reduce((sum,row)=>sum+row.jobs,0); const matchedValue = supplierSummary.reduce((sum,row)=>sum+row.matchedPoValue,0); return supplierJobCount > 0 ? money(matchedValue / supplierJobCount,"GBP") : "—"; })()}</td>
-              </tr></tfoot>}
-            </table>
-          </div>
-        </div>
-
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:22,borderBottom:"1px solid #e5e7eb"}}>
           {[
             ["unlinked","POs Not Linked to Deal",unlinkedOrders.length],
@@ -648,60 +630,65 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
           </React.Fragment>) : <tr><td colSpan="6" style={{padding:20,textAlign:"center",color:"#667085"}}>No deals have PO lines allocated yet.</td></tr>}</tbody>
         </table>
       </div>}
-      {activeTab === "purchase_orders" && ["unlinked","mismatch","matched"].includes(activePoTab) && <div style={{overflowX:"auto",marginTop:20}}>
-        <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
-          <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
-            {["PO number","Supplier","Reference","Order date","Delivery date","Status","Total","Deal allocation"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {visibleOrders.length ? visibleOrders.map(po=>{
-              const lines = poLines.filter(line=>line.document_id===po.id);
-              return <React.Fragment key={po.id}>
+      {activeTab === "purchase_orders" && <div style={{marginTop:20}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",marginBottom:14}}>
+          <div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Deals with allocated purchase orders</div><div style={{fontSize:13,color:"#667085",marginTop:5}}>Purchase order allocations and supplier invoices matched by supplier and PO reference. Values exclude VAT.</div></div>
+          <div style={{fontSize:13,color:"#475467",fontWeight:650}}>{dealCostRows.length.toLocaleString("en-GB")} deals</div>
+        </div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>
+              {["Contract","Customer","Purchase orders","PO total (ex VAT)","Supplier invoices","Invoice total (ex VAT)"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}
+            </tr></thead>
+            <tbody>{dealCostRows.length ? dealCostRows.map(deal=>{
+              const expanded=!!expandedPo["deal:"+deal.id];
+              return <React.Fragment key={deal.id}>
                 <tr>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650,whiteSpace:"nowrap"}}>{po.document_number || "—"}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name || "—"}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference || "—"}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date || "—"}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.delivery_date || "—"}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status || "—"}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(poNetAmount(po),po.currency_code)}</td>
-                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",minWidth:290}}>
-                    <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
-                      <input
-                        aria-label={"Search deal for purchase order " + (po.document_number || "")}
-                        type="text"
-                        placeholder="Search name, postcode or contract…"
-                        value={activeAllocationPo === po.id ? allocationSearch : ""}
-                        disabled={savingLine==="po:"+po.id}
-                        onFocus={()=>{setActiveAllocationPo(po.id);setAllocationSearch("");setAllocationResults([]);setSelectedAllocationDeal(null);}}
-                        onChange={e=>searchAllocationDeals(e.target.value,po.id)}
-                        style={{width:260,maxWidth:"100%",padding:7,border:"1px solid #d0d5dd",borderRadius:6}}
-                      />
-                      <button type="button" disabled={savingLine==="po:"+po.id || !lines.length || activeAllocationPo!==po.id || !selectedAllocationDeal} onClick={()=>allocateWholePo(po.id,selectedAllocationDeal)} style={{border:"1px solid #13a06f",borderRadius:6,padding:"6px 8px",background:"#effaf4",color:"#13734f",cursor:"pointer",fontWeight:650}}>Apply to all</button>
-                    </div>
-                    {activeAllocationPo === po.id && allocationSearch.trim().length >= 2 && <div style={{marginTop:6,maxHeight:190,overflowY:"auto",border:"1px solid #e5e7eb",borderRadius:6,background:"#fff"}}>
-                      {allocationSearching ? <div style={{padding:10,color:"#667085",fontSize:12}}>Searching deals…</div> : allocationResults.length ? allocationResults.map(deal=><button key={deal.id} type="button" onClick={()=>{setSelectedAllocationDeal(deal.id);setAllocationSearch((deal.contract_number||"No contract")+" · "+(deal.customer_name||"Unknown customer")+" · "+(deal.postcode||""));setAllocationResults([]);}} style={{display:"block",width:"100%",textAlign:"left",padding:"8px 10px",border:0,borderBottom:"1px solid #eef0f2",background:"#fff",cursor:"pointer",fontSize:12}}>{deal.contract_number || "No contract"} · {deal.customer_name || "Unknown customer"} · {deal.postcode || "No postcode"}</button>) : <div style={{padding:10,color:"#667085",fontSize:12}}>No matching deals found.</div>}
-                    </div>}
-                    <button type="button" onClick={()=>setExpandedPo(prev=>({...prev,[po.id]:!prev[po.id]}))} style={{marginTop:7,border:"1px solid #d0d5dd",borderRadius:6,padding:"6px 9px",background:"#fff",cursor:"pointer"}}>{expandedPo[po.id]?"Hide individual lines":`Individual lines (${lines.filter(line=>line.deal_id).length}/${lines.length})`}</button>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650,whiteSpace:"nowrap"}}>
+                    <button type="button" onClick={()=>setExpandedPo(prev=>({...prev,["deal:"+deal.id]:!prev["deal:"+deal.id]}))} aria-expanded={expanded} style={{display:"inline-flex",alignItems:"center",gap:7,border:0,padding:0,background:"transparent",color:"#13734f",fontWeight:700,cursor:"pointer"}}>
+                      <span style={{fontSize:11}}>{expanded?"▼":"▶"}</span>{deal.contract_number||"—"}
+                    </button>
                   </td>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2"}}>{deal.customer_name||"—"}</td>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{deal.poCount}</td>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap",fontWeight:650}}>{money(deal.poCost,"GBP")}</td>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",textAlign:"center"}}>{deal.supplierInvoices.length}</td>
+                  <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap",fontWeight:650}}>{money(deal.supplierInvoiceTotal,"GBP")}</td>
                 </tr>
-                {expandedPo[po.id] && <tr><td colSpan="8" style={{padding:14,background:"#f8fafc"}}>
-                  {lines.length ? <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
-                    <thead><tr style={{textAlign:"left",color:"#475467"}}>{["Description","Item code","Qty","Unit cost","Line total","Allocate to deal"].map(h=><th key={h} style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
-                    <tbody>{lines.map(line=><tr key={line.id}>
-                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.description || "—"}</td>
-                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.item_code || "—"}</td>
-                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{line.quantity ?? "—"}</td>
-                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.unit_amount,po.currency_code)}</td>
-                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb"}}>{money(line.line_amount,po.currency_code)}</td>
-                      <td style={{padding:8,borderBottom:"1px solid #e5e7eb",minWidth:280}}><ContractDealSearch deals={deals} selectedDealId={line.deal_id} disabled={savingLine===line.id} onSelect={dealId=>allocateLine(line.id,dealId)} /></td>
-                    </tr>)}</tbody>
-                  </table> : <div style={{color:"#667085"}}>No line items imported for this PO.</div>}
+                {expanded && <tr><td colSpan="6" style={{padding:"14px 16px 18px",background:"#f8fafc",borderBottom:"1px solid #e5e7eb"}}>
+                  <div style={{fontSize:13,fontWeight:700,color:"#344054",marginBottom:8}}>PURCHASE ORDERS ({deal.purchaseOrders.length})</div>
+                  <div style={{overflowX:"auto",marginBottom:18}}>
+                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,background:"#fff"}}>
+                      <thead><tr style={{textAlign:"left",background:"#f1f5f9",color:"#475467"}}>{["PO number","Supplier","Reference","Order date","Status","Allocated amount (ex VAT)"].map(h=><th key={h} style={{padding:"9px 10px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+                      <tbody>{deal.purchaseOrders.map(po=><tr key={po.id}>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{po.document_number||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap",fontWeight:650}}>{money(po.lineCost,po.currency_code)}</td>
+                      </tr>)}</tbody>
+                    </table>
+                  </div>
+                  <div style={{fontSize:13,fontWeight:700,color:"#344054",marginBottom:8}}>SUPPLIER INVOICES ({deal.supplierInvoices.length})</div>
+                  <div style={{overflowX:"auto"}}>
+                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,background:"#fff"}}>
+                      <thead><tr style={{textAlign:"left",background:"#f1f5f9",color:"#475467"}}>{["Invoice number","Supplier","Reference","Invoice date","Status","Amount (ex VAT)"].map(h=><th key={h} style={{padding:"9px 10px",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+                      <tbody>{deal.supplierInvoices.length?deal.supplierInvoices.map(invoice=><tr key={invoice.id}>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{invoice.document_number||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{invoice.contact_name||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{invoice.reference||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{invoice.document_date||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{invoice.status||"—"}</td>
+                        <td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{money(invoice.sub_total ?? (Number(invoice.total||0)-Number(invoice.total_tax||0)),invoice.currency_code)}</td>
+                      </tr>):<tr><td colSpan="6" style={{padding:12,textAlign:"center",color:"#667085"}}>No supplier invoices matched to these purchase orders.</td></tr>}</tbody>
+                    </table>
+                  </div>
                 </td></tr>}
               </React.Fragment>
-            }) : <tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading ? "Loading purchase orders…" : activePoTab === "unlinked" ? "No unlinked purchase orders." : activePoTab === "mismatch" ? "No invoices with a different total found." : "No matching invoices found."}</td></tr>}
-          </tbody>
-        </table>
+            }) : <tr><td colSpan="6" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading?"Loading allocated purchase orders…":"No deals have purchase orders allocated yet."}</td></tr>}</tbody>
+          </table>
+        </div>
       </div>}
       {activeTab === "purchase_orders" && orderCount>orders.length && <div style={{marginTop:10,fontSize:12,color:"#667085"}}>Showing the latest {orders.length} of {orderCount} purchase orders.</div>}
     </div>}
