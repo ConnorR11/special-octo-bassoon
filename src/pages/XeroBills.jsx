@@ -79,66 +79,84 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     }
     setPoLines(allLines);
 
-    const allBills = [];
-    for (let from = 0; ; from += pageSize) {
-      const { data: bills, error: billsError } = await supabase.from("xero_documents")
-        .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
-        .eq("document_type", "ACCPAY")
-        .order("document_date", { ascending: false })
-        .range(from, from + pageSize - 1);
-      if (billsError) throw billsError;
-      allBills.push(...(bills || []));
-      if (!bills || bills.length < pageSize) break;
-    }
-    setSupplierBills(allBills);
-
-    const allBillLines = [];
-    const billIds = allBills.map(row => row.id);
-    for (let i = 0; i < billIds.length; i += 100) {
-      const idBatch = billIds.slice(i, i + 100);
-      for (let from = 0; ; from += pageSize) {
-        const { data: lines, error: linesError } = await supabase
-          .from("xero_document_lines")
-          .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,tax_amount,account_code")
-          .in("document_id", idBatch)
-          .range(from, from + pageSize - 1);
-        if (linesError) throw linesError;
-        allBillLines.push(...(lines || []));
-        if (!lines || lines.length < pageSize) break;
+    if (embeddedPurchaseOrdersOnly) {
+      setSupplierBillLines([]);
+      setSalesInvoices([]);
+      setSalesInvoiceLines([]);
+      const contactIds=[...new Set(allOrders.map(po=>po.contact_id).filter(Boolean))];
+      const relevantBills=[];
+      for(let i=0;i<contactIds.length;i+=100){
+        const {data:bills,error:billsError}=await supabase.from("xero_documents")
+          .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
+          .eq("document_type","ACCPAY")
+          .in("contact_id",contactIds.slice(i,i+100))
+          .order("document_date",{ascending:false});
+        if(billsError) throw billsError;
+        relevantBills.push(...(bills||[]));
       }
-    }
-    setSupplierBillLines(allBillLines);
-
-    const allInvoices = [];
-    for (let from = 0; ; from += pageSize) {
-      const { data: invoices, error: invoicesError } = await supabase.from("xero_documents")
-        .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
-        .eq("document_type", "ACCREC")
-        .neq("status", "DELETED")
-        .order("document_date", { ascending: false })
-        .range(from, from + pageSize - 1);
-      if (invoicesError) throw invoicesError;
-      allInvoices.push(...(invoices || []));
-      if (!invoices || invoices.length < pageSize) break;
-    }
-    setSalesInvoices(allInvoices);
-
-    const allInvoiceLines = [];
-    const invoiceIds = allInvoices.map(row => row.id);
-    for (let i = 0; i < invoiceIds.length; i += 100) {
-      const idBatch = invoiceIds.slice(i, i + 100);
+      setSupplierBills(relevantBills);
+    } else {
+      const allBills = [];
       for (let from = 0; ; from += pageSize) {
-        const { data: lines, error: linesError } = await supabase
-          .from("xero_document_lines")
-          .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,tax_amount")
-          .in("document_id", idBatch)
+        const { data: bills, error: billsError } = await supabase.from("xero_documents")
+          .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
+          .eq("document_type", "ACCPAY")
+          .order("document_date", { ascending: false })
           .range(from, from + pageSize - 1);
-        if (linesError) throw linesError;
-        allInvoiceLines.push(...(lines || []));
-        if (!lines || lines.length < pageSize) break;
+        if (billsError) throw billsError;
+        allBills.push(...(bills || []));
+        if (!bills || bills.length < pageSize) break;
       }
+      setSupplierBills(allBills);
+
+      const allBillLines = [];
+      const billIds = allBills.map(row => row.id);
+      for (let i = 0; i < billIds.length; i += 100) {
+        const idBatch = billIds.slice(i, i + 100);
+        for (let from = 0; ; from += pageSize) {
+          const { data: lines, error: linesError } = await supabase
+            .from("xero_document_lines")
+            .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,tax_amount,account_code")
+            .in("document_id", idBatch)
+            .range(from, from + pageSize - 1);
+          if (linesError) throw linesError;
+          allBillLines.push(...(lines || []));
+          if (!lines || lines.length < pageSize) break;
+        }
+      }
+      setSupplierBillLines(allBillLines);
+
+      const allInvoices = [];
+      for (let from = 0; ; from += pageSize) {
+        const { data: invoices, error: invoicesError } = await supabase.from("xero_documents")
+          .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
+          .eq("document_type", "ACCREC")
+          .neq("status", "DELETED")
+          .order("document_date", { ascending: false })
+          .range(from, from + pageSize - 1);
+        if (invoicesError) throw invoicesError;
+        allInvoices.push(...(invoices || []));
+        if (!invoices || invoices.length < pageSize) break;
+      }
+      setSalesInvoices(allInvoices);
+
+      const allInvoiceLines = [];
+      const invoiceIds = allInvoices.map(row => row.id);
+      for (let i = 0; i < invoiceIds.length; i += 100) {
+        const idBatch = invoiceIds.slice(i, i + 100);
+        for (let from = 0; ; from += pageSize) {
+          const { data: lines, error: linesError } = await supabase
+            .from("xero_document_lines")
+            .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,tax_amount")
+            .in("document_id", idBatch)
+            .range(from, from + pageSize - 1);
+          if (linesError) throw linesError;
+          allInvoiceLines.push(...(lines || []));
+          if (!lines || lines.length < pageSize) break;
+        }
+      }
+      setSalesInvoiceLines(allInvoiceLines);
     }
-    setSalesInvoiceLines(allInvoiceLines);
 
     const allDeals = [];
     for (let from = 0; ; from += pageSize) {
@@ -151,10 +169,12 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
       if (!dealRows || dealRows.length < pageSize) break;
     }
     setDeals(allDeals);
-    const { data: nominalRows, error: nominalError } = await supabase.from("xero_nominal_codes").select("code,name,category");
-    if (nominalError) throw nominalError;
-    setNominalCodes(Object.fromEntries((nominalRows || []).map(row => [String(row.code), row.name])));
-    setNominalCategories(Object.fromEntries((nominalRows || []).filter(row => row.category && String(row.category).trim()).map(row => [String(row.code), row.category])));
+    if (!embeddedPurchaseOrdersOnly) {
+      const { data: nominalRows, error: nominalError } = await supabase.from("xero_nominal_codes").select("code,name,category");
+      if (nominalError) throw nominalError;
+      setNominalCodes(Object.fromEntries((nominalRows || []).map(row => [String(row.code), row.name])));
+      setNominalCategories(Object.fromEntries((nominalRows || []).filter(row => row.category && String(row.category).trim()).map(row => [String(row.code), row.category])));
+    }
   }
 
   async function loadStatus() {
