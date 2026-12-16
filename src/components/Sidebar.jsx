@@ -73,6 +73,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
       xero: 4,
       "xero-management-reports": 4,
       "xero-sync-status": 4,
+      "xero-invoices-to-make": 4,
       permissions: 4,
       "solar-timeline": 4,
       "solar-pipeline": 4,
@@ -211,7 +212,8 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
               <NavItem icon={PoundSterling} label="Revenue" disabled/>
               <NavItem icon={CreditCard} label="Job Balances" active={isActive("job-balances")} onClick={() => navigate("job-balances")} disabled={!canAccessBalances} locked={!canAccessBalances}/>
               <NavItem icon={CreditCard} label="Payments" disabled/>
-              <NavItem icon={Receipt} label="Invoices" disabled/>\n
+              <NavItem icon={Receipt} label="Invoices" disabled/>
+              <NavItem icon={Receipt} label="Xero Invoices to Make" active={isActive("xero-invoices-to-make")} onClick={() => navigate("xero-invoices-to-make")}/>\n
             </Folder>
 
             <Folder visible={canSeeFolder("headOffice")} title="Head Office" icon={Building2} open={openFolders.headOffice} onClick={() => toggleFolder("headOffice")}>
