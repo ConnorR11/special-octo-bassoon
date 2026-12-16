@@ -125,7 +125,6 @@ export default function UnallocatedLines() {
       invoices: { functionName: "xero-sync-sales-invoices", label: "invoices" },
       bills: { functionName: "xero-sync-supplier-bills", label: "supplier bills" },
       credit_notes: { functionName: "xero-sync-sales-credit-notes", label: "sales credit notes" },
-      supplier_credit_notes: { functionName: "xero-sync-supplier-credit-notes", label: "supplier credit notes" },
       purchase_orders: { functionName: "xero-sync-purchase-orders", label: "purchase orders" }
     }[importType];
     setImporting(true);
@@ -215,7 +214,6 @@ export default function UnallocatedLines() {
           <option value="invoices">Sales invoices</option>
           <option value="bills">Supplier bills</option>
           <option value="credit_notes">Sales credit notes</option>
-          <option value="supplier_credit_notes">Supplier credit notes</option>
           <option value="purchase_orders">Purchase orders</option>
         </select>
         <button type="button" onClick={importNext250} disabled={importing || loading} style={{ padding: "9px 13px", border: 0, borderRadius: 7, background: "#13a06f", color: "#fff", fontWeight: 700, cursor: importing || loading ? "not-allowed" : "pointer", opacity: importing || loading ? 0.65 : 1 }}>{importing ? "Importing up to 250…" : "Import next 250"}</button>
