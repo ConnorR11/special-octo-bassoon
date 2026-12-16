@@ -50,7 +50,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     for (let from = 0; ; from += pageSize) {
       const { data, error: queryError } = await supabase
         .from("xero_documents")
-        .select("id,xero_document_id,document_number,reference,status,contact_name,document_date,delivery_date,currency_code,sub_total,total_tax,total,has_attachments")
+        .select("id,xero_document_id,document_number,reference,status,contact_id,contact_name,document_date,delivery_date,currency_code,sub_total,total_tax,total,has_attachments")
         .eq("document_type", "PURCHASEORDER")
         .neq("status", "DELETED")
         .order("document_date", { ascending: false })
@@ -78,11 +78,6 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
       }
     }
     setPoLines(allLines);
-
-    if (embeddedPurchaseOrdersOnly) {
-      setSupplierBills([]); setSupplierBillLines([]); setSalesInvoices([]); setSalesInvoiceLines([]); setDeals([]); setNominalCodes({}); setNominalCategories({});
-      return;
-    }
 
     const allBills = [];
     for (let from = 0; ; from += pageSize) {
