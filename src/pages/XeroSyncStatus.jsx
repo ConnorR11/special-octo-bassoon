@@ -200,19 +200,18 @@ export default function XeroSyncStatus() {
           <button className="btn btn-secondary" onClick={async () => { await loadConnection(); await load(true); }}>Refresh status</button>
         </div>
       </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "18px 0" }}>
-        <div style={{ color: "#64748b", fontSize: 13 }}>Live totals from Xero documents stored in the CRM.</div>
-        <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
-      </div>
       {error && <div style={{ background: "#fef2f2", color: "#991b1b", border: "1px solid #fecaca", padding: 12, borderRadius: 8, marginBottom: 14 }}>{error}</div>}
       {notice && <div style={{ background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", padding: 12, borderRadius: 8, marginBottom: 14 }}>{notice}</div>}
-      <div className="card" style={{ padding: 18, marginBottom: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
-        <div><div style={{ fontWeight: 700, fontSize: 16 }}>Import all Xero records</div><div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs each available import in sequence: sales invoices, supplier bills, purchase orders, credit notes, manual journals.</div></div>
-        <button className="btn btn-primary" onClick={runAllImports} disabled={!!running || loading || !connection?.connected}>{running === "ALL" ? "Importing all records…" : "Import all"}</button>
-      </div>
       <section className="card" style={{ padding: 18, marginBottom: 18 }}>
-        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 12, marginBottom: 14 }}>
-          <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 14 }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>Import all Xero records</div>
+            <div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs each available import in sequence: sales invoices, supplier bills, purchase orders, credit notes and manual journals.</div>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
+            <button className="btn btn-primary" onClick={runAllImports} disabled={!!running || loading || !connection?.connected}>{running === "ALL" ? "Importing all records…" : "Import all"}</button>
+          </div>
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 1050 }}>
@@ -251,13 +250,15 @@ export default function XeroSyncStatus() {
               <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
                 <td style={{ padding: "12px 9px" }}>Total</td>
                 <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading ? "…" : number(totalImported)}</td>
-                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</td><td colSpan="6" style={{ padding: "12px 9px", color: "#64748b", fontWeight: 400 }}>Estimated remaining total across document types with an available estimate. Totals count documents currently stored in the CRM.</td>
+                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</td><td colSpan="6" style={{ padding: "12px 9px" }}></td>
               </tr>
             </tbody>
           </table>
         </div>
+        <div style={{ color: "#64748b", fontSize: 12, marginTop: 12, paddingTop: 12, borderTop: "1px solid #edf0f3" }}>
+          Estimated remaining is based on Xero pagination where available, not an exact lifetime reconciliation. Imported totals count documents currently stored in the CRM.
+        </div>
       </section>
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Imported totals count documents already saved in the CRM. Remaining is an estimate based on Xero pagination where available, not an exact lifetime reconciliation.</p>
       <div style={{ marginTop: 24 }}>
         <XeroBills embeddedPurchaseOrdersOnly />
       </div>
