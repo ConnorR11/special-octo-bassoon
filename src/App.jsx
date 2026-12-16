@@ -65,6 +65,7 @@ import SolarTimeline from "./pages/SolarTimeline"
 import XeroManagementReports from "./pages/XeroManagementReports"
 import UnallocatedLines from "./pages/UnallocatedLines"
 import XeroSyncStatus from "./pages/XeroSyncStatus"
+import XeroBills from "./pages/XeroBills"
 import XeroInvoicesToMake from "./pages/XeroInvoicesToMake"
 
 const DEALS_PAGE_SIZE = 50
@@ -143,7 +144,7 @@ function App() {
 
   useEffect(() => {
     if (!session || !profileLoaded) return
-    const restrictedPages = { xero: 4, "xero-management-reports": 4, "xero-sync-status": 4, "xero-invoices-to-make": 4, "sales-performance": 2, "marketing-dashboard": 3, "canvasser-kpi": 3, balances: 4, "job-balances": 4, mi: 4, seo: 4, reviews: 4, users: 4, permissions: 4, tasks: 4, "daily-reports": 4, hotkeys: 4, templates: 4, "ecof-template": 4, "integration-logs": 4, pronto: 4, global: 4, "outstanding-solar-surveys": 0, "solar-pipeline": 4, "solar-pipeline-kanban": 4, "quotes-to-work": 4, "digital-team": 4, sms: 4, "dno-applications": 4, "napit-sign-off": 4, "easy-mcs": 4, "homeshield-mcs": 4, plastics: 4 }
+    const restrictedPages = { xero: 4, "xero-management-reports": 4, "xero-sync-status": 4, "xero-invoices-to-make": 4, "purchase-orders": 4, "sales-performance": 2, "marketing-dashboard": 3, "canvasser-kpi": 3, balances: 4, "job-balances": 4, mi: 4, seo: 4, reviews: 4, users: 4, permissions: 4, tasks: 4, "daily-reports": 4, hotkeys: 4, templates: 4, "ecof-template": 4, "integration-logs": 4, pronto: 4, global: 4, "outstanding-solar-surveys": 0, "solar-pipeline": 4, "solar-pipeline-kanban": 4, "quotes-to-work": 4, "digital-team": 4, sms: 4, "dno-applications": 4, "napit-sign-off": 4, "easy-mcs": 4, "homeshield-mcs": 4, plastics: 4 }
     const requiredPermission = restrictedPages[page]
     const lacksPagePermission = page === "quotes-to-work"
       ? !canAccessQuotesToWork
@@ -208,7 +209,7 @@ function App() {
   function handleDealUpdated(updatedDeal){const excludedCommissionStages=new Set(["decline","customer cancelled","returned to sales","awaiting funds","on hold","pending cancellation"]);const stage=String(updatedDeal?.pipedrive_stage??"").trim().replace(/\s+/g," ").toLowerCase();const shouldRemoveFromCommissions=excludedCommissionStages.has(stage);setContracts(current=>current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setAllDeals(current=>current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setCommissionDeals(current=>shouldRemoveFromCommissions?current.filter(contract=>contract.id!==updatedDeal.id):current.map(contract=>contract.id===updatedDeal.id?updatedDeal:contract));setSelected(updatedDeal)}
 
   function handlePageChange(newPage) {
-    const requiredPermission={"job-balances":4,"sales-performance":4,"marketing-dashboard":3,"canvasser-kpi":3,balances:4,mi:4,seo:4,reviews:4,users:4,permissions:4,tasks:4,hotkeys:4,templates:4,"integration-logs":4,pronto:4,global:4,"data-clean":4 ,"solar-backend":4,"unit-analysis":4,"installations-performance":4,"quotes-to-work":4,"iwa-certificates":4,"digital-team":4,"dno-applications":4,"unit-work":4,"napit-sign-off":4,"easy-mcs":4,"homeshield-mcs":4,"solar-timeline":4,"xero-invoices-to-make":4,sms:4}[newPage]
+    const requiredPermission={"job-balances":4,"sales-performance":4,"marketing-dashboard":3,"canvasser-kpi":3,balances:4,mi:4,seo:4,reviews:4,users:4,permissions:4,tasks:4,hotkeys:4,templates:4,"integration-logs":4,pronto:4,global:4,"data-clean":4 ,"solar-backend":4,"unit-analysis":4,"installations-performance":4,"quotes-to-work":4,"iwa-certificates":4,"digital-team":4,"dno-applications":4,"unit-work":4,"napit-sign-off":4,"easy-mcs":4,"homeshield-mcs":4,"solar-timeline":4,"xero-invoices-to-make":4,"purchase-orders":4,sms:4}[newPage]
     if((requiredPermission&&effectivePermissionLevel<requiredPermission&&!(newPage==="quotes-to-work"&&canAccessQuotesToWork))||(newPage==="epvs-applications"&&!canSeeInstallationsFolder))return
     setSelected(null);setSelectedSourcePage("contracts");setSelectedAppointment(null);setPickupAppointment(null);setPage(newPage)
     if(newPage==="contracts"){setQuery("");setStatus("all");loadContracts(0,"","all")}
@@ -349,6 +350,8 @@ function App() {
     pageContent = <UnallocatedLines/>
   } else if (page === "xero-sync-status") {
     pageContent = <XeroSyncStatus/>
+  } else if (page === "purchase-orders") {
+    pageContent = <XeroBills embeddedPurchaseOrdersOnly />
   } else if (page === "xero-invoices-to-make") {
     pageContent = <XeroInvoicesToMake onSelectDeal={deal => handleDealSelect(deal, page)}/>
   } else if (page === "balances") {
