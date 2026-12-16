@@ -484,7 +484,7 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
         }
         const invoices = linkedDocuments
           .filter(document => ["ACCPAY", "ACCPAYCREDIT"].includes(document.document_type) && productInvoiceIds.has(document.id) && !["DELETED", "VOIDED", "DRAFT"].includes(String(document.status || "").toUpperCase()))
-          .sort((a, b) => String(b.document_date || "").localeCompare(String(a.document_date || "")))
+          .sort((a, b) => String(a.document_date || "").localeCompare(String(b.document_date || "")) || String(a.created_at || "").localeCompare(String(b.created_at || "")))
         if (active) {
           setPurchaseOrders(orders)
           setSupplierInvoices(invoices)
