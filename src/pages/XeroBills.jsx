@@ -299,7 +299,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const allocatedPoIds = new Set(poLines.filter(line => line.deal_id).map(line => line.document_id));
   const visibleOrders = orders.filter(po => !allocatedPoIds.has(po.id));
   // Deal-to-PO reporting uses only the explicit deal_id stored on PO lines.
-  const eligibleOrders = orders.filter(po => !["DRAFT", "DELETED"].includes(String(po.status || "").trim().toUpperCase()));
+  const eligibleOrders = orders.filter(po => String(po.status || "").trim().toUpperCase() !== "DELETED");
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
   const dealTotals = new Map();
   // Guard against the same Xero line being returned more than once across
@@ -494,7 +494,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
       {!embeddedPurchaseOrdersOnly && <div style={{display:"flex",gap:8,flexWrap:"wrap",borderBottom:"1px solid #e5e7eb"}}>
         {[
           ["purchase_orders","Purchase Orders",orders.length],
-          ["deals","Deals with POs",dealCostRows.length],
+          ["deals",`Deals with POs (${dealCostRows.length} deals · ${dealCostRows.reduce((sum,deal)=>sum+deal.poCount,0)} POs)`,dealCostRows.length],
           ["products","Product Ordering",productRows.length],
         ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActiveTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activeTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activeTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
       </div>}
