@@ -181,6 +181,11 @@ export default function XeroSyncStatus() {
   useEffect(() => { loadNominalReconciliation(); }, [loadNominalReconciliation]);
 
   const totalImported = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
+  const totalRemaining = types.reduce((sum, type) => {
+    const value = logs[type.key]?.result?.remainingEstimate;
+    return sum + (value != null && Number.isFinite(Number(value)) ? Number(value) : 0);
+  }, 0);
+  const hasRemainingEstimate = types.some(type => logs[type.key]?.result?.remainingEstimate != null && Number.isFinite(Number(logs[type.key].result.remainingEstimate)));
 
   return (
     <div style={{ paddingBottom: 32 }}>
@@ -208,6 +213,7 @@ export default function XeroSyncStatus() {
       <section className="card" style={{ padding: 18, marginBottom: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
           <div><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents and accounting records currently stored in the CRM</div></div>
+          <div style={{ marginLeft: "auto", marginRight: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Estimated remaining total</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Across document types with an available estimate</div></div>
           <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
         </div>
         <div style={{ overflowX: "auto" }}>
@@ -247,7 +253,7 @@ export default function XeroSyncStatus() {
               <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
                 <td style={{ padding: "12px 9px" }}>Total</td>
                 <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading ? "…" : number(totalImported)}</td>
-                <td colSpan="7" style={{ padding: "12px 9px", color: "#64748b", fontWeight: 400 }}>Totals count documents currently stored in the CRM.</td>
+                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</td><td colSpan="6" style={{ padding: "12px 9px", color: "#64748b", fontWeight: 400 }}>Estimated remaining total across document types with an available estimate. Totals count documents currently stored in the CRM.</td>
               </tr>
             </tbody>
           </table>
