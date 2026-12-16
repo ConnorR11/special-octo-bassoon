@@ -100,6 +100,16 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
         }
       }
       setSupplierBills(relevantBills);
+      const relevantBillLines=[];
+      const relevantBillIds=relevantBills.map(bill=>bill.id);
+      for(let i=0;i<relevantBillIds.length;i+=100){
+        const {data:lines,error:linesError}=await supabase.from("xero_document_lines")
+          .select("id,document_id,description,item_code,line_amount")
+          .in("document_id",relevantBillIds.slice(i,i+100));
+        if(linesError) throw linesError;
+        relevantBillLines.push(...(lines||[]));
+      }
+      setSupplierBillLines(relevantBillLines);
     } else {
       const allBills = [];
       for (let from = 0; ; from += pageSize) {
@@ -288,9 +298,17 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const cents = value => Math.round(Number(value || 0) * 100);
   const findInvoices = po => supplierBills.filter(bill => {
     if (!po.contact_id || bill.contact_id !== po.contact_id) return false;
-    const ref = String(bill.reference || "").toLowerCase();
-    return (po.document_number && ref.includes(String(po.document_number).toLowerCase())) ||
-      (po.reference && ref.includes(String(po.reference).toLowerCase()));
+    const normalise = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const poNumber = normalise(po.document_number);
+    const poReference = normalise(po.reference);
+    const contractMatch = String(po.reference || "").match(/\bS\d{3,}\b/i)?.[0];
+    const headerMatch = (poNumber && normalise(bill.reference).includes(poNumber)) ||
+      (poReference && normalise(bill.reference).includes(poReference));
+    if (headerMatch) return true;
+    if (!contractMatch) return false;
+    const contract = contractMatch.toLowerCase();
+    return supplierBillLines.some(line => line.document_id === bill.id &&
+      [line.description,line.item_code].some(value => String(value || "").toLowerCase().includes(contract)));
   });
   const findInvoice = po => findInvoices(po)[0] || null;
   const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
