@@ -44,7 +44,9 @@ export default function XeroManagementReports({onSelectDeal}) {
       const {data:nominalRows,error:nominalError}=await supabase.from("xero_nominal_codes").select("code,name,category");
       if(nominalError) throw nominalError;
       if(live){setNominalCodes(Object.fromEntries((nominalRows||[]).map(row=>[String(row.code),row.name])));setNominalRows(nominalRows||[]);}
-      if(section==="profit-loss"){
+      if(section==="allocate-lines"){
+        if(live){setDocs([]);setLines([]);setDeals([]);setFullDataLoaded(false);}
+      } else if(section==="profit-loss"){
         const {data,error}=await supabase.from("xero_profit_loss_yearly").select("financial_year,section_key,category,amount,line_count,nominal_code,nominal_name").order("financial_year").order("section_key").order("category");
         if(error) throw error;
         if(live){setProfitLossRows(data||[]);}
@@ -313,7 +315,62 @@ export default function XeroManagementReports({onSelectDeal}) {
       .sort((a,b)=>Number(!a.hasInvoice)-Number(!b.hasInvoice)||Math.abs(b.variance)-Math.abs(a.variance));
   },[deals,lines,docMap,nominalRows]);
   const filteredInvoiceReconciliation=invoiceReconciliationRows.filter(d=>[d.customer_name,d.contract_number,d.postcode,d.product,d.invoiceNumbers].join(" ").toLowerCase().includes(search.toLowerCase()));
-  const allocationMatches=allocationSearch.trim()?deals.filter(deal=>[deal.contract_number,deal.customer_name,deal.postcode].some(value=>String(value||"").toLowerCase().includes(allocationSearch.trim().toLowerCase()))).slice(0,20):[];
+  const [allocationMatches,setAllocationMatches]=useState([]);
+  const [allocationSearching,setAllocationSearching]=useState(false);
+  const [allocationLoading,setAllocationLoading]=useState(false);
+  const searchAllocationDeals=async value=>{
+    setAllocationSearch(value);setAllocationDealId("");setAllocationMatches([]);
+    const term=String(value||"").trim();
+    if(term.length<2)return;
+    setAllocationSearching(true);
+    try{
+      const safe=term.replace(/[,%()]/g," ").trim();
+      const {data,error}=await supabase.from("deals")
+        .select("id,contract_number,customer_name,postcode,product,net_value,salesperson_name,branch,sale_date,pipedrive_stage")
+        .or("contract_number.ilike.%"+safe+"%,customer_name.ilike.%"+safe+"%,postcode.ilike.%"+safe+"%")
+        .order("sale_date",{ascending:false}).limit(25);
+      if(error)throw error;
+      setAllocationMatches(data||[]);
+    }catch(e){setError(e?.message||"Unable to search CRM deals.");}
+    finally{setAllocationSearching(false);}
+  };
+  const selectAllocationDeal=async deal=>{
+    setAllocationDealId(deal.id);setAllocationSearch(deal.contract_number||deal.customer_name||"");
+    setAllocationLoading(true);setError("");
+    try{
+      const {data:linkedLines,error:linkedError}=await supabase.from("xero_document_lines")
+        .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,account_code,tax_amount,tracking_categories")
+        .eq("deal_id",deal.id);
+      if(linkedError)throw linkedError;
+      const {data:referencedDocs,error:docsError}=await supabase.from("xero_documents")
+        .select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data")
+        .in("document_type",["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT"])
+        .or("reference.ilike.%"+String(deal.contract_number||"").replace(/[,%()]/g," ")+"%,document_number.ilike.%"+String(deal.contract_number||"").replace(/[,%()]/g," ")+"%")
+        .order("document_date",{ascending:false}).limit(500);
+      if(docsError)throw docsError;
+      const docIds=(referencedDocs||[]).map(doc=>doc.id);
+      const referencedLines=[];
+      for(let i=0;i<docIds.length;i+=100){
+        const {data,error}=await supabase.from("xero_document_lines")
+          .select("id,document_id,deal_id,description,item_code,quantity,unit_amount,line_amount,account_code,tax_amount,tracking_categories")
+          .in("document_id",docIds.slice(i,i+100));
+        if(error)throw error;
+        referencedLines.push(...(data||[]));
+      }
+      const mergedLines=new Map();
+      [...(linkedLines||[]),...referencedLines].forEach(line=>mergedLines.set(line.id,line));
+      const mergedDocs=new Map((referencedDocs||[]).map(doc=>[doc.id,doc]));
+      const missingIds=[...new Set((linkedLines||[]).map(line=>line.document_id).filter(id=>!mergedDocs.has(id)))];
+      for(let i=0;i<missingIds.length;i+=100){
+        const {data,error}=await supabase.from("xero_documents")
+          .select("id,document_type,document_number,reference,status,contact_name,document_date,due_date,fully_paid_on_date,sub_total,total_tax,total,amount_due,amount_paid,currency_code,raw_data")
+          .in("id",missingIds.slice(i,i+100));
+        if(error)throw error;(data||[]).forEach(doc=>mergedDocs.set(doc.id,doc));
+      }
+      setDeals([deal]);setDocs([...mergedDocs.values()]);setLines([...mergedLines.values()]);
+    }catch(e){setError(e?.message||"Unable to load lines for this deal.");}
+    finally{setAllocationLoading(false);}
+  };
 
   const exactRevenueInvoiceMatches=useMemo(()=>{
     const byContract=new Map();
@@ -390,25 +447,15 @@ export default function XeroManagementReports({onSelectDeal}) {
         <p className="xr-muted">This first version calculates revenue and supplier costs from imported invoice and bill lines. Overheads and operating profit require the complete Xero nominal ledger / trial balance import.</p>
       </>}
       {section==="allocate-lines"&&<>
-        <div className="xr-panel" style={{marginBottom:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-            <div>
-              <h3 className="font-semibold">Quick allocate revenue invoices</h3>
-              <p className="xr-muted xr-note">Matches each sales invoice Reference to one exact CRM contract number, then allocates all unallocated lines on that invoice. Ambiguous matches and invoices with lines already allocated to another deal are skipped.</p>
-              <p className="xr-muted">{exactRevenueInvoiceMatches.length} invoices have an exact, unique contract reference match.</p>
-            </div>
-            <button type="button" className="xr-primary-button" disabled={autoAllocatingRevenue||!exactRevenueInvoiceMatches.length} onClick={autoAllocateRevenueInvoices}>{autoAllocatingRevenue?"Allocating…":"Auto-allocate matching invoices"}</button>
-          </div>
-          {autoAllocationResult&&<p className="xr-muted" style={{marginTop:8}}>Allocated {autoAllocationResult.allocatedInvoices} invoices ({autoAllocationResult.allocatedLines} lines). Skipped {autoAllocationResult.skippedConflicts} invoices with lines already allocated to another deal.</p>}
-        </div>
+
         <div className="xr-panel">
           <h3 className="font-semibold mb-2">Find a contract</h3>
-          <input value={allocationSearch} onChange={e=>{setAllocationSearch(e.target.value);setAllocationDealId("");}} placeholder="Search contract number, customer or postcode" className="xr-search" style={{width:"min(100%,520px)"}}/>
-          {allocationSearch.trim()&&!allocationDeal&&<div style={{marginTop:8,border:"1px solid #e5e7eb",borderRadius:8,overflow:"hidden",maxWidth:620}}>
-            {allocationMatches.length?allocationMatches.map(deal=><button key={deal.id} type="button" onClick={()=>{setAllocationDealId(deal.id);setAllocationSearch(deal.contract_number||deal.customer_name||"");}} style={{display:"block",width:"100%",textAlign:"left",padding:10,border:0,borderBottom:"1px solid #eee",background:"#fff",cursor:"pointer"}}><strong>{deal.contract_number||"No contract"}</strong> · {deal.customer_name||"Unknown customer"} · {deal.postcode||"—"}</button>):<div style={{padding:12}} className="xr-muted">No matching contracts.</div>}
+          <input value={allocationSearch} onChange={e=>searchAllocationDeals(e.target.value)} placeholder="Search contract number, customer or postcode" className="xr-search" style={{width:"min(100%,520px)"}}/>
+          {allocationSearch.trim().length>=2&&!allocationDeal&&<div style={{marginTop:8,border:"1px solid #e5e7eb",borderRadius:8,overflow:"hidden",maxWidth:620}}>
+            {allocationSearching?<div style={{padding:12}} className="xr-muted">Searching CRM deals…</div>:allocationMatches.length?allocationMatches.map(deal=><button key={deal.id} type="button" onClick={()=>selectAllocationDeal(deal)} style={{display:"block",width:"100%",textAlign:"left",padding:10,border:0,borderBottom:"1px solid #eee",background:"#fff",cursor:"pointer"}}><strong>{deal.contract_number||"No contract"}</strong> · {deal.customer_name||"Unknown customer"} · {deal.postcode||"—"}</button>):<div style={{padding:12}} className="xr-muted">No matching contracts.</div>}
           </div>}
         </div>
-        {allocationDeal&&<div className="xr-panel">
+        {allocationLoading&&<div className="xr-panel xr-muted">Loading lines for selected deal…</div>}{allocationDeal&&!allocationLoading&&<div className="xr-panel">
           <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
             <div><h3 className="font-semibold">{allocationDeal.contract_number} · {allocationDeal.customer_name}</h3><p className="xr-muted">{allocationDeal.postcode||"No postcode"} · {money(allocationDeal.net_value)} CRM net value</p></div>
             <button type="button" className="xr-link-button" onClick={()=>{setAllocationDealId("");setAllocationSearch("");}}>Change contract</button>
