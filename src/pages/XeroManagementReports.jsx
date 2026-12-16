@@ -355,7 +355,7 @@ export default function XeroManagementReports({onSelectDeal}) {
     const doc=docMap.get(line.document_id);
     const includesContract=[line.description,line.item_code,doc?.document_number,doc?.reference,doc?.contact_name]
       .some(value=>String(value||"").toLowerCase().includes(String(allocationDeal.contract_number||"").trim().toLowerCase()));
-    return doc&&["ACCREC","ACCPAY"].includes(doc.document_type)&&
+    return doc&&["ACCREC","ACCRECCREDIT","ACCPAY","ACCPAYCREDIT"].includes(doc.document_type)&&
       (line.deal_id===allocationDealId||( !line.deal_id && allocationDeal.contract_number && includesContract));
   }).map(line=>({...line,doc:docMap.get(line.document_id)})).sort((a,b)=>String(b.doc.document_date||"").localeCompare(String(a.doc.document_date||""))):[];
   const allocateToSelectedDeal=async(line,dealId)=>{
@@ -415,13 +415,13 @@ export default function XeroManagementReports({onSelectDeal}) {
           </div>
           <p className="xr-muted xr-note">Showing invoice and supplier bill lines already allocated to this contract, plus unallocated lines where the contract number appears in the line description, item code, document number or reference. Lines allocated to another contract are not shown.</p>
           {table(["Type","Document","Date","Status","Description","Nominal code","Amount ex VAT","Allocation"],allocationLines.map(line=>[
-            line.doc.document_type==="ACCREC"?"Sales invoice":"Supplier bill",
+            line.doc.document_type==="ACCREC"?"Sales invoice":line.doc.document_type==="ACCRECCREDIT"?"Sales credit note":line.doc.document_type==="ACCPAYCREDIT"?"Supplier credit note":"Supplier bill",
             line.doc.document_number||line.doc.reference||"—",
             line.doc.document_date||"—",
             line.doc.status||"—",
             line.description||line.item_code||"—",
             line.account_code||"—",
-            money(line.line_amount),
+            money(["ACCRECCREDIT","ACCPAYCREDIT"].includes(line.doc.document_type)?-Math.abs(Number(line.line_amount)||0):line.line_amount),
             line.deal_id===allocationDealId
               ? <button type="button" className="xr-link-button" disabled={allocationSaving===line.id} onClick={()=>allocateToSelectedDeal(line,null)}>{allocationSaving===line.id?"Saving…":"Allocated · Remove"}</button>
               : <button type="button" className="xr-primary-button" disabled={allocationSaving===line.id} onClick={()=>allocateToSelectedDeal(line,allocationDealId)}>{allocationSaving===line.id?"Saving…":"Allocate to contract"}</button>
