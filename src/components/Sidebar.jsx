@@ -74,6 +74,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
       "xero-management-reports": 4,
       "xero-sync-status": 4,
       "xero-invoices-to-make": 4,
+      "purchase-orders": 4,
       permissions: 4,
       "solar-timeline": 4,
       "solar-pipeline": 4,
@@ -184,6 +185,7 @@ function Sidebar({ page, setPage, mobile, setMobile, onSignOut, permissionLevel 
               <NavItem icon={CalendarDays} label="Cover Calls" disabled/>
               <NavItem icon={Calculator} label="Costing" disabled/>
               <NavItem icon={ShoppingCart} label="Ordering" disabled/>
+              <NavItem icon={Receipt} label="Purchase Orders" active={isActive("purchase-orders")} onClick={() => navigate("purchase-orders")}/>
               <NavItem icon={Boxes} label="Unit Work" active={isActive("unit-work")} onClick={() => navigate("unit-work")}/>
               <NavItem icon={Boxes} label="Plastics" active={isActive("plastics")} onClick={() => navigate("plastics")}/>
             </Folder>
