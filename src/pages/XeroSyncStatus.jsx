@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import DigitalPageHeader from "../components/DigitalPageHeader";
-import XeroBills from "./XeroBills";
 import { XERO_IMPORT_TYPES as types, invokeXeroImport, runXeroImportSequence } from "../lib/xeroImportManager";
 
 const number = value => new Intl.NumberFormat("en-GB").format(Number(value || 0));
@@ -252,9 +251,6 @@ export default function XeroSyncStatus() {
           Estimated remaining is based on Xero pagination where available, not an exact lifetime reconciliation. Imported totals count documents currently stored in the CRM.
         </div>
       </section>
-      <div style={{ marginTop: 24 }}>
-        <XeroBills embeddedPurchaseOrdersOnly />
-      </div>
       <section className="card" style={{ marginTop: 24, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
           <div><h2 style={{ margin: 0, fontSize: 19 }}>Nominal code reconciliation</h2><p style={{ color: "#64748b", fontSize: 13, margin: "5px 0 0" }}>All imported financial lines dated 1 January 2024 onwards. Credit notes reduce their nominal code. Lines without an account code are grouped as unallocated.</p></div>
