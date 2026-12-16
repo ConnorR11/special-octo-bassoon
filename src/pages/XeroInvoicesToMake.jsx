@@ -86,7 +86,7 @@ export default function XeroInvoicesToMake({ onSelectDeal }) {
       totals.set(deal.id, current);
     });
     return deals
-      .filter(deal => Number(deal.net_value || 0) !== 0 && !["customer cancelled", "decline"].includes(String(deal.pipedrive_stage || "").trim().toLowerCase()))
+      .filter(deal => String(deal.sale_date || "") >= "2026-01-01" && Number(deal.net_value || 0) !== 0 && !["customer cancelled", "decline"].includes(String(deal.pipedrive_stage || "").trim().toLowerCase()))
       .map(deal => {
         const xero = totals.get(deal.id) || { total: 0, invoices: 0, credits: 0, docs: [] };
         const pipedrive = Number(deal.net_value || 0);
