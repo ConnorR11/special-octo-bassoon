@@ -427,6 +427,11 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
   const [supplierInvoicesError, setSupplierInvoicesError] = useState("")
   const [purchaseOrdersExpanded, setPurchaseOrdersExpanded] = useState(false)
   const [supplierInvoicesExpanded, setSupplierInvoicesExpanded] = useState(false)
+  const [f73Status, setF73Status] = useState("Checking…")
+  const [f73CreatedAt, setF73CreatedAt] = useState(null)
+  const [viewingF73, setViewingF73] = useState(false)
+  const f73CheckStarted = useRef(false)
+  const f73Path = String(projectId) + "/F73-Battery-Method-Statement/F73-Battery-Method-Statement.pdf"
   useEffect(() => {
     let active = true
     const loadPurchaseOrders = async () => {
@@ -556,6 +561,90 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
     else setEpvsLoading(false)
     return () => { active = false }
   }, [projectId, onEpvsCompletionChange])
+  useEffect(() => {
+    let active = true
+    const generateF73IfRequired = async () => {
+      const technology = getTechnology(project)
+      if (!projectId || !technology.hasJson || !technology.hasBattery) {
+        if (active) setF73Status(technology.hasJson && !technology.hasBattery ? "N/A" : "Incomplete")
+        return
+      }
+      if (f73CheckStarted.current) return
+      f73CheckStarted.current = true
+      try {
+        const folder = String(projectId) + "/F73-Battery-Method-Statement"
+        const { data: existingFiles, error: listError } = await supabase.storage.from("deal-documents").list(folder, { limit: 50 })
+        if (listError) throw listError
+        const existing = (existingFiles || []).find(file => file.name === "F73-Battery-Method-Statement.pdf")
+        if (existing) {
+          if (active) {
+            setF73Status("Complete")
+            setF73CreatedAt(existing.created_at || existing.updated_at || null)
+          }
+          return
+        }
+
+        const customerAddress = String(project?.address || "").trim()
+        const postcode = String(project?.postcode || "").trim()
+        if (!customerAddress || !postcode) throw new Error("The customer's installation address and postcode must be present before generating F73.")
+        const { data: templateBlob, error: templateError } = await supabase.storage.from("mcs-documents").download("F73 - Battery Method Statement Example.pdf")
+        if (templateError) throw templateError
+        if (!templateBlob) throw new Error("The shared F73 template could not be downloaded.")
+
+        const pdfDoc = await PDFDocument.load(await templateBlob.arrayBuffer())
+        const page = pdfDoc.getPages()[0]
+        const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+        const { height } = page.getSize()
+        const addressParts = customerAddress.split(/[\n,]+/).map(part => part.trim()).filter(Boolean)
+        if (!addressParts.some(part => part.toLowerCase() === postcode.toLowerCase())) addressParts.push(postcode)
+        const addressLines = []
+        for (const part of addressParts) {
+          if (font.widthOfTextAtSize(part, 470) <= 470) addressLines.push(part)
+          else {
+            let line = ""
+            for (const word of part.split(/\s+/)) {
+              const next = line ? line + " " + word : word
+              if (font.widthOfTextAtSize(next, 9.5) > 470 && line) { addressLines.push(line); line = word }
+              else line = next
+            }
+            if (line) addressLines.push(line)
+          }
+        }
+        if (addressLines.length > 4) throw new Error("The installation address is too long to fit the F73 address block.")
+        page.drawRectangle({ x: 55, y: height - 337, width: 485, height: 62, color: rgb(1, 1, 1) })
+        addressLines.forEach((line, index) => page.drawText(line, { x: 56, y: height - 286 - index * 12, size: 9.5, font, color: rgb(0.12, 0.12, 0.12) }))
+        const bytes = await pdfDoc.save()
+        const { error: uploadError } = await supabase.storage.from("deal-documents").upload(f73Path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false })
+        if (uploadError && !/already exists|duplicate/i.test(uploadError.message || "")) throw uploadError
+        if (active) {
+          setF73Status("Complete")
+          setF73CreatedAt(new Date().toISOString())
+          onStatusChange?.("F73", "Complete")
+        }
+      } catch (error) {
+        console.error("Unable to generate F73 Battery Method Statement:", error)
+        if (active) setF73Status("Generation failed")
+      }
+    }
+    generateF73IfRequired()
+    return () => { active = false }
+  }, [projectId, project?.current_epvs_calculation, project?.address, project?.postcode])
+
+  const viewF73 = async () => {
+    if (viewingF73 || f73Status !== "Complete") return
+    setViewingF73(true)
+    try {
+      const { data, error } = await supabase.storage.from("deal-documents").createSignedUrl(f73Path, 300)
+      if (error) throw error
+      if (!data?.signedUrl) throw new Error("Unable to create a secure link.")
+      window.open(data.signedUrl, "_blank", "noopener,noreferrer")
+    } catch (error) {
+      console.error("Unable to open F73 Battery Method Statement:", error)
+      setF73Status("Open failed")
+    } finally {
+      setViewingF73(false)
+    }
+  }
   const epvsStatus = epvsApplication?.status || "Not Submitted"
   const epvsApproved = /^(validated|registered)$/i.test(String(epvsStatus || "").trim())
   const epvsTone = epvsApproved ? "#067647" : /^(cancelled|cancellation)/i.test(epvsStatus) || !epvsApplication ? "#b42318" : "#9a6700"
@@ -588,18 +677,18 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
                 {doc.battery && <BatteryCharging size={16} color="#8262a8" title="Battery storage"/>}
               </span>
             </td>
-            <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : doc.ref === "F09" ? (purchaseOrders[0]?.document_date ? formatStorageDate(purchaseOrders[0].document_date) : "—") : doc.ref === "CC19" ? "—" : "—"}</span></td>
+            <td style={cellStyle}><span style={{ whiteSpace: "nowrap", color: "#667085", fontSize: 11 }}>{doc.ref === "F02H" ? formatStorageDate(documentCreatedDates.F02H) : doc.ref === "F09" ? (purchaseOrders[0]?.document_date ? formatStorageDate(purchaseOrders[0].document_date) : "—") : doc.ref === "F73" ? formatStorageDate(f73CreatedAt) : doc.ref === "CC19" ? "—" : "—"}</span></td>
             <td style={cellStyle}>
               {doc.ref === "F09" ? <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
                 {purchaseOrdersLoading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : purchaseOrdersError ? <span title={purchaseOrdersError} style={{fontSize:11,color:"#b42318"}}>Check failed</span> : purchaseOrders.length ? <button type="button" onClick={()=>setPurchaseOrdersExpanded(value=>!value)} aria-expanded={purchaseOrdersExpanded} style={{display:"inline-flex",alignItems:"center",gap:7,padding:"7px 10px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#344054",fontSize:11,fontWeight:650,cursor:"pointer"}}><ChevronRight size={14} style={{transform:purchaseOrdersExpanded?"rotate(90deg)":"none",transition:"transform .15s"}}/>{purchaseOrders.length} linked purchase order{purchaseOrders.length===1?"":"s"}</button> : <span style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"7px 9px",border:"1px solid #d0d5dd",borderRadius:5,background:"#f9fafb",color:"#b42318",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:"#f04438"}}/>No PO linked</span>}
               </div> : doc.ref === "CC19" ? <div style={{display:"flex",alignItems:"center",gap:7}}>
                 {supplierInvoicesLoading ? <span style={{fontSize:11,color:"#667085"}}>Checking Xero…</span> : supplierInvoicesError ? <span title={supplierInvoicesError} style={{fontSize:11,color:"#b42318"}}>Check failed</span> : <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 10px",border:"1px solid "+(supplierInvoices.length?"#abefc6":"#fecdca"),borderRadius:5,background:supplierInvoices.length?"#ecfdf3":"#fef3f2",color:supplierInvoices.length?"#067647":"#b42318",fontSize:11,fontWeight:650,whiteSpace:"nowrap"}}><span style={{width:7,height:7,borderRadius:"50%",background:supplierInvoices.length?"#12b76a":"#f04438"}}/>{supplierInvoices.length ? "Complete ("+supplierInvoices.length+")" : "Incomplete"}</span>}
-              </div> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
+              </div> : doc.ref === "F73" ? <span title="Automatically generated from the current EPVS battery configuration" style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:130,padding:"8px 10px",border:"1px solid "+(f73Status==="Complete"?"#abefc6":f73Status==="N/A"?"#d0d5dd":"#d0d5dd"),borderRadius:5,background:f73Status==="Complete"?"#ecfdf3":"#f9fafb",color:f73Status==="Complete"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:f73Status==="Complete"?"#12b76a":"#98a2b3"}}/>{f73Status}</span> : <select aria-label={doc.ref+" status"} value={statuses[doc.ref] || "Incomplete"} onChange={event=>onStatusChange(doc.ref,event.target.value)} style={statusStyle}>{statusOptions.map(option=><option key={option}>{option}</option>)}</select>}
             </td>
             <td style={cellStyle}>
               {doc.ref === "F09" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
                 {purchaseOrders.length > 0 && <span style={{fontSize:11,color:"#667085"}}>Expand to view POs</span>}
-              </div> : doc.ref === "CC19" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+              </div> : doc.ref === "F73" ? (f73Status === "Complete" ? <button type="button" onClick={viewF73} disabled={viewingF73} title="View generated Battery Method Statement" style={{...smallButton,cursor:viewingF73?"wait":"pointer",opacity:viewingF73?.55:1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : doc.ref === "CC19" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
                 {supplierInvoices.length === 0 && !supplierInvoicesLoading && <span style={{color:"#98a2b3",fontSize:11}}>—</span>}
               </div> : <div style={{ display: "flex", gap: 5 }}>
                 <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>{doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}</>
