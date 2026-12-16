@@ -83,33 +83,30 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
       setSupplierBillLines([]);
       setSalesInvoices([]);
       setSalesInvoiceLines([]);
-      const contactIds=[...new Set(allOrders.map(po=>po.contact_id).filter(Boolean))];
-      const relevantBills=[];
-      for(let i=0;i<contactIds.length;i+=100){
-        const supplierBatch=contactIds.slice(i,i+100);
-        for(let from=0;;from+=pageSize){
-          const {data:bills,error:billsError}=await supabase.from("xero_documents")
-            .select("id,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
-            .eq("document_type","ACCPAY")
-            .in("contact_id",supplierBatch)
-            .order("document_date",{ascending:false})
-            .range(from,from+pageSize-1);
-          if(billsError) throw billsError;
-          relevantBills.push(...(bills||[]));
-          if(!bills||bills.length<pageSize) break;
-        }
-      }
-      setSupplierBills(relevantBills);
+      // Supplier invoices are linked to CRM deals by their line-level deal_id.
+      // Do not restrict by PO supplier: a deal can have invoices from several suppliers.
+      const allocatedDealIds=[...new Set(allLines.map(line=>line.deal_id).filter(Boolean))];
       const relevantBillLines=[];
-      const relevantBillIds=relevantBills.map(bill=>bill.id);
-      for(let i=0;i<relevantBillIds.length;i+=100){
+      for(let i=0;i<allocatedDealIds.length;i+=100){
         const {data:lines,error:linesError}=await supabase.from("xero_document_lines")
-          .select("id,document_id,description,item_code,line_amount")
-          .in("document_id",relevantBillIds.slice(i,i+100));
+          .select("id,document_id,deal_id,description,item_code,line_amount")
+          .in("deal_id",allocatedDealIds.slice(i,i+100));
         if(linesError) throw linesError;
         relevantBillLines.push(...(lines||[]));
       }
-      setSupplierBillLines(relevantBillLines);
+      const relevantBillIds=[...new Set(relevantBillLines.map(line=>line.document_id).filter(Boolean))];
+      const relevantBills=[];
+      for(let i=0;i<relevantBillIds.length;i+=100){
+        const {data:bills,error:billsError}=await supabase.from("xero_documents")
+          .select("id,document_type,document_number,reference,status,contact_id,contact_name,document_date,due_date,currency_code,sub_total,total_tax,total")
+          .in("id",relevantBillIds.slice(i,i+100))
+          .in("document_type",["ACCPAY","ACCPAYCREDIT"]);
+        if(billsError) throw billsError;
+        relevantBills.push(...(bills||[]));
+      }
+      const relevantBillDocIds=new Set(relevantBills.map(bill=>bill.id));
+      setSupplierBills(relevantBills);
+      setSupplierBillLines(relevantBillLines.filter(line=>relevantBillDocIds.has(line.document_id)));
     } else {
       const allBills = [];
       for (let from = 0; ; from += pageSize) {
