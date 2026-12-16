@@ -91,23 +91,26 @@ export default function XeroSyncStatus() {
     setRunning("ALL");
     setError("");
     setNotice("");
-    const summaries = [];
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
       const token = sessionData?.session?.access_token;
       if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
-      const completed = await runXeroImportSequence({
-        supabase,
-        token,
-        onProgress: ({ type, imported, complete }) => {
-          setNotice("Importing all Xero records… " + type.label + ": " + number(imported) + " imported" + (complete ? " (complete)." : " (continuing…)"));
-        },
+
+      setNotice("Importing all Xero records… the central import manager is processing each document type in sequence.");
+      const { data, error: invokeError } = await supabase.functions.invoke("xero-import-manager", {
+        body: { action: "run" },
+        headers: { Authorization: "Bearer " + token },
       });
-      const summaries = completed.map(item => item.label + ": " + number(item.imported));
+      if (invokeError) throw invokeError;
+      if (data?.error) {
+        const completed = (data.completed || []).map(item => item.label + ": " + number(item.imported));
+        throw new Error(data.error + (completed.length ? " Completed before this: " + completed.join(" · ") : ""));
+      }
+      const summaries = (data?.summaries || []).map(item => item.label + ": " + number(item.imported));
       setNotice("All Xero imports completed. " + summaries.join(" · "));
     } catch (e) {
-      setError(e?.message || "One or more Xero imports failed. You can run Import all again; existing records are updated rather than duplicated.");
+      setError(e?.message || "One or more Xero imports failed. Run Import all again to resume; existing records are updated rather than duplicated.");
     } finally {
       setRunning("");
       await load(true);
