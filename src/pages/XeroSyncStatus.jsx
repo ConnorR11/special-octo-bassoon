@@ -2,18 +2,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import DigitalPageHeader from "../components/DigitalPageHeader";
 import XeroBills from "./XeroBills";
+import { XERO_IMPORT_TYPES as types, invokeXeroImport, runXeroImportSequence } from "../lib/xeroImportManager";
 
 const number = value => new Intl.NumberFormat("en-GB").format(Number(value || 0));
 const dateTime = value => value ? new Date(value).toLocaleString("en-GB") : "—";
-
-const types = [
-  { key: "ACCREC", label: "Sales invoices", fn: "xero-sync-sales-invoices", event: "sales_invoice_sync" },
-  { key: "ACCPAY", label: "Supplier bills", fn: "xero-sync-supplier-bills", event: "supplier_bill_sync" },
-  { key: "PURCHASEORDER", label: "Purchase orders", fn: "xero-sync-purchase-orders", event: "purchase_order_sync" },
-  { key: "ACCRECCREDIT", label: "Sales credit notes", fn: "xero-sync-sales-credit-notes", event: "sales_credit_note_sync" },
-  { key: "ACCPAYCREDIT", label: "Supplier credit notes", fn: "xero-sync-supplier-credit-notes", event: "supplier_credit_note_sync" },
-  { key: "MANUALJOURNAL", label: "Manual journals", fn: "xero-sync-financial-records", event: "manual_journal_sync", generic: true },
-];
 
 export default function XeroSyncStatus() {
   const [counts, setCounts] = useState({});
@@ -83,12 +75,7 @@ export default function XeroSyncStatus() {
       if (sessionError) throw sessionError;
       const token = sessionData?.session?.access_token;
       if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
-      const { data, error: invokeError } = await supabase.functions.invoke(type.fn, {
-        body: type.generic ? { action: "sync", documentType: type.key } : { action: "sync", ...(type.key === "ACCPAYCREDIT" ? { batchSize: 250 } : {}) },
-        headers: { Authorization: "Bearer " + token }
-      });
-      if (invokeError) throw invokeError;
-      if (data?.error) throw new Error(data.error);
+      const data = await invokeXeroImport(supabase, type, token);
       setNotice(data?.complete ? type.label + " import completed." : type.label + " batch imported. Run again to continue.");
       await load(true);
     } catch (e) {
@@ -110,25 +97,14 @@ export default function XeroSyncStatus() {
       if (sessionError) throw sessionError;
       const token = sessionData?.session?.access_token;
       if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
-      for (const type of types) {
-        let complete = false;
-        let batches = 0;
-        let imported = 0;
-        while (!complete && batches < 20) {
-          const { data, error: invokeError } = await supabase.functions.invoke(type.fn, {
-            body: type.generic ? { action: "sync", documentType: type.key } : { action: "sync" },
-            headers: { Authorization: "Bearer " + token }
-          });
-          if (invokeError) throw new Error(type.label + ": " + invokeError.message);
-          if (data?.error) throw new Error(type.label + ": " + data.error);
-          complete = data?.complete === true;
-          imported += Number(data?.imported || 0);
-          batches += 1;
+      const completed = await runXeroImportSequence({
+        supabase,
+        token,
+        onProgress: ({ type, imported, complete }) => {
           setNotice("Importing all Xero records… " + type.label + ": " + number(imported) + " imported" + (complete ? " (complete)." : " (continuing…)"));
-          if (!complete && batches >= 20) throw new Error(type.label + " has more records remaining. Run Import all again to continue.");
-        }
-        summaries.push(type.label + ": " + number(imported));
-      }
+        },
+      });
+      const summaries = completed.map(item => item.label + ": " + number(item.imported));
       setNotice("All Xero imports completed. " + summaries.join(" · "));
     } catch (e) {
       setError(e?.message || "One or more Xero imports failed. You can run Import all again; existing records are updated rather than duplicated.");
