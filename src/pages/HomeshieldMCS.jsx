@@ -862,7 +862,7 @@ function HandoverTab({ statuses, onStatusChange, equipment = { hasJson:false }, 
                 </div>
               </td>
             </tr>
-            {doc.ref === "CC13" && expanded[doc.ref] ? <tr><td colSpan={6} style={{padding:"10px 12px 14px 9%",background:"#f8fafc",borderBottom:"1px solid #d0d5dd"}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Loading paid invoices…</span> : paidInvoiceStatus.invoices?.length ? <div style={{border:"1px solid #e4e7ec",borderRadius:7,overflowX:"auto",background:"#fff"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:11}}><thead><tr style={{background:"#fafafa",color:"#667085",textAlign:"left"}}>{["Type · Supplier · Reference · Amount","Created","Status","Open in Xero"].map(heading=><th key={heading} style={{padding:"8px 10px",borderBottom:"1px solid #e4e7ec",whiteSpace:"nowrap"}}>{heading}</th>)}</tr></thead><tbody>{paidInvoiceStatus.invoices.map(invoice=><tr key={invoice.id}><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}><span style={{fontWeight:650,color:"#475467"}}>Invoice</span>{invoice.contactName?<span style={{marginLeft:7,color:"#667085"}}>· {invoice.contactName}</span>:null}{(invoice.reference || invoice.number)?<span style={{marginLeft:7,color:"#98a2b3"}}>· {invoice.reference || invoice.number}</span>:null}<span style={{marginLeft:7,color:"#475467",fontWeight:650}}>· {new Intl.NumberFormat("en-GB",{style:"currency",currency:invoice.currency || "GBP"}).format(invoice.amount || 0)}</span></td><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{formatStorageDate(invoice.createdAt || invoice.documentDate)}</td><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}><span style={{display:"inline-flex",alignItems:"center",gap:6,color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}{invoice.status==="PAID" && invoice.paidDate ? " · "+new Date(invoice.paidDate+"T00:00:00").toLocaleDateString("en-GB") : ""}</span></td><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{invoice.xeroUrl?<a href={invoice.xeroUrl} target="_blank" rel="noopener noreferrer" style={{color:"#175cd3",textDecoration:"none",fontSize:11}}>Open in Xero</a>:"—"}</td></tr>)}</tbody></table></div> : <span style={{fontSize:11,color:"#98a2b3"}}>No linked invoices found.</span>}</td></tr> : expanded[doc.ref] && <tr><td colSpan={6} style={{ ...cellStyle, padding: "9px 18px 9px 58px", background: "#fafafa", color: "#98a2b3", fontSize: 11 }}>Document details will be available when file management is connected.</td></tr>}
+            {doc.ref === "CC13" && expanded[doc.ref] ? <tr><td colSpan={6} style={{padding:"10px 12px 14px 9%",background:"#f8fafc",borderBottom:"1px solid #d0d5dd"}}>{paidInvoiceStatus.loading ? <span style={{fontSize:11,color:"#667085"}}>Loading paid invoices…</span> : paidInvoiceStatus.invoices?.length ? <div style={{border:"1px solid #e4e7ec",borderRadius:7,overflowX:"auto",background:"#fff"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:11}}><thead><tr style={{background:"#fafafa",color:"#667085",textAlign:"left"}}>{["Type · Supplier · Reference · Amount","Created","Status","Open in Xero"].map(heading=><th key={heading} style={{padding:"8px 10px",borderBottom:"1px solid #e4e7ec",whiteSpace:"nowrap"}}>{heading}</th>)}</tr></thead><tbody>{paidInvoiceStatus.invoices.map(invoice=><tr key={invoice.id}><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}><span style={{fontWeight:650,color:invoice.type==="Credit note"?"#b54708":"#475467"}}>{invoice.type || "Invoice"}</span>{invoice.contactName?<span style={{marginLeft:7,color:"#667085"}}>· {invoice.contactName}</span>:null}{(invoice.reference || invoice.number)?<span style={{marginLeft:7,color:"#98a2b3"}}>· {invoice.reference || invoice.number}</span>:null}<span style={{marginLeft:7,color:"#475467",fontWeight:650}}>· {new Intl.NumberFormat("en-GB",{style:"currency",currency:invoice.currency || "GBP"}).format(invoice.amount || 0)}</span></td><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{formatStorageDate(invoice.createdAt || invoice.documentDate)}</td><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}><span style={{display:"inline-flex",alignItems:"center",gap:6,color:invoice.status==="PAID"?"#067647":"#475467",fontSize:11,fontWeight:650}}><span style={{width:7,height:7,borderRadius:"50%",background:invoice.status==="PAID"?"#12b76a":"#98a2b3"}}/>{invoice.statusLabel}{invoice.status==="PAID" && invoice.paidDate ? " · "+new Date(invoice.paidDate+"T00:00:00").toLocaleDateString("en-GB") : ""}</span></td><td style={{padding:"9px 10px",borderBottom:"1px solid #eef0f2"}}>{invoice.xeroUrl?<a href={invoice.xeroUrl} target="_blank" rel="noopener noreferrer" style={{color:"#175cd3",textDecoration:"none",fontSize:11}}>Open in Xero</a>:"—"}</td></tr>)}</tbody></table></div> : <span style={{fontSize:11,color:"#98a2b3"}}>No linked invoices found.</span>}</td></tr> : expanded[doc.ref] && <tr><td colSpan={6} style={{ ...cellStyle, padding: "9px 18px 9px 58px", background: "#fafafa", color: "#98a2b3", fontSize: 11 }}>Document details will be available when file management is connected.</td></tr>}
           </React.Fragment>)}
         </tbody>
       </table>
@@ -949,28 +949,48 @@ function ProjectWorkspace({ project, onBack, onOpenDeal, onProjectUpdate }) {
         if (linesError) throw linesError
         const documentIds = [...new Set((linkedLines || []).map(line => line.document_id).filter(Boolean))]
         let invoices = []
+        const invoiceLines = []
         if (documentIds.length) {
           for (let i = 0; i < documentIds.length; i += 100) {
-            const { data, error } = await supabase
-              .from("xero_documents")
-              .select("id,document_number,reference,status,document_date,created_at,document_type,fully_paid_on_date,contact_name,sub_total,currency_code,xero_url")
-              .in("id", documentIds.slice(i, i + 100))
-              .eq("document_type", "ACCREC")
+            const batchIds = documentIds.slice(i, i + 100)
+            const [{ data, error }, { data: lineData, error: lineError }] = await Promise.all([
+              supabase
+                .from("xero_documents")
+                .select("id,document_number,reference,status,document_date,created_at,document_type,fully_paid_on_date,contact_name,sub_total,currency_code,xero_url")
+                .in("id", batchIds)
+                .in("document_type", ["ACCREC", "ACCRECCREDIT"]),
+              supabase
+                .from("xero_document_lines")
+                .select("document_id,account_code,line_amount,description")
+                .in("document_id", batchIds)
+                .eq("deal_id", project.id)
+            ])
             if (error) throw error
+            if (lineError) throw lineError
             invoices.push(...(data || []))
+            invoiceLines.push(...(lineData || []))
           }
         }
+        const amountsByDocument = new Map()
+        invoiceLines.forEach(line => {
+          const isAdminFee = String(line.account_code || "").trim() === "4980" || /admin fee/i.test(String(line.description || ""))
+          if (isAdminFee) return
+          amountsByDocument.set(line.document_id, (amountsByDocument.get(line.document_id) || 0) + Number(line.line_amount || 0))
+        })
         const normalized = invoices
           .filter(invoice => !["DELETED","VOIDED","DRAFT"].includes(String(invoice.status || "").toUpperCase()))
+          .filter(invoice => amountsByDocument.has(invoice.id))
           .sort((a,b) => String(a.document_date || "").localeCompare(String(b.document_date || "")) || String(a.created_at || "").localeCompare(String(b.created_at || "")))
           .map(invoice => {
             const status = String(invoice.status || "UNKNOWN").toUpperCase()
+            const creditNote = invoice.document_type === "ACCRECCREDIT"
             const statusLabel = status === "PAID" ? "Paid" : status === "AUTHORISED" ? "Authorised" : status === "SUBMITTED" ? "Submitted" : status.charAt(0) + status.slice(1).toLowerCase()
-            return { id:invoice.id, number:invoice.document_number || invoice.reference || "", reference:invoice.reference || "", contactName:invoice.contact_name || "", amount:Number(invoice.sub_total || 0), currency:invoice.currency_code || "GBP", xeroUrl:invoice.xero_url || "", createdAt:invoice.created_at || null, documentDate:invoice.document_date || null, status, statusLabel, paidDate:invoice.fully_paid_on_date || null }
+            const rawAmount = amountsByDocument.get(invoice.id) || 0
+            return { id:invoice.id, type:creditNote ? "Credit note" : "Invoice", number:invoice.document_number || invoice.reference || "", reference:invoice.reference || "", contactName:invoice.contact_name || "", amount:creditNote ? -Math.abs(rawAmount) : rawAmount, currency:invoice.currency_code || "GBP", xeroUrl:invoice.xero_url || "", createdAt:invoice.created_at || null, documentDate:invoice.document_date || null, status, statusLabel, paidDate:invoice.fully_paid_on_date || null }
           })
         if (active) {
           setPaidInvoiceStatus({ loading:false, invoices:normalized })
-          const paidInvoice = normalized.find(invoice => invoice.status === "PAID")
+          const paidInvoice = normalized.find(invoice => invoice.type === "Invoice" && invoice.status === "PAID")
           const currentStatus = project.homeshield_mcs_document_status || {}
           const updatedStatus = {
             ...currentStatus,
