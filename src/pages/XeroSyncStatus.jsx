@@ -205,39 +205,54 @@ export default function XeroSyncStatus() {
         <div><div style={{ fontWeight: 700, fontSize: 16 }}>Import all Xero records</div><div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs each available import in sequence: sales invoices, supplier bills, purchase orders, credit notes, manual journals.</div></div>
         <button className="btn btn-primary" onClick={runAllImports} disabled={!!running || loading || !connection?.connected}>{running === "ALL" ? "Importing all records…" : "Import all"}</button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 18 }}>
-        <div className="card" style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>All imported Xero document and accounting records</div></div>
-        {types.map(type => <div className="card" key={type.key} style={{ padding: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>{type.label} imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(counts[type.key])}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents currently stored</div></div>)}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 14 }}>
-        {types.map(type => {
-          const log = logs[type.key];
-          const result = log?.result || {};
-          const remaining = Number.isFinite(Number(result.remainingEstimate)) ? Number(result.remainingEstimate) : null;
-          const pageCount = Number(result.pageCount || 0);
-          const nextPage = Number(result.nextPage || 0);
-          const progress = pageCount > 0 && nextPage > 0 ? Math.max(0, Math.min(100, ((nextPage - 1) / pageCount) * 100)) : null;
-          return <section className="card" key={type.key} style={{ padding: 18 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 17 }}>{type.label}</h3>
-              <span style={{ fontSize: 12, borderRadius: 20, padding: "4px 9px", background: log?.status === "success" ? "#dcfce7" : log?.status === "failed" ? "#fee2e2" : "#f1f5f9", color: log?.status === "success" ? "#166534" : log?.status === "failed" ? "#991b1b" : "#475569" }}>{log?.status || "No sync yet"}</span>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, margin: "18px 0" }}>
-              <div><div style={{ color: "#64748b", fontSize: 12 }}>Imported in CRM</div><strong style={{ fontSize: 24 }}>{loading ? "…" : number(counts[type.key])}</strong></div>
-              <div><div style={{ color: "#64748b", fontSize: 12 }}>Estimated remaining</div><strong style={{ fontSize: 24 }}>{remaining === null ? "—" : number(remaining)}</strong></div>
-            </div>
-            {progress !== null && <div style={{ marginBottom: 14 }}><div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#64748b", marginBottom: 5 }}><span>Page progress</span><span>{Math.round(progress)}%</span></div><div style={{ height: 8, background: "#e2e8f0", borderRadius: 20, overflow: "hidden" }}><div style={{ height: "100%", width: progress + "%", background: "#2563eb", borderRadius: 20 }} /></div></div>}
-            <div style={{ color: "#64748b", fontSize: 12, lineHeight: 1.8, marginBottom: 14 }}>
-              <div>Last run: {dateTime(log?.received_at)}</div>
-              <div>Last completed: {dateTime(log?.processed_at)}</div>
-              {pageCount > 0 && <div>Xero pages: {nextPage ? Math.max(0, nextPage - 1) : pageCount} / {number(pageCount)}</div>}
-              {result.message && <div>{result.message}</div>}
-              {log?.error_message && <div style={{ color: "#b91c1c" }}>{log.error_message}</div>}
-            </div>
-            <button className="btn btn-primary" onClick={() => runImport(type)} disabled={!!running || loading} style={{ width: "100%" }}>{running === type.key ? "Importing…" : type.key === "ACCPAYCREDIT" ? "Import next 250" : "Import next batch"}</button>
-          </section>;
-        })}
-      </div>
+      <section className="card" style={{ padding: 18, marginBottom: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+          <div><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents and accounting records currently stored in the CRM</div></div>
+          <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 1050 }}>
+            <thead><tr style={{ textAlign: "left", borderBottom: "1px solid #e2e8f0", color: "#64748b" }}>
+              <th style={{ padding: "11px 9px" }}>Document type</th>
+              <th style={{ padding: "11px 9px", textAlign: "right" }}>Imported in CRM</th>
+              <th style={{ padding: "11px 9px", textAlign: "right" }}>Estimated remaining</th>
+              <th style={{ padding: "11px 9px" }}>Status</th>
+              <th style={{ padding: "11px 9px" }}>Progress</th>
+              <th style={{ padding: "11px 9px" }}>Last run</th>
+              <th style={{ padding: "11px 9px" }}>Last completed</th>
+              <th style={{ padding: "11px 9px", textAlign: "right" }}>Xero pages</th>
+              <th style={{ padding: "11px 9px", textAlign: "right" }}>Action</th>
+            </tr></thead>
+            <tbody>
+              {types.map(type => {
+                const log = logs[type.key];
+                const result = log?.result || {};
+                const remaining = Number.isFinite(Number(result.remainingEstimate)) ? Number(result.remainingEstimate) : null;
+                const pageCount = Number(result.pageCount || 0);
+                const nextPage = Number(result.nextPage || 0);
+                const progress = pageCount > 0 && nextPage > 0 ? Math.max(0, Math.min(100, ((nextPage - 1) / pageCount) * 100)) : null;
+                const status = log?.status || "No sync yet";
+                return <tr key={type.key} style={{ borderBottom: "1px solid #edf0f3" }}>
+                  <td style={{ padding: "12px 9px", fontWeight: 650, whiteSpace: "nowrap" }}>{type.label}</td>
+                  <td style={{ padding: "12px 9px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{loading ? "…" : number(counts[type.key])}</td>
+                  <td style={{ padding: "12px 9px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{remaining === null ? "—" : number(remaining)}</td>
+                  <td style={{ padding: "12px 9px" }}><span style={{ display: "inline-block", fontSize: 12, borderRadius: 20, padding: "4px 9px", background: status === "success" ? "#dcfce7" : status === "failed" ? "#fee2e2" : "#f1f5f9", color: status === "success" ? "#166534" : status === "failed" ? "#991b1b" : "#475569", whiteSpace: "nowrap" }}>{status}</span>{log?.error_message && <div style={{ color: "#b91c1c", fontSize: 11, marginTop: 4, maxWidth: 180 }}>{log.error_message}</div>}</td>
+                  <td style={{ padding: "12px 9px", minWidth: 115 }}>{progress === null ? "—" : <div><div style={{ color: "#64748b", fontSize: 11, marginBottom: 4 }}>{Math.round(progress)}%</div><div style={{ height: 7, background: "#e2e8f0", borderRadius: 20, overflow: "hidden" }}><div style={{ height: "100%", width: progress + "%", background: "#2563eb", borderRadius: 20 }} /></div></div>}</td>
+                  <td style={{ padding: "12px 9px", color: "#64748b", whiteSpace: "nowrap" }}>{dateTime(log?.received_at)}</td>
+                  <td style={{ padding: "12px 9px", color: "#64748b", whiteSpace: "nowrap" }}>{dateTime(log?.processed_at)}</td>
+                  <td style={{ padding: "12px 9px", textAlign: "right", whiteSpace: "nowrap" }}>{pageCount > 0 ? number(nextPage ? Math.max(0, nextPage - 1) : pageCount) + " / " + number(pageCount) : "—"}</td>
+                  <td style={{ padding: "12px 9px", textAlign: "right" }}><button className="btn btn-primary" onClick={() => runImport(type)} disabled={!!running || loading || !connection?.connected} style={{ whiteSpace: "nowrap" }}>{running === type.key ? "Importing…" : "Import next batch"}</button></td>
+                </tr>;
+              })}
+              <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
+                <td style={{ padding: "12px 9px" }}>Total</td>
+                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading ? "…" : number(totalImported)}</td>
+                <td colSpan="7" style={{ padding: "12px 9px", color: "#64748b", fontWeight: 400 }}>Totals count documents currently stored in the CRM.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
       <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Imported totals count documents already saved in the CRM. Remaining is an estimate based on Xero pagination where available, not an exact lifetime reconciliation.</p>
       <div style={{ marginTop: 24 }}>
         <XeroBills embeddedPurchaseOrdersOnly />
