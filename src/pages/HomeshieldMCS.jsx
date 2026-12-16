@@ -862,7 +862,7 @@ function HandoverTab({ statuses, onStatusChange, equipment = { hasJson:false }, 
                 </div>
               </td>
             </tr>
-            {doc.ref === "CC13" && expanded[doc.ref] && (paidInvoiceStatus.loading
+            {doc.ref === "CC13" && expanded[doc.ref] ? (paidInvoiceStatus.loading
               ? <tr><td style={cellStyle}></td><td style={cellStyle}></td><td style={{...cellStyle,color:"#667085",fontSize:11}}>Loading paid invoices…</td><td style={cellStyle}></td><td style={cellStyle}></td><td style={cellStyle}></td></tr>
               : paidInvoiceStatus.invoices.map(invoice=>{
                 const paid = invoice.status === "PAID"
