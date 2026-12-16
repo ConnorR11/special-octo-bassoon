@@ -296,20 +296,20 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const linkedPoIds = new Set(poLines.filter(line => line.deal_id).map(line => line.document_id));
   const unlinkedOrders = orders.filter(po => !linkedPoIds.has(po.id));
   const cents = value => Math.round(Number(value || 0) * 100);
-  const findInvoices = po => supplierBills.filter(bill => {
-    if (!po.contact_id || bill.contact_id !== po.contact_id) return false;
-    const normalise = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const poNumber = normalise(po.document_number);
-    const poReference = normalise(po.reference);
-    const contractMatch = String(po.reference || "").match(/\bS\d{3,}\b/i)?.[0];
-    const headerMatch = (poNumber && normalise(bill.reference).includes(poNumber)) ||
-      (poReference && normalise(bill.reference).includes(poReference));
-    if (headerMatch) return true;
-    if (!contractMatch) return false;
-    const contract = contractMatch.toLowerCase();
-    return supplierBillLines.some(line => line.document_id === bill.id &&
-      [line.description,line.item_code].some(value => String(value || "").toLowerCase().includes(contract)));
-  });
+  const findInvoices = (po, dealId = null) => {
+    if (dealId) {
+      const allocatedBillIds = new Set(supplierBillLines
+        .filter(line => line.deal_id === dealId)
+        .map(line => line.document_id));
+      return supplierBills.filter(bill => allocatedBillIds.has(bill.id));
+    }
+    return supplierBills.filter(bill => {
+      if (!po.contact_id || bill.contact_id !== po.contact_id) return false;
+      const ref = String(bill.reference || "").toLowerCase();
+      return (po.document_number && ref.includes(String(po.document_number).toLowerCase())) ||
+        (po.reference && ref.includes(String(po.reference).toLowerCase()));
+    });
+  };
   const findInvoice = po => findInvoices(po)[0] || null;
   const invoiceOrders = orders.map(po => ({...po, matchedInvoice: findInvoice(po)})).filter(po => po.matchedInvoice);
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
@@ -342,7 +342,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     const purchaseOrders = [...total.poIds].map(poId => {
       const po = eligiblePoById.get(poId);
       if (!po) return null;
-      const invoices = findInvoices(po);
+      const invoices = findInvoices(po, deal.id);
       return { ...po, lineCost: total.poLineCosts.get(poId) || 0, supplierInvoices: invoices };
     }).filter(Boolean).sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")));
     const invoiceMap = new Map();
