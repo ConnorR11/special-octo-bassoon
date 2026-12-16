@@ -84,7 +84,7 @@ export default function XeroSyncStatus() {
       const token = sessionData?.session?.access_token;
       if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
       const { data, error: invokeError } = await supabase.functions.invoke(type.fn, {
-        body: type.generic ? { action: "sync", documentType: type.key } : { action: "sync" },
+        body: type.generic ? { action: "sync", documentType: type.key } : { action: "sync", ...(type.key === "ACCPAYCREDIT" ? { batchSize: 250 } : {}) },
         headers: { Authorization: "Bearer " + token }
       });
       if (invokeError) throw invokeError;
@@ -234,7 +234,7 @@ export default function XeroSyncStatus() {
               {result.message && <div>{result.message}</div>}
               {log?.error_message && <div style={{ color: "#b91c1c" }}>{log.error_message}</div>}
             </div>
-            <button className="btn btn-primary" onClick={() => runImport(type)} disabled={!!running || loading} style={{ width: "100%" }}>{running === type.key ? "Importing…" : "Import next batch"}</button>
+            <button className="btn btn-primary" onClick={() => runImport(type)} disabled={!!running || loading} style={{ width: "100%" }}>{running === type.key ? "Importing…" : type.key === "ACCPAYCREDIT" ? "Import next 250" : "Import next batch"}</button>
           </section>;
         })}
       </div>
