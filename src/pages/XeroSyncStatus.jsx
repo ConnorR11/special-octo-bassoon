@@ -211,9 +211,7 @@ export default function XeroSyncStatus() {
         <button className="btn btn-primary" onClick={runAllImports} disabled={!!running || loading || !connection?.connected}>{running === "ALL" ? "Importing all records…" : "Import all"}</button>
       </div>
       <section className="card" style={{ padding: 18, marginBottom: 18 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-          <div><div style={{ color: "#64748b", fontSize: 13 }}>Total imported</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading ? "…" : number(totalImported)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Documents and accounting records currently stored in the CRM</div></div>
-          <div style={{ marginLeft: "auto", marginRight: 18 }}><div style={{ color: "#64748b", fontSize: 13 }}>Estimated remaining total</div><div style={{ fontSize: 28, fontWeight: 700 }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</div><div style={{ color: "#64748b", fontSize: 12 }}>Across document types with an available estimate</div></div>
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 12, marginBottom: 14 }}>
           <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
         </div>
         <div style={{ overflowX: "auto" }}>
