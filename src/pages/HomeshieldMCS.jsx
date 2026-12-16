@@ -688,7 +688,7 @@ function InHouseTab({ project, projectId, statuses, onStatusChange, onEpvsComple
             <td style={cellStyle}>
               {doc.ref === "F09" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
                 {purchaseOrders.length > 0 && <span style={{fontSize:11,color:"#667085"}}>Expand to view POs</span>}
-              </div> : doc.ref === "F73" ? (f73Status === "Complete" ? <button type="button" onClick={viewF73} disabled={viewingF73} title="View generated Battery Method Statement" style={{...smallButton,cursor:viewingF73?"wait":"pointer",opacity:viewingF73?.55:1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : doc.ref === "CC19" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+              </div> : doc.ref === "F73" ? (f73Status === "Complete" ? <button type="button" onClick={viewF73} disabled={viewingF73} title="View generated Battery Method Statement" style={{...smallButton,cursor:viewingF73?"wait":"pointer",opacity:viewingF73 ? .55 : 1}}><Eye size={15}/></button> : <span style={{color:"#98a2b3",fontSize:11}}>—</span>) : doc.ref === "CC19" ? <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
                 {supplierInvoices.length === 0 && !supplierInvoicesLoading && <span style={{color:"#98a2b3",fontSize:11}}>—</span>}
               </div> : <div style={{ display: "flex", gap: 5 }}>
                 <><button type="button" disabled title="Document upload will be connected in a later step" style={smallButton}><Upload size={15}/></button>{doc.refresh && <button type="button" disabled title="Document generation will be connected in a later step" style={smallButton}><RefreshCw size={15}/></button>}</>
