@@ -74,8 +74,24 @@ export default function XeroSyncStatus() {
       if (sessionError) throw sessionError;
       const token = sessionData?.session?.access_token;
       if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
-      const data = await invokeXeroImport(supabase, type, token);
-      setNotice(data?.complete ? type.label + " import completed." : type.label + " batch imported. Run again to continue.");
+
+      // Each Edge Function request processes at most 3 Xero pages (up to 300
+      // documents). Repeat requests until the 750-record target is reached.
+      let batchImported = 0;
+      let complete = false;
+      let requests = 0;
+      while (batchImported < 750 && !complete && requests < 4) {
+        const data = await invokeXeroImport(supabase, type, token);
+        batchImported += Number(data?.imported || 0);
+        complete = data?.complete === true;
+        requests += 1;
+        setNotice(type.label + ": " + number(batchImported) + " imported in this batch" + (complete ? " — import complete." : " — continuing…"));
+        if (!data?.imported && !complete) throw new Error(type.label + " returned no records and has not completed. Refresh status before retrying.");
+      }
+      if (!complete && batchImported < 750) {
+        throw new Error(type.label + " batch stopped before reaching 750 records. Refresh status and continue.");
+      }
+      setNotice(type.label + ": " + number(batchImported) + " imported in this batch" + (complete ? ". Import complete." : ". Batch target reached; run again to continue."));
       await load(true);
     } catch (e) {
       setError(e?.message || "Xero import failed.");
