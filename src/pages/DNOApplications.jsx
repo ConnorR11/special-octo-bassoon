@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Search, RefreshCw, FileText, Sun, Zap, ChevronLeft, ChevronRight } from "lucide-react"
+import { Search, RefreshCw, FileText, Sun, Zap, ChevronLeft, ChevronRight, Download } from "lucide-react"
 import { supabase } from "../lib/supabase"
 import { downloadG98Form } from "./MissingMPAN"
 
@@ -472,6 +472,30 @@ export default function DNOApplications({ onSelectDeal }) {
   const totalPages = Math.max(1,Math.ceil(currentRows.length/PAGE_SIZE))
   const visibleRows = currentRows.slice(currentPage*PAGE_SIZE,(currentPage+1)*PAGE_SIZE)
 
+  const exportOpenApplications = () => {
+    const headers = [
+      "Customer","Contract","Postcode","Application type","DNO provider","Import MPAN",
+      "Export MPAN","DNO reference","Status","Submitted date","Submission method",
+      "Submitted by","Checked date","Deal stage"
+    ]
+    const profileNames = new Map(profiles.map(profile => [String(profile.id), String(profile.full_name || profile.display_name || "Unnamed user")]))
+    const csvCell = value => { const text = value == null ? "" : String(value); return '"' + text.replace(/"/g, '""') + '"' }
+    const rows = filteredOpen.map(row => {
+      const deal = row.deals || {}
+      return [deal.customer_name, deal.contract_number, deal.postcode, row.application_type,
+        row.dno_provider || deal.dno_provider, row.import_mpan || deal.mpan, row.export_mpan,
+        row.dno_reference, row.status, row.submitted_at ? String(row.submitted_at).slice(0,10) : "",
+        row.submission_method, row.submitted_by ? (profileNames.get(String(row.submitted_by)) || "Unknown user") : "Not assigned",
+        row.checked_at ? String(row.checked_at).slice(0,10) : "", deal.pipedrive_stage]
+    })
+    const csv = [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n")
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = "DNO-open-applications-" + new Date().toISOString().slice(0,10) + ".csv"
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url)
+  }
   const updateMissingDnoProviders = async () => {
     const candidates = approvedMissingRows.filter(row => {
       const applicationProvider = clean(row.dno_provider)
@@ -938,6 +962,7 @@ export default function DNOApplications({ onSelectDeal }) {
           <Search size={15} style={{position:"absolute",left:11,top:11,color:"#98a2b3"}}/>
           <input value={tab==="open"?openSearch:tab==="complete"?completeSearch:missingSearch} onChange={e=>tab==="open"?setOpenSearch(e.target.value):tab==="complete"?setCompleteSearch(e.target.value):setMissingSearch(e.target.value)} placeholder={tab==="open"||tab==="complete"?"Search customer, postcode, DNO reference or type":"Search customer, postcode, contract or stage"} style={{...inputStyle,paddingLeft:34}}/>
         </div>
+        {tab==="open" && <button type="button" onClick={exportOpenApplications} disabled={loading || filteredOpen.length===0} style={{...buttonStyle,background:"#175cd3",color:"#fff",opacity:loading || filteredOpen.length===0?.55:1,whiteSpace:"nowrap"}}><Download size={14}/> Export CSV ({filteredOpen.length})</button>}
         {tab==="open" && <select value={openStatusFilter} onChange={e=>{setOpenStatusFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by status" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:170,color:"#344054"}}><option>All statuses</option>{OPEN_STATUSES.map(status=><option key={status} value={status}>{status}</option>)}</select>}
         {tab==="open" && <select value={openTypeFilter} onChange={e=>{setOpenTypeFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by G98 or G99" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:160,color:"#344054"}}><option value="All types">All types ({openRows.length})</option><option value="G98">G98 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G98").length})</option><option value="G99">G99 ({openRows.filter(row=>String(row.application_type||"").toUpperCase()==="G99").length})</option></select>}
         {tab==="open" && <select value={openSubmittedByFilter} onChange={e=>{setOpenSubmittedByFilter(e.target.value);setOpenPage(0)}} aria-label="Filter open applications by submitter" style={{padding:"10px 12px",border:"1px solid #d9e1e9",borderRadius:8,fontSize:12,background:"#fff",minWidth:175,color:"#344054"}}><option value="All submitters">All submitted by ({openRows.length})</option>{openSubmittedByOptions.map(option=><option key={option.id} value={option.id}>{option.name} ({openRows.filter(row=>(row.submitted_by?String(row.submitted_by):"unassigned")===option.id).length})</option>)}</select>}
