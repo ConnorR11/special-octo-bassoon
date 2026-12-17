@@ -13,11 +13,11 @@ export const XERO_IMPORT_TYPES = [
 
 const MAX_BATCHES_PER_RESOURCE = 20;
 
-export async function invokeXeroImport(supabase, type, token) {
+export async function invokeXeroImport(supabase, type, token, options = {}) {
   const { data, error } = await supabase.functions.invoke(type.fn, {
     body: type.generic
       ? { action: "sync", documentType: type.key }
-      : { action: "sync", ...(type.key === "ACCPAYCREDIT" ? { batchSize: 250 } : {}) },
+      : { action: "sync", ...(type.key === "ACCPAYCREDIT" ? { batchSize: 250 } : {}), ...(options.maxPages ? { maxPages: options.maxPages } : {}) },
     headers: { Authorization: "Bearer " + token },
   });
   if (error) throw new Error(type.label + ": " + error.message);
