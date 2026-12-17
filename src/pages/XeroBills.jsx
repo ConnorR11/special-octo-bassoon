@@ -523,7 +523,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   async function allocateLine(lineId, dealId) {
     setSavingLine(lineId); setError("");
     try {
-      const { error: updateError } = await supabase.from("xero_document_lines").update({ deal_id: dealId || null }).eq("id", lineId);
+      const { error: updateError } = await supabase.from("xero_document_lines").update({ deal_id: dealId || null, stock_allocated_at: null, stock_allocated_by: null }).eq("id", lineId);
       if (updateError) throw updateError;
       await loadOrders();
       setNotice("PO line allocation saved.");
@@ -725,13 +725,13 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
           <tbody>{visibleOrders.length?visibleOrders.map(po=>{
             const lines=poLines.filter(line=>line.document_id===po.id);
             const dealIds=[...new Set(lines.map(line=>line.deal_id).filter(Boolean))];
-            const allocatedDeals=dealIds.map(id=>deals.find(deal=>deal.id===id)).filter(Boolean);
+            const allocatedDeals=dealIds.map(id=>deals.find(deal=>deal.id===id)).filter(Boolean);\n            const stockLineCount=lines.filter(line=>line.stock_allocated_at).length;
             const expanded=!!expandedPo["allocation:"+po.id];
             return <React.Fragment key={po.id}>
               <tr>
                 <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650,whiteSpace:"nowrap"}}><button type="button" onClick={()=>setExpandedPo(prev=>({...prev,["allocation:"+po.id]:!prev["allocation:"+po.id]}))} style={{border:0,padding:0,background:"transparent",color:"#13734f",fontWeight:700,cursor:"pointer"}}>{expanded?"▼":"▶"} {po.document_number||"—"}</button></td>
                 <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap",fontWeight:650}}>{money(poNetAmount(po),po.currency_code)}</td>
-                <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",minWidth:170}}>{allocatedDeals.length?allocatedDeals.map(d=>d.contract_number||d.customer_name).join(", "):<span style={{color:"#b54708"}}>Not allocated</span>}</td>
+                <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",minWidth:170}}>{[...allocatedDeals.map(d=>d.contract_number||d.customer_name),...(stockLineCount?[`Stock (${stockLineCount}/${lines.length} lines)`]:[])].join(", ")||<span style={{color:"#b54708"}}>Not allocated</span>}</td>
                 <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",minWidth:260}}><div style={{display:"grid",gap:6}}><ContractDealSearch selectedDealId={allocatedDeals.length===1?allocatedDeals[0].id:null} disabled={savingLine==="po:"+po.id} searching={allocationSearching&&activeAllocationPo===po.id} results={activeAllocationPo===po.id?allocationResults:[]} onSearch={value=>searchAllocationDeals(value,po.id)} onSelect={dealId=>allocateWholePo(po.id,dealId)}/><button type="button" disabled={savingLine==="po:"+po.id||!lines.length} onClick={()=>allocateWholePoToStock(po.id)} style={{padding:"7px 9px",border:"1px solid #b7d8ca",borderRadius:6,background:"#eef8f2",color:"#13734f",fontWeight:650,cursor:"pointer"}}>Allocate whole PO to Stock</button></div></td>
               </tr>
               {expanded&&<tr><td colSpan="8" style={{padding:14,background:"#f8fafc",borderBottom:"1px solid #e5e7eb"}}><div style={{fontSize:12,fontWeight:700,color:"#475467",marginBottom:8}}>PO LINES ({lines.length}) · Allocate individually below</div><FinancialLineAllocations lines={lines} doc={po} deals={deals} savingLine={savingLine} onAllocate={allocateLine} onAllocateStock={allocateLineToStock} money={money}/></td></tr>}
