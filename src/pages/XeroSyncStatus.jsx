@@ -80,8 +80,9 @@ export default function XeroSyncStatus() {
       let batchImported = 0;
       let complete = false;
       let requests = 0;
-      while (batchImported < 750 && !complete && requests < 3) {
-        const maxPages = requests === 2 ? 1 : 3;
+      const maxRequests = type.key === "PURCHASEORDER" ? 7 : 3;
+      while (batchImported < 700 && !complete && requests < maxRequests) {
+        const maxPages = type.key === "PURCHASEORDER" ? 1 : (requests === 2 ? 1 : 3);
         const data = await invokeXeroImport(supabase, type, token, { maxPages });
         batchImported += Number(data?.imported || 0);
         complete = data?.complete === true;
