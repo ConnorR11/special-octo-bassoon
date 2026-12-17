@@ -725,7 +725,8 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
           <tbody>{visibleOrders.length?visibleOrders.map(po=>{
             const lines=poLines.filter(line=>line.document_id===po.id);
             const dealIds=[...new Set(lines.map(line=>line.deal_id).filter(Boolean))];
-            const allocatedDeals=dealIds.map(id=>deals.find(deal=>deal.id===id)).filter(Boolean);\n            const stockLineCount=lines.filter(line=>line.stock_allocated_at).length;
+            const allocatedDeals=dealIds.map(id=>deals.find(deal=>deal.id===id)).filter(Boolean);
+            const stockLineCount=lines.filter(line=>line.stock_allocated_at).length;
             const expanded=!!expandedPo["allocation:"+po.id];
             return <React.Fragment key={po.id}>
               <tr>
