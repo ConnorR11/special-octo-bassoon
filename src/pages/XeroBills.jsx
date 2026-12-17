@@ -317,7 +317,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const matchedOrders = invoiceOrders.filter(po => cents(po.total) === cents(po.matchedInvoice.total));
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
   const allocatedPoIds = new Set(poLines.filter(line => line.deal_id).map(line => line.document_id));
-  const visibleOrders = orders.filter(po => !allocatedPoIds.has(po.id));
+  const visibleOrders = orders.filter(po => !allocatedPoIds.has(po.id) && !["DRAFT","DELETED"].includes(String(po.status || "").trim().toUpperCase()));
   // Deal-to-PO reporting uses only the explicit deal_id stored on PO lines.
   const eligibleOrders = orders.filter(po => String(po.status || "").trim().toUpperCase() !== "DELETED");
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
