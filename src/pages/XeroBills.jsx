@@ -502,6 +502,13 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const money = (value, currency) => new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "GBP" }).format(Number(value || 0));
   const poNetAmount = po => po.sub_total != null ? Number(po.sub_total) : Math.max(0, Number(po.total || 0) - Number(po.total_tax || 0));
 
+  const dealCostTotals = dealCostRows.reduce((totals, deal) => ({
+    poCount: totals.poCount + deal.poCount,
+    poCost: totals.poCost + deal.poCost,
+    invoiceCount: totals.invoiceCount + deal.supplierInvoices.length,
+    invoiceTotal: totals.invoiceTotal + deal.supplierInvoiceTotal,
+    difference: totals.difference + deal.poInvoiceDifference
+  }), {poCount:0,poCost:0,invoiceCount:0,invoiceTotal:0,difference:0});
   return <section style={{maxWidth:1400}}>
     <DigitalPageHeader title={embeddedPurchaseOrdersOnly ? "Purchase Orders" : "Xero Bills"} subtitle={embeddedPurchaseOrdersOnly ? "Manage supplier purchase orders, match invoices and allocate order lines to CRM deals." : "Manage money in, money out, purchase orders and supplier product costs from Xero."} />
     {notice && <div style={{margin:"16px 0",padding:14,borderRadius:8,background:"#eaf7ef",color:"#17643a"}}>{notice}</div>}
@@ -705,7 +712,14 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",marginBottom:14}}><div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Deals with allocated purchase orders</div><div style={{fontSize:13,color:"#667085",marginTop:5}}>Purchase order and Product-category supplier invoice totals allocated to each deal. Difference = PO total minus invoice total. Values exclude VAT.</div></div><div style={{fontSize:13,color:"#475467",fontWeight:650}}>{dealCostRows.length.toLocaleString("en-GB")} deals</div></div>
         <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>{["Contract","Customer","Purchase orders","PO total (ex VAT)","Supplier invoices","Invoice total (ex VAT)","Difference (ex VAT)"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
-          <tbody>{dealCostRows.length?dealCostRows.map(deal=>{
+          <tbody><tr style={{background:"#f0f5f3",fontWeight:750,borderBottom:"2px solid #d0d5dd"}}>
+            <td colSpan="2" style={{padding:"12px 10px"}}>TOTAL ({dealCostRows.length} deals)</td>
+            <td style={{padding:"12px 10px",textAlign:"center"}}>{dealCostTotals.poCount.toLocaleString("en-GB")}</td>
+            <td style={{padding:"12px 10px"}}>{money(dealCostTotals.poCost,"GBP")}</td>
+            <td style={{padding:"12px 10px",textAlign:"center"}}>{dealCostTotals.invoiceCount.toLocaleString("en-GB")}</td>
+            <td style={{padding:"12px 10px"}}>{money(dealCostTotals.invoiceTotal,"GBP")}</td>
+            <td style={{padding:"12px 10px",color:dealCostTotals.difference>0?"#b54708":dealCostTotals.difference<0?"#13734f":"#475467"}}>{money(dealCostTotals.difference,"GBP")}</td>
+          </tr>{dealCostRows.length?dealCostRows.map(deal=>{
             const expanded=!!expandedPo["deal:"+deal.id];
             return <React.Fragment key={deal.id}><tr>
               <td style={{padding:"12px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}><button type="button" onClick={()=>setExpandedPo(prev=>({...prev,["deal:"+deal.id]:!prev["deal:"+deal.id]}))} style={{border:0,padding:0,background:"transparent",color:"#13734f",fontWeight:700,cursor:"pointer"}}>{expanded?"▼":"▶"} {deal.contract_number||"—"}</button></td>
