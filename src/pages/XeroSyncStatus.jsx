@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import DigitalPageHeader from "../components/DigitalPageHeader";
-import { XERO_IMPORT_TYPES as types, invokeXeroImport, runXeroImportSequence } from "../lib/xeroImportManager";
+import { XERO_IMPORT_TYPES as types } from "../lib/xeroImportManager";
 
 const number = value => new Intl.NumberFormat("en-GB").format(Number(value || 0));
 const dateTime = value => value ? new Date(value).toLocaleString("en-GB") : "—";
@@ -61,42 +61,6 @@ export default function XeroSyncStatus() {
     } catch (e) {
       setError(e?.message || "Unable to connect to Xero.");
       setConnecting(false);
-    }
-  };
-
-  const runImport = async type => {
-    if (running) return;
-    setRunning(type.key);
-    setError("");
-    setNotice("");
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const token = sessionData?.session?.access_token;
-      if (!token) throw new Error("Your CRM session has expired. Please sign in again.");
-
-      // Xero returns 100 records per page. Seven pages keeps this safely
-      // below the requested 750-record ceiling without oversized requests.
-      let batchImported = 0;
-      let complete = false;
-      let requests = 0;
-      const maxRequests = type.key === "PURCHASEORDER" ? 7 : 3;
-      while (batchImported < 700 && !complete && requests < maxRequests) {
-        const maxPages = type.key === "PURCHASEORDER" ? 1 : (requests === 2 ? 1 : 3);
-        const data = await invokeXeroImport(supabase, type, token, { maxPages });
-        batchImported += Number(data?.imported || 0);
-        complete = data?.complete === true;
-        requests += 1;
-        setNotice(type.label + ": " + number(batchImported) + " imported in this batch" + (complete ? " — import complete." : " — continuing…"));
-        if (!data?.imported && !complete) throw new Error(type.label + " returned no records and has not completed. Refresh status before retrying.");
-      }
-      setNotice(type.label + ": " + number(batchImported) + " imported in this batch" + (complete ? ". Import complete." : ". Batch finished; run again to continue."));
-      await load(true);
-    } catch (e) {
-      setError(e?.message || "Xero import failed.");
-      await load(true);
-    } finally {
-      setRunning("");
     }
   };
 
@@ -212,8 +176,8 @@ export default function XeroSyncStatus() {
       <section className="card" style={{ padding: 18, marginBottom: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 14 }}>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>Import all Xero records</div>
-            <div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs each available import in sequence: sales invoices, supplier bills, purchase orders, credit notes and manual journals.</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>Import Xero records</div>
+            <div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs all six importers in a controlled sequence using the central import manager. Individual import controls are disabled; use this single button to keep imports consistent.</div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
@@ -231,7 +195,6 @@ export default function XeroSyncStatus() {
               <th style={{ padding: "11px 9px" }}>Last run</th>
               <th style={{ padding: "11px 9px" }}>Last completed</th>
               <th style={{ padding: "11px 9px", textAlign: "right" }}>Xero pages</th>
-              <th style={{ padding: "11px 9px", textAlign: "right" }}>Action</th>
             </tr></thead>
             <tbody>
               {types.map(type => {
@@ -251,13 +214,12 @@ export default function XeroSyncStatus() {
                   <td style={{ padding: "12px 9px", color: "#64748b", whiteSpace: "nowrap" }}>{dateTime(log?.received_at)}</td>
                   <td style={{ padding: "12px 9px", color: "#64748b", whiteSpace: "nowrap" }}>{dateTime(log?.processed_at)}</td>
                   <td style={{ padding: "12px 9px", textAlign: "right", whiteSpace: "nowrap" }}>{pageCount > 0 ? number(nextPage ? Math.max(0, nextPage - 1) : pageCount) + " / " + number(pageCount) : "—"}</td>
-                  <td style={{ padding: "12px 9px", textAlign: "right" }}><button className="btn btn-primary" onClick={() => runImport(type)} disabled={!!running || loading || !connection?.connected} style={{ whiteSpace: "nowrap" }}>{running === type.key ? "Importing…" : "Import next batch"}</button></td>
                 </tr>;
               })}
               <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
                 <td style={{ padding: "12px 9px" }}>Total</td>
                 <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading ? "…" : number(totalImported)}</td>
-                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</td><td colSpan="6" style={{ padding: "12px 9px" }}></td>
+                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</td><td colSpan="5" style={{ padding: "12px 9px" }}></td>
               </tr>
             </tbody>
           </table>
