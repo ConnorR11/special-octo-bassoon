@@ -131,6 +131,28 @@ export default function XeroSyncStatus() {
     }
   };
 
+  const runManualJournalImport = async () => {
+    if (running) return;
+    setRunning("MANUALJOURNAL");
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("xero-sync-financial-records", {
+        body: { action: "sync", documentType: "MANUALJOURNAL" },
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setNotice(data?.complete
+        ? "Manual journal import completed. " + number(data.imported) + " journals imported."
+        : "Manual journal batch completed. " + number(data?.imported) + " journals imported; run the standalone button again to continue.");
+    } catch (e) {
+      setError(e?.message || "Manual journal import failed.");
+    } finally {
+      setRunning("");
+      await load(true);
+    }
+  };
+
   const [nominalRows, setNominalRows] = useState([]);
   const [nominalLoading, setNominalLoading] = useState(false);
   const [nominalError, setNominalError] = useState("");
@@ -204,6 +226,7 @@ export default function XeroSyncStatus() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
             <button className="btn btn-primary" onClick={runAllImports} disabled={!!running || loading || !connection?.connected}>{running === "ALL" ? "Importing all records…" : "Import all"}</button>
+            <button className="btn btn-secondary" onClick={runManualJournalImport} disabled={!!running || loading || !connection?.connected}>{running === "MANUALJOURNAL" ? "Importing journals…" : "Import manual journals"}</button>
           </div>
         </div>
         <div style={{ overflowX: "auto" }}>
