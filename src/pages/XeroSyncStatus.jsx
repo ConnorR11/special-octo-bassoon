@@ -109,6 +109,28 @@ export default function XeroSyncStatus() {
     }
   };
 
+  const runManualJournalBatch = async () => {
+    if (running) return;
+    setRunning("MANUALJOURNAL");
+    setError("");
+    setNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("xero-sync-financial-records", {
+        body: { action: "sync", documentType: "MANUALJOURNAL" },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setNotice(data?.complete
+        ? "Manual journal import completed. " + number(data.imported) + " journals imported."
+        : "Manual journal batch completed. " + number(data?.imported) + " journals imported. Run the next batch to continue.");
+    } catch (e) {
+      setError(e?.message || "Manual journal import failed.");
+    } finally {
+      setRunning("");
+      await load(true);
+    }
+  };
+
   const [nominalRows, setNominalRows] = useState([]);
   const [nominalLoading, setNominalLoading] = useState(false);
   const [nominalError, setNominalError] = useState("");
@@ -177,7 +199,7 @@ export default function XeroSyncStatus() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 14 }}>
           <div>
             <div style={{ fontWeight: 700, fontSize: 16 }}>Import Xero records</div>
-            <div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs all six importers in a controlled sequence using the central import manager. Individual import controls are disabled; use this single button to keep imports consistent.</div>
+            <div style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Runs the five standard importers in sequence. Manual journals are imported separately using their own control.</div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="btn btn-secondary" onClick={() => load(true)} disabled={refreshing || loading}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
@@ -194,7 +216,7 @@ export default function XeroSyncStatus() {
               <th style={{ padding: "11px 9px" }}>Progress</th>
               <th style={{ padding: "11px 9px" }}>Last run</th>
               <th style={{ padding: "11px 9px" }}>Last completed</th>
-              <th style={{ padding: "11px 9px", textAlign: "right" }}>Xero pages</th>
+              <th style={{ padding: "11px 9px", textAlign: "right" }}>Xero pages</th><th style={{ padding: "11px 9px", textAlign: "right" }}>Action</th>
             </tr></thead>
             <tbody>
               {types.map(type => {
@@ -214,12 +236,13 @@ export default function XeroSyncStatus() {
                   <td style={{ padding: "12px 9px", color: "#64748b", whiteSpace: "nowrap" }}>{dateTime(log?.received_at)}</td>
                   <td style={{ padding: "12px 9px", color: "#64748b", whiteSpace: "nowrap" }}>{dateTime(log?.processed_at)}</td>
                   <td style={{ padding: "12px 9px", textAlign: "right", whiteSpace: "nowrap" }}>{pageCount > 0 ? number(nextPage ? Math.max(0, nextPage - 1) : pageCount) + " / " + number(pageCount) : "—"}</td>
+                  <td style={{ padding: "12px 9px", textAlign: "right" }}>{type.key === "MANUALJOURNAL" ? <button className="btn btn-secondary" onClick={runManualJournalBatch} disabled={!!running || loading || !connection?.connected}>{running === "MANUALJOURNAL" ? "Importing…" : "Import next batch"}</button> : "—"}</td>
                 </tr>;
               })}
               <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
                 <td style={{ padding: "12px 9px" }}>Total</td>
                 <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading ? "…" : number(totalImported)}</td>
-                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</td><td colSpan="5" style={{ padding: "12px 9px" }}></td>
+                <td style={{ padding: "12px 9px", textAlign: "right" }}>{loading || !hasRemainingEstimate ? "—" : number(totalRemaining)}</td><td colSpan="6" style={{ padding: "12px 9px" }}></td>
               </tr>
             </tbody>
           </table>
