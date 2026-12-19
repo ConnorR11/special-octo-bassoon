@@ -327,6 +327,13 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     return { ...po, stockLineCount: lines.length, stockAllocatedValue: lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0) };
   }).sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")));
   const stockAllocatedTotal = stockAllocatedOrders.reduce((sum, po) => sum + po.stockAllocatedValue, 0);
+  const dealAllocatedOrders = [...new Map(poLines.filter(line => line.deal_id && eligiblePoIdsForStock.has(line.document_id)).map(line => [line.document_id, orders.find(po => po.id === line.document_id)])).values()].filter(Boolean).map(po => {
+    const lines = poLines.filter(line => line.document_id === po.id && line.deal_id);
+    const dealIds = [...new Set(lines.map(line => line.deal_id))];
+    return { ...po, allocatedLines: lines, allocatedDeals: dealIds.map(id => deals.find(deal => deal.id === id)).filter(Boolean), allocatedValue: lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0) };
+  }).sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")));
+  const dealAllocatedTotal = dealAllocatedOrders.reduce((sum, po) => sum + po.allocatedValue, 0);
+
   const eligibleOrders = orders.filter(po => String(po.status || "").trim().toUpperCase() !== "DELETED");
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
   const dealTotals = new Map();
@@ -497,6 +504,27 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     }
   }
 
+
+  async function unallocateWholePo(poId) {
+    const lines = poLines.filter(line => line.document_id === poId && line.deal_id);
+    if (!lines.length) return;
+    setSavingLine("unallocate:" + poId);
+    setError("");
+    setNotice("");
+    try {
+      const { error: updateError } = await supabase.from("xero_document_lines")
+        .update({ deal_id: null })
+        .eq("document_id", poId);
+      if (updateError) throw updateError;
+      await loadOrders();
+      setNotice("Removed the deal allocation from the PO and all " + lines.length + " allocated lines. Stock allocations and line data were preserved.");
+    } catch (e) {
+      setError(e?.message || "Unable to unallocate this purchase order.");
+    } finally {
+      setSavingLine(null);
+    }
+  }
+
   async function allocateWholePoToStock(poId) {
     const lines=poLines.filter(line=>line.document_id===poId);
     if(!lines.length){setError("This purchase order has no imported lines to allocate.");return;}
@@ -615,6 +643,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
             ["allocate","Allocate POs",visibleOrders.length],
             ["deals","Deals with POs",dealCostRows.length],
             ["stock","Stock POs",stockAllocatedOrders.length],
+            ["allocated","Allocated POs",dealAllocatedOrders.length],
           ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActivePoTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activePoTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activePoTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
         </div>
       </>}
@@ -747,6 +776,41 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
             </React.Fragment>;
           }):<tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading?"Loading purchase orders…":"No purchase orders found."}</td></tr>}</tbody>
         </table></div>
+      </div>}
+
+      {activeTab === "purchase_orders" && activePoTab === "allocated" && <div style={{marginTop:20}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:16,flexWrap:"wrap",marginBottom:14}}>
+          <div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Purchase orders allocated to deals</div><div style={{fontSize:13,color:"#667085",marginTop:5}}>Review every PO with deal-allocated lines. Unallocating a PO clears the deal allocation from all its lines while preserving the PO, line items and any stock allocation metadata.</div></div>
+          <div style={{display:"flex",gap:28,flexWrap:"wrap"}}>
+            <div><div style={{fontSize:12,color:"#667085"}}>Allocated POs</div><div style={{fontSize:24,fontWeight:750,color:"#172b3a"}}>{dealAllocatedOrders.length.toLocaleString("en-GB")}</div></div>
+            <div><div style={{fontSize:12,color:"#667085"}}>Allocated value (ex VAT)</div><div style={{fontSize:24,fontWeight:750,color:"#172b3a"}}>{money(dealAllocatedTotal,"GBP")}</div></div>
+          </div>
+        </div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>{["PO number","Supplier","Reference","Allocated deal(s)","Order date","Allocated lines","Allocated value (ex VAT)","Action"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
+            <tbody>
+              <tr style={{background:"#f0f5f3",fontWeight:750,borderBottom:"2px solid #d0d5dd"}}><td colSpan="5" style={{padding:"12px 10px"}}>TOTAL ({dealAllocatedOrders.length} POs)</td><td style={{padding:"12px 10px"}}>{dealAllocatedOrders.reduce((sum,po)=>sum+po.allocatedLines.length,0)}</td><td style={{padding:"12px 10px"}}>{money(dealAllocatedTotal,"GBP")}</td><td></td></tr>
+              {dealAllocatedOrders.length ? dealAllocatedOrders.map(po=>{
+                const expanded=!!expandedPo["allocated:"+po.id];
+                return <React.Fragment key={po.id}>
+                  <tr>
+                    <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}><button type="button" onClick={()=>setExpandedPo(prev=>({...prev,["allocated:"+po.id]:!prev["allocated:"+po.id]}))} style={{border:0,padding:0,background:"transparent",color:"#13734f",fontWeight:700,cursor:"pointer"}}>{expanded?"▼":"▶"} {po.document_number||"—"}</button></td>
+                    <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference||"—"}</td>
+                    <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.allocatedDeals.map(deal=>deal.contract_number||deal.customer_name).join(", ")||"Unknown deal"}</td>
+                    <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.allocatedLines.length}</td>
+                    <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",fontWeight:700}}>{money(po.allocatedValue,po.currency_code)}</td>
+                    <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}><button type="button" disabled={savingLine==="unallocate:"+po.id} onClick={()=>unallocateWholePo(po.id)} style={{padding:"7px 10px",border:"1px solid #f0b8b5",borderRadius:6,background:"#fff5f4",color:"#b42318",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>{savingLine==="unallocate:"+po.id?"Unallocating…":"Unallocate PO & lines"}</button></td>
+                  </tr>
+                  {expanded&&<tr><td colSpan="8" style={{padding:14,background:"#f8fafc",borderBottom:"1px solid #e5e7eb"}}>
+                    <div style={{fontSize:12,fontWeight:700,color:"#475467",marginBottom:8}}>ALLOCATED LINES ({po.allocatedLines.length})</div>
+                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,background:"#fff"}}><thead><tr>{["Description","Item code","Quantity","Line value (ex VAT)","Allocated deal"].map(h=><th key={h} style={{padding:8,textAlign:"left",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead><tbody>{po.allocatedLines.map(line=>{const deal=deals.find(d=>d.id===line.deal_id);return <tr key={line.id}><td style={{padding:8,borderBottom:"1px solid #eef0f2"}}>{line.description||"—"}</td><td style={{padding:8,borderBottom:"1px solid #eef0f2"}}>{line.item_code||"—"}</td><td style={{padding:8,borderBottom:"1px solid #eef0f2"}}>{line.quantity??"—"}</td><td style={{padding:8,borderBottom:"1px solid #eef0f2"}}>{money(line.line_amount,po.currency_code)}</td><td style={{padding:8,borderBottom:"1px solid #eef0f2"}}>{deal?.contract_number||deal?.customer_name||"Unknown deal"}</td></tr>})}</tbody></table>
+                  </td></tr>}
+                </React.Fragment>;
+              }) : <tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>No purchase orders are currently allocated to deals.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>}
       {activeTab === "purchase_orders" && activePoTab === "stock" && <div style={{marginTop:20}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:16,flexWrap:"wrap",marginBottom:14}}>
