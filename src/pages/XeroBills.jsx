@@ -318,8 +318,15 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const mismatchedOrders = invoiceOrders.filter(po => cents(po.total) !== cents(po.matchedInvoice.total));
   const allocatedPoIds = new Set(poLines.filter(line => line.deal_id).map(line => line.document_id));
   const stockAllocatedPoIds = new Set(poLines.filter(line => line.stock_allocated_at).map(line => line.document_id));
+  const eligiblePoIdsForStock = new Set(orders.filter(po => !["DRAFT","DELETED"].includes(String(po.status || "").trim().toUpperCase())).map(po => po.id));
+
   const visibleOrders = orders.filter(po => !allocatedPoIds.has(po.id) && !stockAllocatedPoIds.has(po.id) && !["DRAFT","DELETED"].includes(String(po.status || "").trim().toUpperCase()));
   // Deal-to-PO reporting uses only the explicit deal_id stored on PO lines.
+  const stockAllocatedOrders = [...new Map(poLines.filter(line => line.stock_allocated_at && eligiblePoIdsForStock.has(line.document_id)).map(line => [line.document_id, orders.find(po => po.id === line.document_id)])).values()].filter(Boolean).map(po => {
+    const lines = poLines.filter(line => line.document_id === po.id && line.stock_allocated_at);
+    return { ...po, stockLineCount: lines.length, stockAllocatedValue: lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0) };
+  }).sort((a,b) => String(b.document_date || "").localeCompare(String(a.document_date || "")));
+  const stockAllocatedTotal = stockAllocatedOrders.reduce((sum, po) => sum + po.stockAllocatedValue, 0);
   const eligibleOrders = orders.filter(po => String(po.status || "").trim().toUpperCase() !== "DELETED");
   const eligiblePoById = new Map(eligibleOrders.map(po => [po.id, po]));
   const dealTotals = new Map();
@@ -607,6 +614,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
           {[
             ["allocate","Allocate POs",visibleOrders.length],
             ["deals","Deals with POs",dealCostRows.length],
+            ["stock","Stock POs",stockAllocatedOrders.length],
           ].map(([key,label,count])=><button key={key} type="button" onClick={()=>setActivePoTab(key)} style={{padding:"11px 14px",border:0,borderBottom:activePoTab===key?"3px solid #13a06f":"3px solid transparent",background:"transparent",color:activePoTab===key?"#13734f":"#667085",fontWeight:700,cursor:"pointer"}}>{label} ({count})</button>)}
         </div>
       </>}
@@ -739,6 +747,25 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
             </React.Fragment>;
           }):<tr><td colSpan="8" style={{padding:20,textAlign:"center",color:"#667085"}}>{loading?"Loading purchase orders…":"No purchase orders found."}</td></tr>}</tbody>
         </table></div>
+      </div>}
+      {activeTab === "purchase_orders" && activePoTab === "stock" && <div style={{marginTop:20}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:16,flexWrap:"wrap",marginBottom:14}}>
+          <div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Purchase orders allocated to Stock</div><div style={{fontSize:13,color:"#667085",marginTop:5}}>Purchase orders with one or more lines explicitly allocated to stock. Values are the allocated line totals excluding VAT.</div></div>
+          <div style={{display:"flex",gap:28,flexWrap:"wrap"}}>
+            <div><div style={{fontSize:12,color:"#667085"}}>Stock POs</div><div style={{fontSize:24,fontWeight:750,color:"#172b3a"}}>{stockAllocatedOrders.length.toLocaleString("en-GB")}</div></div>
+            <div><div style={{fontSize:12,color:"#667085"}}>Total allocated value (ex VAT)</div><div style={{fontSize:24,fontWeight:750,color:"#172b3a"}}>{money(stockAllocatedTotal,"GBP")}</div></div>
+          </div>
+        </div>
+        <div style={{overflowX:"auto",border:"1px solid #e5e7eb",borderRadius:8}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{textAlign:"left",background:"#f8fafc",color:"#475467"}}>{["PO number","Supplier","Reference","Order date","Status","Stock lines","Allocated value (ex VAT)"].map(h=><th key={h} style={{padding:"11px 10px",whiteSpace:"nowrap",borderBottom:"1px solid #e5e7eb"}}>{h}</th>)}</tr></thead>
+            <tbody><tr style={{background:"#f0f5f3",fontWeight:750,borderBottom:"2px solid #d0d5dd"}}><td colSpan="5" style={{padding:"12px 10px"}}>TOTAL ({stockAllocatedOrders.length} POs)</td><td style={{padding:"12px 10px"}}>{stockAllocatedOrders.reduce((sum,po)=>sum+po.stockLineCount,0)}</td><td style={{padding:"12px 10px"}}>{money(stockAllocatedTotal,"GBP")}</td></tr>
+              {stockAllocatedOrders.length ? stockAllocatedOrders.map(po=><tr key={po.id}>
+                <td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",fontWeight:650}}>{po.document_number||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.contact_name||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.reference||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",whiteSpace:"nowrap"}}>{po.document_date||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.status||"—"}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2"}}>{po.stockLineCount}</td><td style={{padding:"11px 10px",borderBottom:"1px solid #eef0f2",fontWeight:700}}>{money(po.stockAllocatedValue,po.currency_code)}</td>
+              </tr>) : <tr><td colSpan="7" style={{padding:20,textAlign:"center",color:"#667085"}}>No purchase orders are currently allocated to Stock.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>}
       {activeTab === "purchase_orders" && activePoTab === "deals" && <div style={{marginTop:20}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",marginBottom:14}}><div><div style={{fontSize:18,fontWeight:700,color:"#172b3a"}}>Deals with allocated purchase orders</div><div style={{fontSize:13,color:"#667085",marginTop:5}}>Purchase order and Product-category supplier invoice totals allocated to each deal. Difference = PO total minus invoice total. Values exclude VAT.</div></div><div style={{fontSize:13,color:"#475467",fontWeight:650}}>{dealCostRows.length.toLocaleString("en-GB")} deals</div></div>
