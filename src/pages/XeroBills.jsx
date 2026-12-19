@@ -331,7 +331,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
     const lines = poLines.filter(line => line.document_id === po.id && (line.deal_id || line.stock_allocated_at));
     const dealIds = [...new Set(lines.map(line => line.deal_id).filter(Boolean))];
     return { ...po, allocatedLines: lines, allocatedDeals: dealIds.map(id => deals.find(deal => deal.id === id)).filter(Boolean), allocatedValue: lines.reduce((sum, line) => sum + Number(line.line_amount || 0), 0) };
-  }).sort((a,b) => String(b.reference || b.document_number || "").localeCompare(String(a.reference || a.document_number || ""), "en-GB", {numeric:true, sensitivity:"base"}));
+  }).sort((a,b) => String(b.document_number || "").localeCompare(String(a.document_number || ""), "en-GB", {numeric:true, sensitivity:"base"}));
   const dealAllocatedTotal = dealAllocatedOrders.reduce((sum, po) => sum + po.allocatedValue, 0);
 
   const eligibleOrders = orders.filter(po => String(po.status || "").trim().toUpperCase() !== "DELETED");
