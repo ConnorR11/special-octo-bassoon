@@ -320,7 +320,7 @@ export default function XeroBills({ embeddedPurchaseOrdersOnly = false }) {
   const stockAllocatedPoIds = new Set(poLines.filter(line => line.stock_allocated_at).map(line => line.document_id));
   const eligiblePoIdsForStock = new Set(orders.filter(po => !["DRAFT","DELETED"].includes(String(po.status || "").trim().toUpperCase())).map(po => po.id));
 
-  const visibleOrders = orders.filter(po => !allocatedPoIds.has(po.id) && !["DRAFT","DELETED"].includes(String(po.status || "").trim().toUpperCase()));
+  const visibleOrders = orders.filter(po => !allocatedPoIds.has(po.id) && !stockAllocatedPoIds.has(po.id) && !["DRAFT","DELETED"].includes(String(po.status || "").trim().toUpperCase()));
   // Deal-to-PO reporting uses only the explicit deal_id stored on PO lines.
   const stockAllocatedOrders = [...new Map(poLines.filter(line => line.stock_allocated_at && eligiblePoIdsForStock.has(line.document_id)).map(line => [line.document_id, orders.find(po => po.id === line.document_id)])).values()].filter(Boolean).map(po => {
     const lines = poLines.filter(line => line.document_id === po.id && line.stock_allocated_at);
